@@ -310,6 +310,7 @@ body.dark #view-smv .smv-pill.r{background:#14532d;color:#bbf7d0}body.dark #view
     if (!st.lines.length) { st.lines = [blank(), blank(), blank()]; } Q('#smvDate').value = today(); setType(st.type);
     ['#smvDate', '#smvRef', '#smvTrl'].forEach(s => Q(s).addEventListener('input', saveDraft));
   }
+  window.SMVX = { init: () => init(), load: f => loadHist(f), type: x => setType(x) };
   const nav = Q('.nav-item[data-view="smv"]'); if (nav) nav.addEventListener('click', () => { init(); setTimeout(() => loadHist(false), 50); });
   const rb = Q('#sectionRefreshBtn'); if (rb) rb.addEventListener('click', e => { if (activeViewId() === 'smv') { e.stopImmediatePropagation(); loadHist(true); } }, true);
 })();
