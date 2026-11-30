@@ -292,7 +292,7 @@ body.dark .sdb-k b{color:#f1f5f9}
       let why = ''; if (!ok) { why = await ask(r); if (why == null) return; } t.disabled = true;
       try { await apply(r, ok, why); sectionToast((ok ? '✔ Approved ' : '✖ Rejected ') + r.unit + ' (' + r.date + ')', 'success'); { const dm = t.closest('#sdbDrill'); if (dm) { const tr = t.closest('tr'), tb = tr && tr.parentNode; if (tr) tr.remove(); const n = tb ? tb.querySelectorAll('tr').length : 0, nn = dm.querySelector('[data-n]'); if (nn) nn.textContent = n + ' record(s)'; if (tb && !n) tb.innerHTML = '<tr><td colspan="20" class="sdb-empty">✔ No pending approval requests left.</td></tr>'; } } if (window.SDB && SDB.draw) SDB.draw('flr'); } catch (er) { t.disabled = false; sectionToast('Could not save: ' + (er && er.message || er), 'error'); } }, true);
   })();
-  window.SDBD = { reg: (t, rows, cols, src) => dk(t, rows, cols || 'auto', src), a: (t, rows, cols, src) => { const id = dk(t, rows, cols || 'auto', src); return id ? ` data-sdbd="${id}" title="Click for the details"` : ''; }, open: drill };
+  window.SDBD = { seq: () => DRn, find: t => { let id = null; DR.forEach((e, k) => { if (e.title === t) id = k; }); return id; }, reg: (t, rows, cols, src) => dk(t, rows, cols || 'auto', src), a: (t, rows, cols, src) => { const id = dk(t, rows, cols || 'auto', src); return id ? ` data-sdbd="${id}" title="Click for the details"` : ''; }, open: drill };
   /* ---------- warehouse / location filter of the rack & forklift dashboards ---------- */
   const DF = { rkc: { whs: '', loc: '', by: '' }, flr: { whs: '', by: '' }, fla: { whs: '', op: '' }, trx: { reg: '', drv: '', unit: '' } };
   const FMST = () => { try { return (window.FLR && FLR.S.mst) || []; } catch (e) { return []; } };

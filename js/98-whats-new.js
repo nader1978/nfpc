@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 595, v: 'ui', area: 'All pages', ic: '🔄', t: '🔄 Refresh inside every ☰ Actions list',
+      d: 'Every page and pop-up window that has a ☰ Actions list now has a 🔄 Refresh entry in it. It presses the page\'s own Reload button; where the page has none it re-reads the section\'s SharePoint data (the same as the Refresh button at the top). In a records window (for example Pending approval requests) the window reopens with the refreshed records.',
+      pts: ['🔄 Refresh in the Actions list of every page / window', 'Records windows reopen with the fresh data'] },
     { b: 594, v: 'aem', area: 'Attendance reports', ic: '🗓', t: '31-day report period · group filter in OT by period · approver name',
       d: '1) Attendance reports are limited to a 31-day period (Attendance by Employees, the attendance OT / management report and OT recovery): the default is the last 31 days of the data, and when a date change would make the period longer the other date moves automatically. This keeps the data inside the 5 MB browser limit and the reports fast. 2) The attendance rows kept in the browser are now stored in a compact form (smaller, so the browser limit is reached much later). 3) OT by period: a new filter next to Group by lets you pick one value of the selected group (for example only UHT when grouped by WHs_Link); totals, KPIs, chart and exports follow it. 4) The Pending approval records window shows the Approver (line manager) and how long each request has been waiting.',
       pts: ['31-day report period', 'Compact attendance storage', 'Filter by the selected group value', 'Approver + waiting time'] },

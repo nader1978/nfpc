@@ -317,6 +317,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = 
 (function () {
   const sh = b => (b.textContent || '').replace(/[🖨⚖☁📝📊✉⤡⤢⚙📧⬇]/gu, '').replace(/\s+/g, ' ').trim();
   const D = (b, N) => { const d = b.dataset || {}, x = d.x, n = N + ' line(s)';
+    if (d.agrf !== undefined) return { g: 2, o: -1, l: 'Refresh', t: 'Re-reads the data of this page from SharePoint and redraws it.', st: ['The data is read again.', 'Tables, cards and charts are rebuilt.'], inc: 'this page', chg: 0 };
     if (d.rk || d.or) { const k = d.rk || d.or, M = { print: { g: 0, o: 0, l: 'Print table', t: 'Prints the table of the tab you are on, as shown (visible columns, your column order, filters), with the selection in the heading.', st: ['The visible rows and columns are taken.', 'The selection (period, location, filters) is added as heading.', 'The print window opens.'], inc: 'current tab · totals', chg: 0 },
       excel: { g: 1, o: 0, l: 'Export to Excel', t: 'Downloads the table of the tab you are on as an .xlsx file.', st: ['The visible rows and columns are converted to a worksheet.', 'Numbers stay numbers.', 'The file is downloaded.'], inc: 'current tab', chg: 0 },
       mail: { g: 1, o: 1, l: 'Email', t: 'Sends the table of the tab you are on to the people you choose.', st: ['You pick recipients and format.', 'It is sent from your account and logged.'], inc: 'current tab', chg: 0 },

@@ -38,9 +38,18 @@
   }
 
   /* 2) crowded bar → Reload stays, everything else goes behind ☰ Actions ▾ (pinned to the right end) */
+  /* 🔄 Refresh is always one of the entries of the ☰ Actions list: it presses the page's own Reload button, else it re-reads the section's SharePoint data (and refreshes an open records window) */
+  function ensureRf(c) { const h = c.querySelector(':scope > .tm-hid'); if (!h || h.querySelector('[data-agrf]') || [...h.querySelectorAll('button')].some(x => RELOAD.test((x.textContent || '').trim()) || x.dataset.rk === 'reload' || x.dataset.or === 'reload')) return; const b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-agrf', '1'); b.textContent = '🔄 Refresh'; b.title = 'Re-read the data of this page'; h.insertBefore(b, h.firstChild); }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-agrf]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const c = b.closest('.tm-hid') && b.closest('.tm-hid').parentNode; if (!c) return;
+    const own = [...c.children].find(x => x !== b && x.tagName === 'BUTTON' && RELOAD.test((x.textContent || '').trim()) && !x.closest('.tm-hid')) || [...(c.closest(POP) || c.closest('.view') || document).querySelectorAll('button')].find(x => !x.closest('.tm-hid,#tmActMenu') && RELOAD.test((x.textContent || '').trim()) && x.offsetParent);
+    if (own) { own.click(); return; }
+    const g = document.getElementById('sectionRefreshBtn'); if (!g) { try { sectionToast('Nothing to refresh on this page.', 'warn'); } catch (x) { } return; }
+    const dw = c.closest('.sdb-dw'), title = dw ? (((dw.querySelector('.sdb-dh b') || {}).textContent) || '').replace(/^\W*/, '').trim() : '', s0 = window.SDBD && SDBD.seq ? SDBD.seq() : 0;
+    g.click(); try { sectionToast('🔄 Refreshing…', 'info'); } catch (x) { }
+    if (dw && title && window.SDBD && SDBD.find) { let n = 0; const iv = setInterval(() => { n++; const id = SDBD.find(title); if (id && +String(id).slice(1) > s0) { clearInterval(iv); SDBD.open(id); try { sectionToast('✔ Refreshed', 'success'); } catch (x) { } } else if (n > 40) { clearInterval(iv); try { sectionToast('Data refreshed — close and reopen this window to see the latest.', 'info'); } catch (x) { } } }, 750); } }, true);
   function group(c) {
     if (c._agBusy || c.closest('#tmActMenu,.tm-hid')) return;
-    if (c.querySelector(':scope > [data-acm], :scope > .tm-hid')) { if (!c.matches('.tm-acts')) pin(c); return; }                 /* the screen already has its own Actions menu */
+    if (c.querySelector(':scope > [data-acm], :scope > .tm-hid')) { ensureRf(c); if (!c.matches('.tm-acts')) pin(c); return; }                 /* the screen already has its own Actions menu */
     const btns = [...c.children].filter(plain);
     const had = c.querySelector(':scope > .ag-btn');
     const lim = c.closest(POP) ? MAXV : MAXP;
@@ -52,7 +61,7 @@
       if (!ab) { ab = document.createElement('button'); ab.type = 'button'; ab.className = 'secondary small ag-btn'; ab.setAttribute('data-acm', '1'); ab.title = 'All actions of this window'; ab.innerHTML = '☰ Actions ▾'; holder = document.createElement('div'); holder.className = 'tm-hid'; holder.style.display = 'none'; c.appendChild(ab); c.appendChild(holder); }
       const rl = btns.filter(b => RELOAD.test((b.textContent || '').trim()));
       btns.forEach(b => { if (!RELOAD.test((b.textContent || '').trim())) holder.appendChild(b); });
-      pin(c); void rl;
+      ensureRf(c); pin(c); void rl;
     } finally { c._agBusy = false; }
   }
   /* Reload (if any) immediately before Actions, both at the right end of the bar */
