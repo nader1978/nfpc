@@ -231,8 +231,11 @@ async function atReadFile(file) {
 }
 
 /* ---------- storage ---------- */
-function atSave() { try { localStorage.setItem(AT_KEY, JSON.stringify({ file: at.file, loaded: at.loaded, grace: at.grace, rows: at.rows.map(r => { const o = Object.assign({}, r); delete o._t; return o; }) })); return true; } catch (e) { sectionToast('Attendance loaded, but it is too large to keep in this browser — upload again next time.', 'warn'); return false; } }
-function atLoad() { try { const d = JSON.parse(localStorage.getItem(AT_KEY) || 'null'); if (d && Array.isArray(d.rows)) { at.rows = d.rows.map(atIndex); at.file = d.file || ''; at.loaded = d.loaded || ''; at.grace = d.grace != null ? d.grace : 15; } } catch (e) {} }
+/* ORBIT 594 — the attendance rows are kept in the browser in a compact form (column names once, rows as arrays): about 3× smaller, so the 5 MB browser limit is reached much later */
+function atSave() { try { const ks = [], seen = new Set(); at.rows.forEach(r => { for (const k in r) if (k !== '_t' && !seen.has(k)) { seen.add(k); ks.push(k); } });
+    localStorage.setItem(AT_KEY, JSON.stringify({ file: at.file, loaded: at.loaded, grace: at.grace, k: ks, r: at.rows.map(r => ks.map(k => r[k] === undefined ? null : r[k])) })); return true; } catch (e) { sectionToast('Attendance loaded, but it is too large to keep in this browser — upload again next time.', 'warn'); return false; } }
+function atLoad() { try { const d = JSON.parse(localStorage.getItem(AT_KEY) || 'null'); if (!d) return; let rows = null; if (Array.isArray(d.rows)) rows = d.rows; else if (Array.isArray(d.k) && Array.isArray(d.r)) rows = d.r.map(a => { const o = {}; d.k.forEach((k, i) => { if (a[i] !== null) o[k] = a[i]; }); return o; });
+    if (rows) { at.rows = rows.map(atIndex); at.file = d.file || ''; at.loaded = d.loaded || ''; at.grace = d.grace != null ? d.grace : 15; } } catch (e) {} }
 
 /* ---------- derived ---------- */
 const atDates = () => [...new Set(at.rows.map(r => r.date))].sort();

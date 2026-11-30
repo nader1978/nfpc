@@ -55,14 +55,14 @@
   }
   /* if the attendance arrives later (slow list / other loader), refresh the page by itself */
   function watchAtt() { if (E._w) return; let n = 0; E._w = setInterval(() => { n++; const v = Q('#view-aem'); if (!v || n > 150) { clearInterval(E._w); E._w = 0; return; }
-    if (typeof at !== 'undefined' && at.rows && at.rows.length && E.loaded && !E.loading && !E._hadRows) { clearInterval(E._w); E._w = 0; E._hadRows = 1; if (!E.f.from || !E.f.to || true) { const ds = at.rows.map(r => r.date).sort(); if (!E.f.from) E.f.from = ds[0]; if (!E.f.to) E.f.to = ds[ds.length - 1]; } drawFilters(); render(); } }, 2000); }
+    if (typeof at !== 'undefined' && at.rows && at.rows.length && E.loaded && !E.loading && !E._hadRows) { clearInterval(E._w); E._w = 0; E._hadRows = 1; if (!E.f.from || !E.f.to || true) { const ds = at.rows.map(r => r.date).sort(); if (!E.f.from || !E.f.to) { [E.f.from, E.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); } } drawFilters(); render(); } }, 2000); }
   async function load(force) {
     if (E.loading) return; E.loading = true; E.err = ''; status('⏳ Reading Employees_tbl and the attendance…');
     try {
       if (force || !E.emp.length) await loadEmp();
       if (!(typeof at !== 'undefined' && at.rows.length)) { try { if (typeof atLoad === 'function') atLoad(); } catch (e) { } }
       E.atErr = ''; await loadAtt(force);
-      E.loaded = true; E.grace = (typeof at !== 'undefined' && at.grace) || 15; if (!E.f.from && at.rows.length) { const ds = at.rows.map(r => r.date).sort(); E.f.from = ds[0]; E.f.to = ds[ds.length - 1]; }
+      E.loaded = true; E.grace = (typeof at !== 'undefined' && at.grace) || 15; if (!E.f.from && at.rows.length) { const ds = at.rows.map(r => r.date).sort(); [E.f.from, E.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); }
       status(''); E._hadRows = (typeof at !== 'undefined' && at.rows.length) ? 1 : 0; if (!E._hadRows) watchAtt(); drawFilters(); render();
     } catch (e) { E.err = e.message || String(e); status('✘ ' + E.err, 1); } finally { E.loading = false; }
   }
@@ -170,8 +170,9 @@
     if (h > 0) { if (isP) pub = h; else if (isW) wk = h; else { nor = Math.max(0, h - stdH()); ls = Math.max(0, stdH() - h); } }
     const tot = nor + wk + pub; if (tot <= 0 && ls <= 0) return null; return { x, nor, wk, pub, tot, ls, h }; }
   const Z = () => ({ ds: new Set(), ls: 0, nor: 0, wk: 0, pub: 0, tot: 0, staff: new Set(), days: 0, h: 0, hk: 0, al: 0, ok: 0 });
+  const gvals = (S, g) => [...new Set(S.rows.map(x => x.o.v[g] || '(blank)'))].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
   function otpData(S) { const g = otpG(), P = new Map();
-    S.rows.forEach(x => { const r = x.r; if (!r.date) return; const w = otpOne(x), [pk, pl] = perKey(r.date, OTP.p), gv = g ? (x.o.v[g] || '(blank)') : '', hw = n0(hrs(r)), t = tgtOf(x.o);
+    S.rows.forEach(x => { const r = x.r; if (!r.date) return; if (g && OTP.gv && (x.o.v[g] || '(blank)') !== OTP.gv) return; const w = otpOne(x), [pk, pl] = perKey(r.date, OTP.p), gv = g ? (x.o.v[g] || '(blank)') : '', hw = n0(hrs(r)), t = tgtOf(x.o);
       let pe = P.get(pk); if (!pe) P.set(pk, pe = { k: pk, l: pl, t: Z(), g: new Map(), has: false });
       let ge = pe.g.get(gv); if (!ge) pe.g.set(gv, ge = Object.assign(Z(), { g: gv, has: false }));
       [pe.t, ge].forEach(z => { z.h += hw; if (t != null) { z.hk += hw; z.al += hw * t / 100; if (w) z.ok += w.tot; } if (w) { z.ls += w.ls; if (w.tot > 0) { z.nor += w.nor; z.wk += w.wk; z.pub += w.pub; z.tot += w.tot; z.staff.add(x.o.k); } } if (hw > 0) z.ds.add(r.date); }); if (w) { pe.has = true; ge.has = true; } });
@@ -187,7 +188,7 @@
   /* source records behind a figure of the OT-by-period table (double-click) */
   const FIG = { nor: 'Normal OT h', wk: 'Weekend OT h', pub: 'Public holiday OT h', tot: 'Total OT h', ls: 'Less working hours' }, SEP = '␟';
   function otpRecs(val) { const [pk, ga, gv, f] = val.split(SEP), S = scope(), g = otpG(), ff = FIG[f] ? f : 'tot';
-    const rows = S.rows.map(otpOne).filter(w => w && perKey(w.x.r.date, OTP.p)[0] === pk && (ga === 'A' || !g || (w.x.o.v[g] || '(blank)') === gv) && w[ff] > 0).sort((a, b) => b.x.r.date.localeCompare(a.x.r.date) || String(a.x.o.file).localeCompare(String(b.x.o.file)));
+    const rows = S.rows.map(otpOne).filter(w => w && perKey(w.x.r.date, OTP.p)[0] === pk && (ga === 'A' ? (!g || !OTP.gv || (w.x.o.v[g] || '(blank)') === OTP.gv) : (!g || (w.x.o.v[g] || '(blank)') === gv)) && w[ff] > 0).sort((a, b) => b.x.r.date.localeCompare(a.x.r.date) || String(a.x.o.file).localeCompare(String(b.x.o.file)));
     const lab = (perKey(S.rows.find(x => x.r.date && perKey(x.r.date, OTP.p)[0] === pk).r.date, OTP.p) || [])[1], gl = g ? ((E.cols.find(c => c.name === g) || {}).label || g) : '';
     return { rows, ff, g, gl, lab, ga, gv, S }; }
   function otpBd(val) { const R = otpRecs(val); if (!R.rows.length) return null; const hd = ['#', 'Date', 'File no.', 'Name'].concat(R.g ? [R.gl] : [], ['Normal OT h', 'Weekend OT h', 'Public OT h', 'Total OT h', 'Less h', 'Worked h', 'OT target %']),
@@ -204,6 +205,7 @@
     const D = otpData(S), A = D.all, R = otpRowsF(D), cs = otpCols(), g = D.g, mx = Math.max(...D.per.map(p => p.t.tot), 1), gl = g ? ((E.cols.find(c => c.name === g) || {}).label || g) : 'no grouping';
     const opt = (v, l) => `<option value="${esc(v)}"${v === g ? ' selected' : ''}>${esc(l)}</option>`, others = E.sel.filter(c => !cs.includes(c));
     const sel = `<div class="aem-f"><label>Group by <select data-otpg>${cs.map(c => opt(c, (E.cols.find(x => x.name === c) || {}).label || c)).join('')}${others.length ? '<optgroup label="Other fields">' + others.map(c => opt(c, (E.cols.find(x => x.name === c) || {}).label || c)).join('') + '</optgroup>' : ''}${opt('', 'All staff (no grouping)')}</select></label>
+      ${g ? `<label>${esc((E.cols.find(c => c.name === g) || {}).label || g)} <select data-otpv><option value="">All</option>${gvals(S, g).map(v => `<option value="${esc(v)}"${v === OTP.gv ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>` : ''}
       <label>Compliance <select data-otpc>${[['', 'All'], ['ok', '✔ Within target'], ['over', '✖ Over target'], ['none', '— No target']].map(([k, l]) => `<option value="${k}"${k === (OTP.c || '') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>OT basis <select data-otpb><option value="act"${OTP.b === 'sys' ? '' : ' selected'}>Actual hours − standard</option><option value="sys"${OTP.b === 'sys' ? ' selected' : ''}>Attendance file OT fields</option></select></label><label>Standard h/day <input type="number" data-otps min="1" max="24" step="0.25" value="${stdH()}" style="width:70px"></label>
       <label>Period <select data-otpp>${PER.map(([k, l]) => `<option value="${k}"${k === OTP.p ? ' selected' : ''}>${l}</option>`).join('')}</select></label><span class="text-sm">Weekday: Normal OT = actual working hours − standard (9 h); less hours below standard are shown separately. Weekend (Friday / rest day) and public holiday: all worked hours count as OT. Employees_tbl filters apply.</span></div>`;
@@ -427,14 +429,14 @@ body.dark #aemM .aem-mc{background:#1e1b2c}body.dark #view-aem .aem-c{background
   /* date filters — accept ISO and dd/mm/yyyy typed text (devices / browsers without a date picker, or that only fire "input") */
   function nd(v) { v = String(v || '').trim(); if (!v) return ''; let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v), y, mo, d; if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; } else if ((m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/.exec(v))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; } else return null;
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
-  function setDate(el) { const raw = el.value; if (!raw.trim() && el.validity && el.validity.badInput) return; const v = nd(raw); if (raw.trim() && v === null) { el.style.outline = '2px solid #dc2626'; el.title = 'Use dd/mm/yyyy'; return; } el.style.outline = ''; el.title = ''; if ((E.f[el.dataset.d] || '') === v) return; E.f[el.dataset.d] = v; if (v && el.type === 'date') el.value = v; render(); }
+  function setDate(el) { const raw = el.value; if (!raw.trim() && el.validity && el.validity.badInput) return; const v = nd(raw); if (raw.trim() && v === null) { el.style.outline = '2px solid #dc2626'; el.title = 'Use dd/mm/yyyy'; return; } el.style.outline = ''; el.title = ''; if ((E.f[el.dataset.d] || '') === v) return; E.f[el.dataset.d] = v; if (v && el.type === 'date') el.value = v; if (RNG31.fix(E.f, el.dataset.d)) { drawFilters(); } render(); }
   function init() {
     const v = Q('#view-aem'); if (!v) return; css(); if (!v._i) { v._i = 1;
       v.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.d && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) { clearTimeout(el._t); el._t = setTimeout(() => setDate(el), 150); } });
       v.addEventListener('blur', e => { const el = e.target; if (el.dataset && el.dataset.d) setDate(el); }, true);
       v.addEventListener('change', e => { const el = e.target;
         if (el.dataset.d) return setDate(el); if (el.dataset.st !== undefined) { E.f.st = el.value; return render(); } if (el.dataset.g !== undefined) { E.grace = Math.max(0, +el.value || 0); return render(); }
-        if (el.dataset.v) { E.f.v[el.dataset.v] = el.value; E.shown = 300; return render(); } if (el.dataset.otpg !== undefined) { OTP.g = el.value; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.otpb !== undefined || el.dataset.otps !== undefined) { if (el.dataset.otpb !== undefined) OTP.b = el.value; else OTP.s = +el.value || 9; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.otpc !== undefined) { OTP.c = el.value; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.otpp !== undefined) { OTP.p = el.value; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.grp !== undefined) { E.grp = el.value; try { localStorage.setItem(LSG, E.grp); } catch (x) { } return render(); }
+        if (el.dataset.v) { E.f.v[el.dataset.v] = el.value; E.shown = 300; return render(); } if (el.dataset.otpv !== undefined) { OTP.gv = el.value; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.otpg !== undefined) { OTP.g = el.value; OTP.gv = ''; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.otpb !== undefined || el.dataset.otps !== undefined) { if (el.dataset.otpb !== undefined) OTP.b = el.value; else OTP.s = +el.value || 9; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.otpc !== undefined) { OTP.c = el.value; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.otpp !== undefined) { OTP.p = el.value; try { localStorage.setItem(LSP, JSON.stringify(OTP)); } catch (x) { } return render(); } if (el.dataset.grp !== undefined) { E.grp = el.value; try { localStorage.setItem(LSG, E.grp); } catch (x) { } return render(); }
         if (el.dataset.pf) { const s = new Set(E.sel); el.checked ? s.add(el.dataset.pf) : (s.delete(el.dataset.pf), delete E.f.v[el.dataset.pf]); E.sel = E.cols.filter(c => s.has(c.name)).map(c => c.name); try { localStorage.setItem(LSF, JSON.stringify(E.sel)); } catch (x) { } if (!E.sel.includes(E.grp)) E.grp = E.sel[0] || ''; drawFilters(); render(); } });
       v.addEventListener('input', e => { if (e.target.dataset.q !== undefined) { E.f.q = e.target.value; clearTimeout(E._q); E._q = setTimeout(render, 250); } });
       v.addEventListener('dblclick', e => { const t = e.target.closest('[data-dbd]'); if (!t) return; const d = t.dataset.dbd, i = d.indexOf(':'); getSelection().removeAllRanges(); openBd(d.slice(0, i), d.slice(i + 1)); });

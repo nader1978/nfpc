@@ -312,7 +312,7 @@ function mgApplyAtt(keep) {
   if (!at.rows.length) atLoad(); if (!at.rows.length) return false;
   const R = mgAttRows(), rows = R.rows, emp = R.emp, sp = R.sp, nk = a2nk;
   mg.rows = rows; const bud = new Map(); (sp.whs || []).forEach(h => bud.set(nk(h.wh), (bud.get(nk(h.wh)) || 0) + h.bud)); mg.whs = (sp.whs && sp.whs.length) ? [...emp.entries()].map(([wh, s]) => ({ wh, bud: bud.get(nk(wh)) || 0, act: s.size })) : []; mg.trg = sp.trg || [];
-  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { mg.f.from = ds[0] || ''; mg.f.to = ds[ds.length - 1] || ''; mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
+  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { [mg.f.from, mg.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
   mg.loaded = Date.now(); const h = document.querySelector('#mgFHost'); if (h) h.dataset.sig = ''; return rows.length > 0;
 }
 function a2MgSrcUi() {
@@ -338,7 +338,7 @@ a2Load(); a2ELoadCache();
     const s = document.querySelector('#mgSrc');
     if (s) { s.addEventListener('change', () => { mgInit(); mg.cfg.src = s.value; mgSaveCfg();
       if (mg.cfg.src !== 'sp') { mg.tab = 'rep'; if (!mgApplySrc()) { sectionToast(!at.rows.length ? 'Upload the attendance report first (Attendance Analytics).' : 'Load the Mngt Daily Report data first (Lists & mapping) — the variance needs both sides.', 'warn'); mg.cfg.src = 'sp'; mgSaveCfg(); mg.rows = (mg.sp && mg.sp.rows) || []; } }
-      else if (mg.sp) { mg.rows = mg.sp.rows; mg.whs = mg.sp.whs; mg.trg = mg.sp.trg; const ds = mg.rows.map(r => r.date).sort(); mg.f.from = ds[0] || ''; mg.f.to = ds[ds.length - 1] || ''; mg.f.area = []; mg.f.region = []; mg.f.wh = []; mg.loaded = Date.now(); document.querySelector('#mgFHost').dataset.sig = ''; } else { mg.rows = []; mg.whs = []; mg.trg = []; }
+      else if (mg.sp) { mg.rows = mg.sp.rows; mg.whs = mg.sp.whs; mg.trg = mg.sp.trg; const ds = mg.rows.map(r => r.date).sort(); [mg.f.from, mg.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); mg.f.area = []; mg.f.region = []; mg.f.wh = []; mg.loaded = Date.now(); document.querySelector('#mgFHost').dataset.sig = ''; } else { mg.rows = []; mg.whs = []; mg.trg = []; }
       a2MgSrcUi(); mgRefresh(); }); }
     const n = document.querySelector('#mgAttNote'); if (n) n.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (!a) return; e.preventDefault(); if (a.dataset.go === 'mglinks') { mg.tab = 'links'; mgRefresh(); } else if (a.dataset.go === 'otrules') { const nv = document.querySelector('.nav-item[data-view="otrules"]'); if (nv) nv.click(); } else a2GoAtt(a.dataset.go); });
   };
@@ -444,7 +444,7 @@ function mgApplyVar(keep) {
   A.forEach(r => { const o = get(r); if (!o.area) o.area = r.area || ''; if (!o.region) o.region = r.region || ''; const a = o.A; a.nh += r.nh; a.not += r.not; a.wo += r.wo; a.po += r.po; a.staff += r.staff || 0; a.n++; });
   const rows = [...m.values()].map(o => { [o.E, o.A].forEach(x => { x.ot = x.not + x.wo + x.po; x.hrs = x.nh + x.ot; }); o.side = o.E.n && o.A.n ? 'both' : o.E.n ? 'ent' : 'att'; o.nh = o.E.nh; o.not = o.E.not; o.wo = o.E.wo; o.po = o.E.po; o.ot = o.E.ot; o.hrs = o.E.hrs; return o; });
   const sp = mg.sp; mg.rows = rows; mg.whs = sp.whs || []; mg.trg = sp.trg || [];
-  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { mg.f.from = ds[0] || ''; mg.f.to = ds[ds.length - 1] || ''; mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
+  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { [mg.f.from, mg.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
   mg.loaded = Date.now(); const h = document.querySelector('#mgFHost'); if (h) h.dataset.sig = ''; return rows.length > 0;
 }
 function mgVarCalc() {
