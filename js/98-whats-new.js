@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 597, v: 'wmv', area: 'WHs Movements (FEFO)', ic: '✋', t: 'Manual outbound — line grid format',
+      d: 'The Manual outbound tab now uses the same line grid as the movement entry: SKU → Batch (a drop-down of only the batches in stock, showing rack, pallet position, expiry and stock) → Pallets / Units per pallet / Loose units → Total. Add line, Add 5 lines, Copy line, Delete line and Clear are there, and Post to Inventory saves exactly what you entered (a reason is still required when a batch does not follow FEFO).',
+      pts: ['Pick SKU then Batch', 'Pallets + loose units = total', '➕ Add line / Add 5 lines', 'Post to Inventory'] },
     { b: 596, v: 'ms', area: 'Microsoft sign-in', ic: '🔁', t: 'Switch Microsoft account · change Microsoft password',
       d: 'Settings → 🔐 Microsoft sign-in now shows who is signed in and has two new buttons: 🔁 Switch account (another username) — the old token is dropped and the Microsoft account picker opens so you can sign in with a different username and password — and 🔑 Change my Microsoft password, which opens Microsoft\'s own password page (a password can only be changed there, never inside ORBIT). The "Microsoft session" reminder also has an "Other account" button. Nothing is stored by ORBIT: every user still signs in with their own account.',
       pts: ['🔁 Switch account', '🔑 Change password (Microsoft page)', 'Shows the signed-in account', '"Other account" in the renew reminder'] },
