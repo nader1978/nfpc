@@ -3004,7 +3004,8 @@
             <div class="form-group"><label>Tenant ID</label><input type="text" id="msTenant" placeholder="00000000-0000-0000-0000-000000000000" /></div>
             <div class="form-group"><label>Client (Application) ID</label><input type="text" id="msClient" placeholder="00000000-0000-0000-0000-000000000000" /></div>
           </div>
-          <div class="btn-row mt-3"><button id="msSaveBtn" class="secondary">💾 Save IDs</button><button id="msSignInBtn">🔐 Sign in with Microsoft</button><button id="msSignOutBtn" class="ghost">Sign out</button></div>
+          <div class="btn-row mt-3"><button id="msSaveBtn" class="secondary">💾 Save IDs</button><button id="msSignInBtn">🔐 Sign in with Microsoft</button><button id="msSwitchBtn" class="secondary" title="Sign in with another Microsoft username / password">🔁 Switch account (another username)</button><button id="msPwdBtn" class="ghost" title="Microsoft passwords are changed on Microsoft's own page">🔑 Change my Microsoft password ↗</button><button id="msSignOutBtn" class="ghost">Sign out</button></div>
+          <div id="msWho" class="text-sm" style="margin-top:6px"></div>
           <div id="msAuthStatus" class="status-msg"></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
           <div class="card-title" style="font-size:13px;margin-bottom:6px;">⚖ UoM conversion list <span class="hint">— drives the “Qty in UoM” column of the trip screens (admin)</span></div>
@@ -3080,7 +3081,7 @@
 <div id="fefoPrintArea" style="display:none;"></div>
 
 <script src="js/00-users-data.js?v=375"></script>
-<script src="js/01-core-constants-helpers.js?v=583"></script>
+<script src="js/01-core-constants-helpers.js?v=596"></script>
 <script src="js/02-users-and-roles-ui.js?v=583"></script>
 <script src="js/03-excel-styling-fetch-lists-profiles.js?v=583"></script>
 <script src="js/04-confirm-combo-csv.js?v=375"></script>
@@ -3099,7 +3100,7 @@
 <script src="js/15-value-cache-record-editor.js?v=375"></script>
 <script src="js/16-data-editor-download.js?v=375"></script>
 <script src="js/17-mapping-sample-check.js?v=375"></script>
-<script src="js/18-schedules-notifications-settings.js?v=375"></script>
+<script src="js/18-schedules-notifications-settings.js?v=596"></script>
 <script src="js/19-email-results.js?v=375"></script>
 <script src="js/20-prefilters-compose.js?v=375"></script>
 <script src="js/21-planning-filters-charts.js?v=375"></script>
@@ -3145,7 +3146,7 @@
 <script src="js/52b-brand-central.js?v=375"></script>
 <script src="js/53-rack-locations.js?v=396"></script>
 <script src="js/55-central-config.js?v=375"></script>
-<script src="js/58-session-renew.js?v=375"></script>
+<script src="js/58-session-renew.js?v=596"></script>
 <script src="js/59-mod-warehouse-3d.js?v=492"></script>
 <script src="js/59b-wh3d-rack-setup.js?v=375"></script>
 <script src="js/59d-rack-labels.js?v=375"></script>
@@ -3153,7 +3154,7 @@
 <script src="js/59e-wh-overview.js?v=491"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=595"></script>
+<script src="js/60-update-check.js?v=596"></script>
 <script src="js/56-mod-equipment-workshop.js?v=375"></script>
 <script src="js/61-col-tools.js?v=375"></script>
 <script src="js/62-mod-rack-condition.js?v=583"></script>
@@ -3203,7 +3204,7 @@
 <script src="js/97b-attendance-employees.js?v=594"></script>
 <script src="js/97c-gallon5.js?v=583"></script>
 <script src="js/97d-rmpm-analysis.js?v=583"></script>
-<script src="js/98-whats-new.js?v=595"></script>
+<script src="js/98-whats-new.js?v=596"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>
 <script src="js/98h-hover-contrast.js?v=583"></script>
 <script src="js/86-upload-duplicates.js?v=375"></script>

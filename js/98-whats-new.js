@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 596, v: 'ms', area: 'Microsoft sign-in', ic: '🔁', t: 'Switch Microsoft account · change Microsoft password',
+      d: 'Settings → 🔐 Microsoft sign-in now shows who is signed in and has two new buttons: 🔁 Switch account (another username) — the old token is dropped and the Microsoft account picker opens so you can sign in with a different username and password — and 🔑 Change my Microsoft password, which opens Microsoft\'s own password page (a password can only be changed there, never inside ORBIT). The "Microsoft session" reminder also has an "Other account" button. Nothing is stored by ORBIT: every user still signs in with their own account.',
+      pts: ['🔁 Switch account', '🔑 Change password (Microsoft page)', 'Shows the signed-in account', '"Other account" in the renew reminder'] },
     { b: 595, v: 'ui', area: 'All pages', ic: '🔄', t: '🔄 Refresh inside every ☰ Actions list',
       d: 'Every page and pop-up window that has a ☰ Actions list now has a 🔄 Refresh entry in it. It presses the page\'s own Reload button; where the page has none it re-reads the section\'s SharePoint data (the same as the Refresh button at the top). In a records window (for example Pending approval requests) the window reopens with the refreshed records.',
       pts: ['🔄 Refresh in the Actions list of every page / window', 'Records windows reopen with the fresh data'] },

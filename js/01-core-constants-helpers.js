@@ -299,11 +299,11 @@ async function ms_init() {
   return ms_app;
 }
 function ms_spOrigin() { try { return new URL(getGlobalSiteUrl() || ms_cfg().siteUrl).origin; } catch (e) { return ''; } }
-async function ms_acquire(interactive) {
-  const app = await ms_init(); let acct = app.getAllAccounts()[0];
+async function ms_acquire(interactive, pick) {
+  const app = await ms_init(); let acct = pick ? null : (app.getActiveAccount() || app.getAllAccounts()[0]);   /* pick = let the user choose / type another Microsoft account */
   const graph = { scopes: ['https://graph.microsoft.com/Sites.ReadWrite.All', 'https://graph.microsoft.com/User.Read'] };
   let res;
-  if (!acct) { if (!interactive) return null; res = await app.loginPopup(graph); acct = res.account; }
+  if (!acct) { if (!interactive) return null; res = await app.loginPopup(pick ? { ...graph, prompt: 'select_account' } : graph); acct = res.account; try { app.setActiveAccount(acct); } catch (e) {} }
   try { res = await app.acquireTokenSilent({ ...graph, account: acct }); }
   catch (e) { if (!interactive) throw e; res = await app.acquireTokenPopup(graph); }
   const site = getGlobalSiteUrl() || ms_cfg().siteUrl;
@@ -313,18 +313,21 @@ async function ms_acquire(interactive) {
   } catch (e) { try { localStorage.removeItem(MS_SP_KEY); } catch (x) {} }
   return { account: acct, expiresOn: res.expiresOn };
 }
-async function ms_signIn(interactive = true) {
+async function ms_signIn(interactive = true, pick) {
   try {
     ms_status('Signing in…', 'info');
-    const r = await ms_acquire(interactive);
+    const r = await ms_acquire(interactive, pick);
     if (!r) { ms_status('Not signed in — click the token badge or "Sign in with Microsoft".', 'warn'); return false; }
     if (!(getGlobalSiteUrl() || ms_cfg().siteUrl)) ms_status(`✅ Signed in as ${r.account.username}, but the SharePoint Site URL is still empty. Type it in “Global SharePoint Site URL” above (https://<tenant>.sharepoint.com/sites/<YourSite>), click Save IDs, then Refresh.`, 'warn'); else ms_status(`✅ Signed in as ${r.account.username}. The token renews automatically.`, 'success');
-    try { listsCache.clear(); applyGlobalSettingsToUI(); } catch (e) {}
+    try { listsCache.clear(); applyGlobalSettingsToUI(); } catch (e) {} ms_showWho();
     clearInterval(ms_timer); ms_timer = setInterval(() => ms_acquire(false).then(() => { try { applyGlobalSettingsToUI(); } catch (e) {} }).catch(e => ms_status('⚠ Token renewal failed — sign in again. ' + e.message, 'warn')), 40 * 60 * 1000);
     return true;
   } catch (e) { window.ms_lastErr = String(e && (e.errorCode ? e.errorCode + ' — ' : '') + (e.errorMessage || e.message || e)).slice(0, 400); ms_status('✘ ' + (e.message || e), 'error'); return false; }
 }
-async function ms_signOut() { try { const app = await ms_init(); clearInterval(ms_timer); const a = app.getAllAccounts()[0]; clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} if (a) await app.logoutPopup({ account: a }); } catch (e) {} ms_status('Signed out.', 'warn'); try { applyGlobalSettingsToUI(); } catch (e) {} }
+async function ms_signOut() { try { const app = await ms_init(); clearInterval(ms_timer); const a = app.getAllAccounts()[0]; clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} if (a) await app.logoutPopup({ account: a }); } catch (e) {} ms_status('Signed out.', 'warn'); try { applyGlobalSettingsToUI(); } catch (e) {} ms_showWho(); }
+/* switch to another Microsoft username (and so another password): the old token is dropped and the Microsoft account picker opens */
+async function ms_switch() { try { clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} try { listsCache.clear(); } catch (e) {} } catch (e) {} return ms_signIn(true, true); }
+async function ms_showWho() { const el = document.querySelector('#msWho'); if (!el) return; try { if (!ms_configured() || location.protocol === 'file:') { el.textContent = ''; return; } const app = await ms_init(), a = app.getActiveAccount() || app.getAllAccounts()[0]; el.innerHTML = a ? '👤 Signed in as <b>' + String(a.username || '').replace(/</g, '&lt;') + '</b>' : 'Not signed in with Microsoft.'; } catch (e) { el.textContent = ''; } }
 function sp_token() { try { return localStorage.getItem(MS_SP_KEY) || ''; } catch (e) { return ''; } }
 /* ============================================================
    Direct email sending — Microsoft Graph sendMail or a Power Automate HTTP flow.

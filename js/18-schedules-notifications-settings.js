@@ -323,6 +323,9 @@ async function tf_loadUrl(quiet) {
   $('msSaveBtn').addEventListener('click', () => { if (!isAdmin()) { ms_status('✘ Only administrators can change this.', 'error'); return; } try { localStorage.setItem(MS_CFG_KEY, JSON.stringify({ tenantId: $('msTenant').value.trim(), clientId: $('msClient').value.trim(), siteUrl: $('globalSiteUrl').value.trim() })); ms_app = null; ms_status('✅ Saved on this browser. To give the IDs to every user, also paste them into MS_AUTH_DEFAULT in the HTML file.', 'success'); } catch (e) { ms_status('✘ ' + e.message, 'error'); } });
   $('msSignInBtn').addEventListener('click', () => ms_signIn(true));
   $('msSignOutBtn').addEventListener('click', ms_signOut);
+  $('msSwitchBtn').addEventListener('click', () => { if (!ms_configured()) { ms_status('Enter the Tenant ID and Client ID first.', 'warn'); return; } ms_switch(); });
+  $('msPwdBtn').addEventListener('click', () => { window.open('https://mysignins.microsoft.com/security-info/password/change', '_blank', 'noopener'); ms_status('Microsoft opened its own page to change the password. After changing it, press “Switch account” (or Sign in) and use the new password.', 'info'); });
+  setTimeout(() => { try { ms_showWho(); } catch (e) {} }, 1500);
   const pill = document.querySelector('#tokenPill'); if (pill) { pill.style.cursor = 'pointer'; pill.title = 'Click to sign in with Microsoft (when configured)'; pill.addEventListener('click', () => { if (ms_configured()) ms_signIn(true); }); }
   if (ms_configured()) setTimeout(() => ms_signIn(false), 600);   // silent sign-in on load
 })();
