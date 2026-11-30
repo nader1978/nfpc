@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 593, v: 'flr', area: 'Photo comparison', ic: '📧', t: 'Full professional e-mail for the photo comparison',
+      d: 'The e-mail sent from the Photo comparison window is now a complete report: header with the unit, warehouse, record and date · status chips (condition, photo-analysis result, AI verdict) · summary paragraph · table of the photo findings (match %, changed area %, result) · the AI assessment (verdict, confidence, reasoning, list of differences) · the observations of the recent inspection (defects, checklist points not OK, scratches, system indication, user note) · change versus the previous inspection · inspection details (odometer, checklist, previous record, approval) · recommended follow-up · disclaimer. The subject carries the unit, date and verdict (and the AI result once the AI check has run). "Copy formatted e-mail" contains the same report with the photos. Run "Ask AI to check" first so the AI opinion is part of the e-mail.',
+      pts: ['Full report layout', 'AI opinion + differences in the mail', 'Observations & change vs previous', 'Smart subject line'] },
     { b: 592, v: 'flr', area: 'Forklift dashboard', ic: '✔', t: 'Approve / Reject inside the Pending approval records window',
       d: 'The window that opens when you click the Pending approval card (FLOprt_CheckList_tbl) now has an Action column with ✔ Approve and ✖ Reject on every row — the same buttons and rules as the table on the dashboard (reason required for a reject, a warning when the request is assigned to someone else). The row disappears from the window as soon as it is saved.',
       pts: ['✔ Approve / ✖ Reject in the records window', 'Row leaves the list when done'] },
