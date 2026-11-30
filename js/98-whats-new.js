@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 592, v: 'flr', area: 'Forklift dashboard', ic: '✔', t: 'Approve / Reject inside the Pending approval records window',
+      d: 'The window that opens when you click the Pending approval card (FLOprt_CheckList_tbl) now has an Action column with ✔ Approve and ✖ Reject on every row — the same buttons and rules as the table on the dashboard (reason required for a reject, a warning when the request is assigned to someone else). The row disappears from the window as soon as it is saved.',
+      pts: ['✔ Approve / ✖ Reject in the records window', 'Row leaves the list when done'] },
     { b: 591, v: 'users', area: 'Users & Roles', ic: '👥', t: 'Two accounts with the same e-mail are no longer merged',
       d: 'When the users are read from the SharePoint list LoginUserList, a row was matched to an existing user by e-mail as well as by User_Name. Two different User_Names that share one e-mail (for example Gamal.M and Gamal.L, one e-mail, different Location ID) were therefore merged into one user and the second one never appeared. Now every User_Name of the list is its own user; the e-mail only joins an old local user that is not in the list. Press Refresh from SharePoint to bring in the missing accounts.',
       pts: ['Every User_Name = its own user', 'Refresh from SharePoint brings the missing ones'] },
