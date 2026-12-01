@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 607, v: 'wh3d', area: 'Warehouse', ic: '📐', t: '3D Warehouse — saved layouts (Layout 1, Layout 2 …)',
+      d: 'Each warehouse can now keep more than one layout. A new “📐 Layout” bar in the 3D view lets the admin save what is on screen as a new layout (＋ New layout), switch between layouts, rename or delete them. A layout holds the aisle positions / rotation / mirroring, the floor plan under the racks and the store blocks of the group map. Layouts are published to App_Config_tbl (W3:layouts) so they follow the admin to other devices; other users see the layout the admin has selected.' },
     { b: 606, v: 'login', area: 'Sign-in', ic: '🌌', t: 'New animated sign-in background',
       d: 'The sign-in page has a live background in the NFPC colours: flowing purple aurora glows, soft drifting stars and leaf-green wave lines behind a frosted sign-in card. It pauses when the page is hidden or after sign-in and stays still when the device is set to reduce motion.' },
     { b: 605, v: 'sec', area: 'Security', ic: '🛡️', t: 'Security hardening',
