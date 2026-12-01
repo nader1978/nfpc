@@ -293,7 +293,7 @@ $('resetMappingBtn').addEventListener('click', () => { const t = uploadState.tar
 $('autoMapBtn').addEventListener('click', () => { const t = uploadState.targets.find(x => x.id === uploadState.activeTargetId); if (!t) return; u_autoMapTarget(t); u_renderMappingTable(); u_refreshUploadBtn(); });
 function u_saveMappingForList(listName, mapping) { try { localStorage.setItem(profileKey('map_' + listName.toLowerCase()), JSON.stringify(mapping)); } catch (e) {} }
 function u_loadSavedMapping(listName) { try { const raw = localStorage.getItem(profileKey('map_' + listName.toLowerCase())); return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; } }
-function rowMatchesFilter(row, filterExpr) { if (!filterExpr || !filterExpr.trim()) return true; try { return Boolean(new Function('row', `return (${filterExpr});`)(row)); } catch (err) { return false; } }
+function rowMatchesFilter(row, filterExpr) { if (!filterExpr || !filterExpr.trim()) return true; try { return window.orbitSafeFilter ? window.orbitSafeFilter(filterExpr, row) : false; } catch (err) { return false; } }
 function u_refreshUploadBtn() {
   const hasRows = uploadState.parsedRows.length > 0;
   const hasUsableTarget = uploadState.targets.some(t => t.listId && t.columns.length > 0 && Object.values(t.mapping || {}).some(v => v && v !== SKIP_VALUE));

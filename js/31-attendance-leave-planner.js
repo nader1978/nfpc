@@ -34,7 +34,7 @@ function roLvCompute() {
     let placed = 0;
     lens.forEach((len0, j) => { const ideal = (j + 0.5) * N / lens.length; for (let len = len0; len >= (full ? len0 : Math.min(minB, len0)); len--) { let s = -1; for (const r of prefs) { s = best(len, r[0], r[1], r[0]); if (s >= 0) break; } if (s < 0) s = best(len, 0, N - 1, ideal); if (s >= 0) { put(s, len); placed += len; break; } } });
     for (let guard = 0; !full && placed < need && guard < 12; guard++) { let done = false; for (let len = Math.min(need - placed, maxB); len >= 1; len--) { const s = best(len, 0, N - 1, N / 2); if (s >= 0) { put(s, len); placed += len; done = true; break; } } if (!done) break; }
-    blocks.sort((a, b) => a.from < b.from ? -1 : 1); if (placed < need) unplaced.push(`${p.name} (${p.id}): ${need - placed} day(s)${full ? ' — needs one free period of ' + need + ' days' : ''}`);
+    blocks.sort((a, b) => a.from < b.from ? -1 : 1); if (placed < need) unplaced.push(`${escapeHtml(p.name)} (${p.id}): ${need - placed} day(s)${full ? ' — needs one free period of ' + need + ' days' : ''}`);
   });
   const tot = Object.values(plan).reduce((a, x) => a + x.b.reduce((s2, b) => s2 + b.days, 0), 0);
   notes.push(`${P.length - noBal} people planned, ${tot} leave day(s) placed.`); if (noBal) notes.push(`${noBal} have no balance left.`);

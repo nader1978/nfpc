@@ -296,7 +296,7 @@ function dtrk_render() {
   if (hasGrp) { h += '<tr class="dtrk-grp"><th class="dtrk-date"></th>'; let i = 0; while (i < locs.length) { let j = i; while (j < locs.length && locs[j].group === locs[i].group) j++; h += `<th colspan="${j - i}">${escapeHtml(locs[i].group || 'Other')}</th>`; i = j; } h += '</tr>'; }
   h += `<tr><th class="dtrk-date">Date</th>${locs.map(l => `<th title="${escapeHtml(l.name)}">${escapeHtml(l.name)}<br><span style="font-weight:400;">${l.done} / ${l.elapsed}</span></th>`).join('')}</tr>`;
   th.innerHTML = h;
-  tb.innerHTML = days.map(dy => `<tr class="${dy.today ? 'dtrk-today' : ''}"><td class="dtrk-date">${dy.label} <span style="color:var(--gray-500);font-weight:400;">${dy.dow}</span></td>${locs.map(l => {
+  tb.innerHTML = days.map(dy => `<tr class="${dy.today ? 'dtrk-today' : ''}"><td class="dtrk-date">${escapeHtml(dy.label)} <span style="color:var(--gray-500);font-weight:400;">${dy.dow}</span></td>${locs.map(l => {
     if (dy.future) return '<td class="dtrk-future">·</td>';
     const c = l.m.get(dy.key) || 0; const tk = $('dtrkTickOnly').checked, dl = `data-loc="${escapeHtml(l.name)}" data-day="${dy.key}" title="Double-click to see the ${c} record(s) with all details" style="cursor:pointer;"`; return c > 0 ? `<td class="dtrk-ok" ${dl}>${tk ? '✅' : '✅ ' + c}</td>` : `<td class="dtrk-miss" ${dl}>⚠ 0</td>`;
   }).join('')}</tr>`).join('');
@@ -334,7 +334,7 @@ function dtrk_emailHtml(mode) {
   }
   if (mode !== 'missing') {
     h += `<h3 style="margin:14px 0 4px;font-size:14px;">Full grid</h3><table style="border-collapse:collapse;"><tr><th style="${th}">Date</th>${md.locs.map(l => `<th style="${th}">${esc(l.name)}<br><span style="font-weight:400;">${l.done} / ${l.elapsed}</span></th>`).join('')}</tr>` +
-      md.days.map(dy => `<tr><td style="${td}text-align:left;font-weight:600;">${dy.label} ${dy.dow}</td>${md.locs.map(l => { if (dy.future) return `<td style="${td}color:#94a3b8;">·</td>`; const c = l.m.get(dy.key) || 0; return c > 0 ? `<td style="${td}color:#15803d;">${$('dtrkTickOnly').checked ? '✅' : '✅ ' + c}</td>` : `<td style="${td}color:#b91c1c;background:#fef2f2;font-weight:700;">⚠ 0</td>`; }).join('')}</tr>`).join('') + '</table>';
+      md.days.map(dy => `<tr><td style="${td}text-align:left;font-weight:600;">${escapeHtml(dy.label)} ${dy.dow}</td>${md.locs.map(l => { if (dy.future) return `<td style="${td}color:#94a3b8;">·</td>`; const c = l.m.get(dy.key) || 0; return c > 0 ? `<td style="${td}color:#15803d;">${$('dtrkTickOnly').checked ? '✅' : '✅ ' + c}</td>` : `<td style="${td}color:#b91c1c;background:#fef2f2;font-weight:700;">⚠ 0</td>`; }).join('')}</tr>`).join('') + '</table>';
   }
   return h + '</div>';
 }

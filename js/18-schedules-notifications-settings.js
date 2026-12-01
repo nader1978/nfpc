@@ -16,7 +16,7 @@ function renderSchedules() {
     <div class="schedule-actions btn-row"><button class="secondary small" data-action="toggle" data-id="${s.id}">${s.enabled ? '⏸ Pause' : '▶ Resume'}</button><button class="secondary small" data-action="run" data-id="${s.id}">▶ Run Now</button><button class="danger small icon-only" data-action="delete" data-id="${s.id}">✖</button></div>`;
     card.querySelector('[data-action="toggle"]').addEventListener('click', () => { s.enabled = !s.enabled; if (s.enabled) startSchedule(s); else stopSchedule(s); persistSchedules(); renderSchedules(); });
     card.querySelector('[data-action="run"]').addEventListener('click', () => runScheduleOnce(s));
-    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${s.name}"?`)) return; stopSchedule(s); const i = schedules.findIndex(x => x.id === s.id); if (i >= 0) schedules.splice(i, 1); persistSchedules(); renderSchedules(); });
+    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${escapeHtml(s.name)}"?`)) return; stopSchedule(s); const i = schedules.findIndex(x => x.id === s.id); if (i >= 0) schedules.splice(i, 1); persistSchedules(); renderSchedules(); });
     c.appendChild(card);
   });
   $('navSchedulerBadge').textContent = String(schedules.filter(s => s.enabled).length);
@@ -99,7 +99,7 @@ function renderUploadSchedules() {
     <div class="schedule-actions btn-row"><button class="secondary small" data-action="toggle" data-id="${s.id}">${s.enabled ? '⏸ Pause' : '▶ Resume'}</button><button class="secondary small" data-action="run" data-id="${s.id}">▶ Run Now</button><button class="danger small icon-only" data-action="delete" data-id="${s.id}">✖</button></div>`;
     card.querySelector('[data-action="toggle"]').addEventListener('click', () => { s.enabled = !s.enabled; if (s.enabled) startUploadSchedule(s); else stopUploadSchedule(s); persistUploadSchedules(); renderUploadSchedules(); });
     card.querySelector('[data-action="run"]').addEventListener('click', () => runUploadScheduleOnce(s));
-    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${s.name}"?`)) return; stopUploadSchedule(s); const i = uploadSchedules.findIndex(x => x.id === s.id); if (i >= 0) uploadSchedules.splice(i, 1); persistUploadSchedules(); renderUploadSchedules(); });
+    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${escapeHtml(s.name)}"?`)) return; stopUploadSchedule(s); const i = uploadSchedules.findIndex(x => x.id === s.id); if (i >= 0) uploadSchedules.splice(i, 1); persistUploadSchedules(); renderUploadSchedules(); });
     c.appendChild(card);
   });
   $('navSchedulerUploadBadge').textContent = String(uploadSchedules.filter(s => s.enabled).length);

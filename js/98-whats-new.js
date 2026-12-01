@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 605, v: 'sec', area: 'Security', ic: '🛡️', t: 'Security hardening',
+      d: 'Content-Security-Policy and referrer policy added; the two CDN libraries are pinned with integrity checks; sign-in locks after 5 wrong passwords (1 min, doubling up to 30); automatic sign-out after 60 minutes idle (2-minute warning); the uploader filter expression is now checked against a whitelist (no access to window/document/functions); the Microsoft token bridge only sends to the opener’s own address and shows it first; links opened in a new window are isolated; user and file names are escaped in more screens.' },
     { b: 604, v: 'g5', area: '5 Gallon', ic: 'ƒ', t: 'Racks & Bottles — change equations, open the source, hover explanation',
       d: 'Every cell now has an equation (e.g. FG_Recv_Prod + FG_Recv_BU, or BOTTLES / 32 for racks). Hover a cell to see its name, the equation, the values substituted and the result. Double-click a cell to open its source: the fields used with their meaning and values, and the day’s entries behind it (double-click an entry to open it). Admins can change the equation there — for this cell or the whole line — with validation, or return to the standard one; “ƒ Restore standard equations” resets all.' },
     { b: 603, v: 'g5', area: '5 Gallon', ic: '🗄️', t: 'Racks & Bottles — all areas, editable cells, icons',

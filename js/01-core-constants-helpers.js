@@ -318,7 +318,7 @@ async function ms_signIn(interactive = true, pick) {
     ms_status('Signing in…', 'info');
     const r = await ms_acquire(interactive, pick);
     if (!r) { ms_status('Not signed in — click the token badge or "Sign in with Microsoft".', 'warn'); return false; }
-    if (!(getGlobalSiteUrl() || ms_cfg().siteUrl)) ms_status(`✅ Signed in as ${r.account.username}, but the SharePoint Site URL is still empty. Type it in “Global SharePoint Site URL” above (https://<tenant>.sharepoint.com/sites/<YourSite>), click Save IDs, then Refresh.`, 'warn'); else ms_status(`✅ Signed in as ${r.account.username}. The token renews automatically.`, 'success');
+    if (!(getGlobalSiteUrl() || ms_cfg().siteUrl)) ms_status(`✅ Signed in as ${escapeHtml(r.account.username)}, but the SharePoint Site URL is still empty. Type it in “Global SharePoint Site URL” above (https://<tenant>.sharepoint.com/sites/<YourSite>), click Save IDs, then Refresh.`, 'warn'); else ms_status(`✅ Signed in as ${escapeHtml(r.account.username)}. The token renews automatically.`, 'success');
     try { listsCache.clear(); applyGlobalSettingsToUI(); } catch (e) {} ms_showWho();
     clearInterval(ms_timer); ms_timer = setInterval(() => ms_acquire(false).then(() => { try { applyGlobalSettingsToUI(); } catch (e) {} }).catch(e => ms_status('⚠ Token renewal failed — sign in again. ' + e.message, 'warn')), 40 * 60 * 1000);
     return true;

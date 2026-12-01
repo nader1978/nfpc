@@ -438,7 +438,7 @@ function wFefo_renderResults() {
     const cells = cols.map(c => {
       let val = '';
       if (xf && c.key === 'sku') return `<td class="${xc}" title="Expiry in ${xf.days} day(s)">${highlight(r.sku ?? '')}</td>`;
-      if (xf && c.key === 'expiryDate') return `<td class="${xc}">${highlight(fmtDate(r.expiryDate))}<span class="exp-tag ${xf.expired ? 'exp' : ''}">${xf.label}</span></td>`;
+      if (xf && c.key === 'expiryDate') return `<td class="${xc}">${highlight(fmtDate(r.expiryDate))}<span class="exp-tag ${xf.expired ? 'exp' : ''}">${escapeHtml(xf.label)}</span></td>`;
       if (c.kind === 'group') val = r.groupValues[c.key.slice(2)] ?? '';
       else if (c.key === 'prodDate' || c.key === 'expiryDate') val = fmtDate(r[c.key]);
       else if (c.kind === 'num') val = fmtNum(r[c.key]);

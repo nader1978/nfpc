@@ -457,7 +457,7 @@ function dpLstInit() {
     const token = getGlobalAccessToken(), prog = q('#dpLstProg'); q('#dpLstConfirm').disabled = true; prog.style.display = 'block'; prog.max = total; prog.value = 0; let ok = 0, fail = 0, done = 0; const errors = [];
     let next = 0; const worker = async () => { while (next < total) { const i = next++, r = rows[i], fields = {};
       active.forEach(([k, target]) => { const v = k === CURRENT_USER_FIELD_KEY ? getCurrentUserValue() : r[k]; if (v !== null && v !== undefined && v !== '') fields[target] = v; });
-      if (!Object.keys(fields).length) { fail++; } else { try { await createItem(dpLst.siteId, dpLst.listId, fields, token); ok++; } catch (err) { fail++; if (errors.length < 5) errors.push(`${r.code}/${r.loc}: ${err.message}`); } }
+      if (!Object.keys(fields).length) { fail++; } else { try { await createItem(dpLst.siteId, dpLst.listId, fields, token); ok++; } catch (err) { fail++; if (errors.length < 5) errors.push(`${r.code}/${r.loc}: ${escapeHtml(err.message)}`); } }
       done++; prog.value = done; st.textContent = `Uploading ${done} / ${total} · ✔ ${ok} · ✘ ${fail}`; } };
     await Promise.all([worker(), worker(), worker()]);
     q('#dpLstConfirm').disabled = false; if (ok) { dpLst.done = dpLst.done || {}; dpLst.done[s.planDate + '|' + q('#dpLstDay').value + '|' + dpLst.listId] = 1; }

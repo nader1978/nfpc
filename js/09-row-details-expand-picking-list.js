@@ -38,7 +38,7 @@
     $('gdSave').style.display = cur.kind === 'item' ? '' : 'none';
     if (cur.kind === 'text') { $('gdTitle').textContent = cur.title; body.innerHTML = `<pre>${escapeHtml(cur.text)}</pre>`; $('gdPrev').style.visibility = $('gdNext').style.visibility = 'hidden'; modal.style.display = 'flex'; return; }
     if (cur.kind === 'table') { $('gdTitle').textContent = `Row ${cur.idx + 1} of ${cur.rows.length}`; $('gdPrev').style.visibility = cur.idx > 0 ? '' : 'hidden'; $('gdNext').style.visibility = cur.idx < cur.rows.length - 1 ? '' : 'hidden'; }
-    else if (cur.items && cur.items.length > 1) { $('gdTitle').textContent = `${cur.title} — ${cur.iidx + 1} of ${cur.items.length}`; $('gdPrev').style.visibility = cur.iidx > 0 ? '' : 'hidden'; $('gdNext').style.visibility = cur.iidx < cur.items.length - 1 ? '' : 'hidden'; }
+    else if (cur.items && cur.items.length > 1) { $('gdTitle').textContent = `${escapeHtml(cur.title)} — ${cur.iidx + 1} of ${cur.items.length}`; $('gdPrev').style.visibility = cur.iidx > 0 ? '' : 'hidden'; $('gdNext').style.visibility = cur.iidx < cur.items.length - 1 ? '' : 'hidden'; }
     else { $('gdTitle').textContent = cur.title; $('gdPrev').style.visibility = $('gdNext').style.visibility = 'hidden'; }
     const hkey = cur.kind === 'item' ? 'item:' + (cur.listId || '') : 'tbl:' + cur.headers.join('|').slice(0, 240);
     const hidden = hiddenOf(hkey), all = fieldList(), hideEmpty = hideEmptyOn();
@@ -460,7 +460,7 @@ function wPick_render() {
   const fmt = v => (typeof v === 'number') ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : escapeHtml(String(v ?? ''));
   $('wPickHead').innerHTML = '<tr>' + t.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '</tr>';
   let nearN = 0;
-  $('wPickBody').innerHTML = t.data.map((r, ri) => { const xf = wExp_flag(t.rows[ri] && t.rows[ri].exp); if (xf) nearN++; return `<tr class="${xf ? 'exp-row-near' : ''}">${r.map((v, i) => { const xc = xf && (i === 1 || i === 4) ? (xf.expired ? 'exp-expired' : 'exp-near') : ''; const tag = xf && i === 4 ? `<span class="exp-tag ${xf.expired ? 'exp' : ''}">${xf.label}</span>` : ''; return `<td class="${typeof v === 'number' ? 'fefo-num' : ''} ${xc}">${fmt(v)}${tag}</td>`; }).join('')}</tr>`; }).join('') +
+  $('wPickBody').innerHTML = t.data.map((r, ri) => { const xf = wExp_flag(t.rows[ri] && t.rows[ri].exp); if (xf) nearN++; return `<tr class="${xf ? 'exp-row-near' : ''}">${r.map((v, i) => { const xc = xf && (i === 1 || i === 4) ? (xf.expired ? 'exp-expired' : 'exp-near') : ''; const tag = xf && i === 4 ? `<span class="exp-tag ${xf.expired ? 'exp' : ''}">${escapeHtml(xf.label)}</span>` : ''; return `<td class="${typeof v === 'number' ? 'fefo-num' : ''} ${xc}">${fmt(v)}${tag}</td>`; }).join('')}</tr>`; }).join('') +
     (t.data.length ? `<tr style="font-weight:700;background:var(--gray-100);">${t.totals.map(v => `<td class="${typeof v === 'number' ? 'fefo-num' : ''}">${fmt(v)}</td>`).join('')}</tr>` : '');
   const scope = wFefo_getFilterSummary() ? ' (visible/filtered rows only)' : '';
   $('wPickInfo').textContent = `${t.data.length} picking line(s) consolidated by Location + SKU + Batch across all order groups${scope}.` + (nearN ? ` ⏳ ${nearN} line(s) expire within ${wExp_limit()} days (highlighted).` : '') + (t.noFactor ? ` ⚠ ${t.noFactor} allocation row(s) skipped: no UOM factor.` : '');
