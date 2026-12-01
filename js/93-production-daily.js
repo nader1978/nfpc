@@ -26,6 +26,16 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ runs: S.runs, brk: S.brk, meta: S.meta })); return true; } catch (e) { return false; } }
   function restore() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && j.runs) { S.runs = j.runs; S.brk = j.brk || []; S.meta = j.meta || null; } } catch (e) { } }
 
+  /* ---------- shared copy in SharePoint: a JS data file, replaced on every upload ---------- */
+  const SPFILE = 'ORBIT_Data/production-daily-data.js';
+  async function spSave() { const { siteId, token } = await plSp(), body = '/* ORBIT — Oasis AUH Production Daily · data of the last uploaded report · replaced on every upload */\nwindow.OPA_DATA=' + JSON.stringify({ version: 1, saved: new Date().toISOString(), runs: S.runs, brk: S.brk, meta: S.meta }) + ';\n';
+    const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${siteId}/drive/root:/${SPFILE}:/content?@microsoft.graph.conflictBehavior=replace`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/javascript' }, body: new Blob([body], { type: 'application/javascript' }) }, 'save production data');
+    if (!r.ok) { let t = ''; try { t = await r.text(); } catch (e) { } throw new Error('SharePoint HTTP ' + r.status + ' ' + t.slice(0, 120)); } return Math.round(body.length / 1024); }
+  async function spLoad(force) { const { siteId, token } = await plSp(), r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${siteId}/drive/root:/${SPFILE}:/content`, { headers: { Authorization: `Bearer ${token}` } }, 'load production data');
+    if (r.status === 404) return false; if (!r.ok) throw new Error('SharePoint HTTP ' + r.status); const m = (await r.text()).match(/window\.OPA_DATA\s*=\s*([\s\S]*?);\s*$/); if (!m) throw new Error('the SharePoint data file is not in the expected format'); const j = JSON.parse(m[1]); if (!j.runs || !j.runs.length) return false;
+    if (!force && S.meta && j.meta && String(S.meta.at) >= String(j.meta.at)) return false; S.runs = j.runs; S.brk = j.brk || []; S.meta = j.meta || null; if (S.meta) S.day = S.meta.to; save(); return true; }
+  let spAt = 0; async function spCheck(force) { if (!force && Date.now() - spAt < 120000) return; spAt = Date.now(); try { if (await spLoad(force)) { say('✔ Latest report loaded from SharePoint · ' + S.meta.file + ' · up to ' + dmy(S.meta.to)); render(); } } catch (e) { } }
+
   /* ---------- workbook reader ---------- */
   function sheetRows(wb, name) { const n = wb.SheetNames.find(x => nz(x) === nz(name)); if (!n) return null; return XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true }); }
   function colMap(hdr) { const m = {}; hdr.forEach((h, i) => { const k = nz(h); if (k && m[k] == null) m[k] = i; }); return m; }
@@ -53,8 +63,9 @@
       if (!D || !B) throw new Error('the workbook must contain the sheets "Data" and "Breakdown Data"');
       const runs = readRuns(D), brk = readBrk(B); if (!runs.length) throw new Error('no production runs found in the "Data" sheet');
       S.runs = runs; S.brk = brk; const ds = runs.map(r => r.d).sort(); S.meta = { file: file.name, at: new Date().toISOString(), from: ds[0], to: ds[ds.length - 1], n: runs.length, nb: brk.length };
-      S.day = S.meta.to; const ok = save();
-      say('✔ ' + file.name + ' · ' + runs.length.toLocaleString() + ' runs · ' + brk.length.toLocaleString() + ' stoppages · up to ' + dmy(S.meta.to) + (ok ? '' : ' · ⚠ too large to keep on this device — upload again next time'), !ok);
+      S.day = S.meta.to; const ok = save(); let spOk = false, spMsg = '';
+      try { const kb = await spSave(); spOk = true; spMsg = ' · saved to SharePoint (' + SPFILE + ', ' + kb.toLocaleString() + ' KB) for every user'; } catch (e) { spMsg = ' · ⚠ not saved to SharePoint (' + e.message + ')'; }
+      say('✔ ' + file.name + ' · ' + runs.length.toLocaleString() + ' runs · ' + brk.length.toLocaleString() + ' stoppages · up to ' + dmy(S.meta.to) + (ok ? '' : spOk ? ' · too large for this browser, kept in SharePoint' : ' · ⚠ too large to keep on this device') + spMsg, !(ok || spOk) || !spOk);
     } catch (e) { say('⚠ ' + e.message, 1); }
     S.busy = false; render();
   }
@@ -209,7 +220,7 @@
     const tb = Q('#opaBody table.opa-t'); if (tb && typeof tblReport === 'function') return tblReport(tb, 'Oasis AUH production — ' + T, note, 'Oasis AUH ' + T);
     const rows = LINES.map(ln => lineDay(ln, S.day)).filter(x => x.has); return { title: 'Oasis AUH production — day summary', note, sheet: 'Day summary', headers: ['Line', 'Net eff %', 'True eff %', 'UOM', 'Pieces', 'Litres', 'Reject %', 'Run h', 'Downtime min'], rows: rows.map(x => [SHORT[x.ln], +(x.ne * 100).toFixed(1), +(x.te * 100).toFixed(1), Math.round(x.uom), Math.round(x.pcs), Math.round(x.ltr), +(x.rejP * 100).toFixed(2), +x.runH.toFixed(1), Math.round(x.dt)]) }; }
   function init() {
-    const v = Q('#view-opa'); if (!v || v._i) return; v._i = 1; css(); restore(); if (S.meta) S.day = S.meta.to;
+    const v = Q('#view-opa'); if (!v || v._i) return; v._i = 1; css(); restore(); if (S.meta) S.day = S.meta.to; spCheck(true);
     v.addEventListener('change', e => { const el = e.target; if (el.id === 'opaFile') return importFile(el.files[0]); if (el.dataset.f === 'day' && el.value) { S.day = el.value; render(); } else if (el.dataset.f && ['line', 'resp', 'mc'].includes(el.dataset.f)) { S.f[el.dataset.f] = el.value; render(); } else if (el.dataset.c) { S.cmp[el.dataset.c] = el.value; render(); } });
     v.addEventListener('click', e => { const t = e.target.closest('[data-t],[data-o]'); if (!t) return; if (t.dataset.t) { S.tab = t.dataset.t; return render(); } const a = t.dataset.o, ds = days();
       if (a === 'latest') S.day = ds[ds.length - 1]; else if (a === 'yest') S.day = shiftDay(ds[ds.length - 1], -1); else if (a === 'prev') S.day = ds.filter(x => x < S.day).pop() || S.day; else if (a === 'next') S.day = ds.find(x => x > S.day) || S.day;
@@ -234,7 +245,7 @@
       if (ref) ref.insertAdjacentElement('afterend', d); else document.body.appendChild(d); }
     if (!Q('.nav-item[data-view="opa"]')) { const ref = Q('.nav-item[data-view="whtmp"]'); if (ref) { const n = document.createElement('div'); n.className = 'nav-item'; n.dataset.view = 'opa'; n.dataset.perm = 'mgw'; n.innerHTML = '<span class="icon">🏭</span><span>Oasis Production Daily</span><span class="badge new">NEW</span>'; ref.insertAdjacentElement('afterend', n); } }
     try { const el = Q('.nav-item[data-view="opa"]'); if (el && typeof navOrig !== 'undefined' && navOrig && !navMeta.opa) { navMeta.opa = { el, name: 'Oasis Production Daily' }; const g = navOrig.groups.find(x => x.items.includes('whtmp')); if (g && !g.items.includes('opa')) g.items.splice(g.items.indexOf('whtmp') + 1, 0, 'opa'); navApply(true); } } catch (e) { }
-    const nav = Q('.nav-item[data-view="opa"]'); if (nav && !nav._fe) { nav._fe = 1; nav.addEventListener('click', () => init()); }
+    const nav = Q('.nav-item[data-view="opa"]'); if (nav && !nav._fe) { nav._fe = 1; nav.addEventListener('click', () => { init(); spCheck(false); }); }
   }
-  mount(); window.OPA = { S, render, importFile };
+  mount(); window.OPA = { S, render, importFile, spSave, spLoad };
 })();

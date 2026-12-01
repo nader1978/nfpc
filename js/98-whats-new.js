@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 601, v: 'opa', area: 'Production', ic: '🏭', t: 'Oasis Production Daily — data saved as a JS file in SharePoint',
+      d: 'Every time a new Oasis AUH Daily Report is uploaded, the analysed data (runs + stoppages) is now written as a JS data file — ORBIT_Data/production-daily-data.js in the site’s Documents library — and the previous file is replaced. Every user and device loads the latest report automatically when the screen opens, so nobody needs to upload it again and the 5 MB browser limit no longer matters. The status line shows the file name and size after saving.',
+      pts: ['Saved as production-daily-data.js', 'Replaced on every upload', 'Loaded for all users automatically'] },
     { b: 600, v: 'cpx', area: 'Projects', ic: '💼', t: 'CAPEX Execution — register spend, see live balances',
       d: 'New screen under Project Progress. Import the CAPEX 2027 Excel files (Civil, Fleet & Garage, SE Warehouse, Utility…) once; then register every commitment (PO / booked), actual spend (invoice / payment) and budget adjustment per project. The Register shows revised budget, committed, spent, uncommitted balance and unspent balance with a status (Not started · In progress · Fully committed · Fully spent · Over budget) and review flags; the Dashboard totals them by source file, category, location and status. Data is stored in two SharePoint lists (Capex_Register_tbl, Capex_Transactions_tbl) — the exact columns are listed under “List setup guide”. Excel export of the balances.',
       pts: ['Import the 4 CAPEX files', '➕ Entry per project', 'Live balances + status', 'Dashboard by file / category / location'] },
