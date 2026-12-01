@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 599, v: 'api', area: 'Admin', ic: '🛠', t: 'API Portal now opens',
+      d: 'Fixed: clicking Admin Console → API Portal did not open the screen (the menu item was not connected to the page switcher). It now opens with its title, and every tab (Connections, Send to API, Get from API, Expose ORBIT data, Run log) is reachable.',
+      pts: ['Menu item opens the screen'] },
     { b: 598, v: 'api', area: 'Admin', ic: '🔌', t: 'API Portal — connect ORBIT to other systems',
       d: 'New admin screen (Admin Console → API Portal). 🔗 Connections: register any API with URL, API-key / Bearer / Basic authentication, extra headers, optional proxy URL and a Test call. 📤 Send to API: read a SharePoint list, filter it, map columns to the JSON the other system expects, preview the payload and send row by row or in batches. 📥 Get from API: call a GET endpoint, pick the array in the answer, map fields to SharePoint columns and create or update rows by an update key. 🌐 Expose ORBIT data: pick a list and get ready documentation (Microsoft Graph endpoints, Entra app steps, a Power Automate HTTP-flow recipe) and a downloadable OpenAPI file. 📜 Run log of every send / import. Settings can be exported and imported as JSON.',
       pts: ['Connections + Test call', 'Send list rows to an API', 'Import API data into a list', 'OpenAPI + Graph / Power Automate guide'] },

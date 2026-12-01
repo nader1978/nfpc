@@ -130,7 +130,8 @@ PATCH ${esc(base)}/items/{id}/fields   body: { "${esc(cols[0] ? cols[0].name : '
       if (ref) ref.insertAdjacentElement('afterend', d); else document.body.appendChild(d); }
     if (!Q('.nav-item[data-view="api"]')) { const ref = Q('.nav-item[data-view="admin"]'); if (ref) { const n = document.createElement('div'); n.className = 'nav-item'; n.dataset.view = 'api'; n.dataset.perm = 'users'; n.innerHTML = '<span class="icon">🔌</span><span>API Portal</span><span class="badge new">NEW</span>'; ref.insertAdjacentElement('afterend', n); } }
     try { const el = Q('.nav-item[data-view="api"]'); if (el && typeof navOrig !== 'undefined' && navOrig && !navMeta.api) { navMeta.api = { el, name: 'API Portal' }; const g = navOrig.groups.find(x => x.items.includes('admin')); if (g && !g.items.includes('api')) g.items.splice(g.items.indexOf('admin') + 1, 0, 'api'); navApply(true); } } catch (e) {}
-    const nav = Q('.nav-item[data-view="api"]'); if (nav && !nav._fe) { nav._fe = 1; nav.addEventListener('click', () => { load(); bind(); render(); }); }
+    const nav = Q('.nav-item[data-view="api"]'); if (nav && !nav._fe) { nav._fe = 1; try { VIEW_META.api = { title: 'API Portal', sub: 'Connect ORBIT to other systems’ APIs — send, receive and publish data' }; } catch (e) {}
+      nav.addEventListener('click', () => { if (nav.classList.contains('locked')) return; document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); nav.classList.add('active'); document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); const v = Q('#view-api'); if (v) v.classList.add('active'); try { const m = VIEW_META.api; document.getElementById('topbarTitle').textContent = m.title; document.getElementById('topbarSub').textContent = m.sub; } catch (e) {} load(); bind(); render(); }); }
     load(); bind(); }
   mount(); window.APIP = { S, render, call };
 })();
