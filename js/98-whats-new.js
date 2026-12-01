@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 606, v: 'login', area: 'Sign-in', ic: '🌌', t: 'New animated sign-in background',
+      d: 'The sign-in page has a live background in the NFPC colours: flowing purple aurora glows, soft drifting stars and leaf-green wave lines behind a frosted sign-in card. It pauses when the page is hidden or after sign-in and stays still when the device is set to reduce motion.' },
     { b: 605, v: 'sec', area: 'Security', ic: '🛡️', t: 'Security hardening',
       d: 'Content-Security-Policy and referrer policy added; the two CDN libraries are pinned with integrity checks; sign-in locks after 5 wrong passwords (1 min, doubling up to 30); automatic sign-out after 60 minutes idle (2-minute warning); the uploader filter expression is now checked against a whitelist (no access to window/document/functions); the Microsoft token bridge only sends to the opener’s own address and shows it first; links opened in a new window are isolated; user and file names are escaped in more screens.' },
     { b: 604, v: 'g5', area: '5 Gallon', ic: 'ƒ', t: 'Racks & Bottles — change equations, open the source, hover explanation',
