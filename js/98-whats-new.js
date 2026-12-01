@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 604, v: 'g5', area: '5 Gallon', ic: 'ƒ', t: 'Racks & Bottles — change equations, open the source, hover explanation',
+      d: 'Every cell now has an equation (e.g. FG_Recv_Prod + FG_Recv_BU, or BOTTLES / 32 for racks). Hover a cell to see its name, the equation, the values substituted and the result. Double-click a cell to open its source: the fields used with their meaning and values, and the day’s entries behind it (double-click an entry to open it). Admins can change the equation there — for this cell or the whole line — with validation, or return to the standard one; “ƒ Restore standard equations” resets all.' },
     { b: 603, v: 'g5', area: '5 Gallon', ic: '🗄️', t: 'Racks & Bottles — all areas, editable cells, icons',
       d: 'The Racks & Bottles page now follows your Excel layout for every area: AL AIN · TARIFF · MAQTA · KIZAD with a Total column. Racks (🗄️) has one column per area; Bottles (🍶) has Oasis / Oasis Zero / Aqua per area. The “MAQTA” word was removed from the table titles. Every cell is the automatic sum of the day’s entries of the area’s sites and can be edited — edited cells turn yellow, totals (and the racks = bottles ÷ 32 figures) follow, clearing a cell returns it to the automatic sum, and “Reset edits of this day” clears them all. Damaged, In Transit, R5 beige racks and Damage bottle in CTN are typed lines. ⚙ Areas lets you assign each site to an area. Print / Excel / Email follow the page.',
       pts: ['AL AIN · TARIFF · MAQTA · KIZAD + Total', 'Click a cell to edit', 'Reset edits', '⚙ Areas mapping'] },
