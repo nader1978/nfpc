@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 602, v: 'g5', area: '5 Gallon', ic: '🗄️', t: '5 Gallon — new page “Racks & Bottles” (MAQTA)',
+      d: 'New tab in the 5 Gallon model with the two tables of the plant Excel sheet — Racks and Bottles — for Oasis, Oasis Zero and Aqua, using the same lines and the same formulas: racks = bottles ÷ 32 (Finished goods = received from production; Empty rack with bottles = empty usable received from sales + dispose + empty usable stock; Empty rack; Sales truck = release to sales; Rack with leak bottles = leaked stock; OCB = OCS stock; Drained bottle = production reject stock) with a Total row, plus the control line (sum of the list lines) and its difference. Damaged, In Transit and Damage bottle in CTN are typed in. The reference day is the To date (or the latest day with plant entries); the Site filter picks one plant site. Print, Excel and Email work on this page too.',
+      pts: ['Racks table ÷ 32', 'Bottles table', 'Control + difference', 'Manual lines kept on the device'] },
     { b: 601, v: 'opa', area: 'Production', ic: '🏭', t: 'Oasis Production Daily — data saved as a JS file in SharePoint',
       d: 'Every time a new Oasis AUH Daily Report is uploaded, the analysed data (runs + stoppages) is now written as a JS data file — ORBIT_Data/production-daily-data.js in the site’s Documents library — and the previous file is replaced. Every user and device loads the latest report automatically when the screen opens, so nobody needs to upload it again and the 5 MB browser limit no longer matters. The status line shows the file name and size after saving.',
       pts: ['Saved as production-daily-data.js', 'Replaced on every upload', 'Loaded for all users automatically'] },

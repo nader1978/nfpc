@@ -567,8 +567,43 @@
     return filtersHtml() + `<div class="g5-bar"><span class="g5-seg">${[['All', 'All — DC\'s + Plant'], ['DC', "🏬 DC's"], ['Plant', '🏭 Plant']].map(([t, l]) => `<button type="button" data-rt="${t}" class="${E.rec.type === t ? 'on' : ''}">${l}</button>`).join('')}</span><input type="search" data-rq placeholder="Search site, user, status…" value="${esc(E.rec.q)}" style="min-width:220px"><span class="g5-hint">${R.rows.length} row(s) · totals are at the bottom (flows are summed; stock columns show the latest closing stock of each site and brand)</span></div>
       <div class="g5-wrap"><table class="g5-t"><thead><tr>${R.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${R.body.slice(0, 500).map(r => `<tr>${r.map(cell).join('')}</tr>`).join('') || `<tr><td colspan="${nc}" class="g5-none">No records.</td></tr>`}</tbody><tfoot>${R.totals.map(r => `<tr class="g5-tot">${r.map(cell).join('')}</tr>`).join('')}</tfoot></table></div>`;
   }
+  /* ---- Racks & Bottles — the two MAQTA tables of the plant sheet (same lines and formulas as the Excel list) ---- */
+  const RKB_BR = [['Oasis', 'Oasis Bottles (B4)'], ['Oasis Zero', 'Oasis Zero Bottles (B4)'], ['Aqua', 'Aqua Bottles (AB)']], RKB_DIV = 32, RKB_LS = (typeof LS_BASE !== 'undefined' ? LS_BASE : 'orbit') + '_g5rkb';
+  const rkbMan = () => { try { return JSON.parse(localStorage.getItem(RKB_LS) || '{}') || {}; } catch (e) { return {}; } };
+  /* the lines: [label, racks formula, bottles formula, manual-entry key]; x = value of a plant list line for the brand. The Excel cells referred to are noted. */
+  const RKB_L = [
+    ['Finished Goods with Racks', x => x('FG_Recv_Prod') / RKB_DIV, x => x('FG_Recv_Prod'), 'FG received from production ÷ 32'],
+    ['Empty Rack with Bottles', x => (x('EMP_RcvSales_Usable') + x('EMP_RcvSales_Disposed') + x('EMP_Stock_Usable')) / RKB_DIV, x => x('EMP_RcvSales_Usable') + x('EMP_RcvSales_Disposed') + x('EMP_Stock_Usable'), '(empty usable received from sales + dispose + empty usable stock) ÷ 32'],
+    ['Empty Rack', (x, b) => b === 'Oasis' ? x('RM_Empty_Racks') / RKB_DIV : x('RM_Empty_Racks'), (x, b) => b === 'Oasis' ? null : x('RM_Empty_Racks'), 'Empty racks (Oasis ÷ 32, as in the Excel sheet; in the Bottles table only Oasis Zero and Aqua carry it)'],
+    ['Sales Truck', x => x('FG_Rel_Sales') / RKB_DIV, x => x('FG_Rel_Sales'), 'Release to Sales ÷ 32'],
+    ['Rack with Leak Bottles', x => x('EMP_Stock_Leaked') / RKB_DIV, x => x('EMP_Stock_Leaked'), 'Leaked stock ÷ 32'],
+    ['Damaged', null, null, 'manual'],
+    ['In Transit', null, null, 'manual'],
+    ['OCB', x => x('EMP_Stock_OCS') / RKB_DIV, x => x('EMP_Stock_OCS'), 'OCS stock ÷ 32'],
+    ['Damage Bottle in CTN for disposal in Solidgreen', null, null, 'manual'],
+    ['Drained Bottle to be tested in Kezad kezad', x => x('EMP_Stock_ProdReject') / RKB_DIV, x => x('EMP_Stock_ProdReject'), 'Production reject stock ÷ 32']];
+  function rkbData() {
+    const rows = E.D.pl.filter(r => !E.f.site || r.site === E.f.site), ref = trRef(rows), R = ref.R, man = rkbMan(), cols = RKB_BR.map(([b, head]) => {
+      const rs = rows.filter(r => r.date === R && r.brand === b), x = k => rs.reduce((t, r) => t + num(r.v[k]), 0), out = { b, head, n: rs.length, rk: [], bt: [], x };
+      RKB_L.forEach((l, i) => { const m = l[3] === 'manual' || /CTN/.test(l[0]) ? num((man[b] || {})[i]) : null, hasMan = l[3] === 'manual' || /CTN/.test(l[0]); out.rk.push(hasMan ? m : l[1](x, b)); out.bt.push(hasMan ? m : l[2](x, b)); });
+      out.rkT = out.rk.reduce((t, v) => t + (v || 0), 0); out.btT = out.bt.reduce((t, v) => t + (v || 0), 0);
+      out.ctl = x('FG_Recv_Prod') + x('FG_Rel_Sales') + x('FG_Stock_QCHold') + x('EMP_RcvSales_Usable') + x('EMP_RcvSales_Disposed') + x('EMP_Recv_NewBtls') + x('EMP_Stock_Usable') + x('EMP_Stock_OCS') + x('EMP_Stock_Leaked'); out.diff = out.btT - out.ctl; return out; });
+    return { R, ref, cols, rows };
+  }
+  const isMan = i => RKB_L[i][3] === 'manual' || /CTN/.test(RKB_L[i][0]);
+  function rkbHtml() {
+    const D = rkbData(); let h = filtersHtml(); if (!D.rows.length) return h + '<div class="g5-warn">No plant entries to show.</div>';
+    const th = t => `<thead><tr><th>Description</th>${D.cols.map(c => `<th class="n" style="text-align:right;color:${COLB[c.b] || 'inherit'}">${esc(c.head)}</th>`).join('')}</tr></thead>`;
+    const body = (key, tot) => RKB_L.map((l, i) => `<tr><td title="${esc(l[3])}">${esc(l[0])}</td>${D.cols.map(c => { const v = c[key][i]; return isMan(i) ? `<td class="n"><input data-rkm="${esc(c.b)}|${i}" type="number" step="any" value="${(rkbMan()[c.b] || {})[i] === undefined ? '' : esc((rkbMan()[c.b] || {})[i])}" style="width:90px;text-align:right" placeholder="0"></td>` : `<td class="n">${v == null ? '' : f1(v)}</td>`; }).join('')}</tr>`).join('') + `<tr class="g5-tot"><td><b>Total</b></td>${D.cols.map(c => `<td class="n g5-b">${f1(c[tot])}</td>`).join('')}</tr>`;
+    h += `<div class="g5-hint" style="margin:6px 0">Reference day <b>${dmy(D.R)}</b> (the “To” date or the latest day with entries)${E.f.site ? ' · site ' + esc(E.f.site) : ' · all plant sites'} · figures are the day’s Plant entry lines (the “List” of the Excel sheet) · racks = bottles ÷ ${RKB_DIV} · hover a line to see its formula · type the manual lines (Damaged, In Transit, Damage bottle in CTN) — they are kept on this device.</div>`;
+    h += `<div class="g5-c"><h4>Racks — MAQTA</h4><div class="g5-wrap"><table class="g5-t">${th()}<tbody>${body('rk', 'rkT')}</tbody></table></div></div>`;
+    h += `<div class="g5-c" style="margin-top:12px"><h4>Bottles — MAQTA</h4><div class="g5-wrap"><table class="g5-t">${th()}<tbody>${body('bt', 'btT')}<tr><td title="FG received + Release to sales + QC hold + empty usable received from sales + dispose + new bottles + empty usable stock + OCS + leaked stock">Control — sum of the list lines</td>${D.cols.map(c => `<td class="n">${f0(c.ctl)}</td>`).join('')}</tr><tr><td>Difference (Bottles total − control)</td>${D.cols.map(c => `<td class="n">${f0(c.diff)}</td>`).join('')}</tr></tbody></table></div></div>`;
+    return h;
+  }
+  function rkbReport() { const D = rkbData(), mk = (key, tot) => RKB_L.map((l, i) => [l[0]].concat(D.cols.map(c => c[key][i] == null ? '' : Math.round(c[key][i] * 10) / 10))).concat([['Total'].concat(D.cols.map(c => Math.round(c[tot] * 10) / 10))]); return { headers: ['Description'].concat(D.cols.map(c => c.head)), rows: [['RACKS — MAQTA'].concat(D.cols.map(() => ''))].concat(mk('rk', 'rkT'), [['BOTTLES — MAQTA'].concat(D.cols.map(() => ''))], mk('bt', 'btT')), note: 'Reference day ' + dmy(D.R) }; }
   function report() {
     const C = E.loaded ? compute() : null, per = C ? dmy(C.p.from) + ' → ' + dmy(C.p.to) + (E.f.brand ? ' · ' + E.f.brand : '') + (E.f.src ? ' · ' + (E.f.src === 'DC' ? "DC's only" : 'Plant only') : '') + (E.f.site ? ' · ' + E.f.site : '') : '';
+    if (E.tab === 'rkb') { const R = rkbReport(); return { title: '5 Gallon — Racks & Bottles (MAQTA)', note: R.note + (per ? ' · ' + per : ''), sheet: '5G racks & bottles', headers: R.headers, rows: R.rows }; }
     if (E.tab === 'brand') { const D = brandData(); return { title: '5 Gallon — by brand', note: per, sheet: '5G by brand', headers: ['Measure'].concat(D.cols.map(c => c.b)), rows: D.rows.filter(r => mfKeep(r[0])) }; }
     if (E.tab === 'trend') { const R = trReport(); return { title: '5 Gallon — today vs yesterday', note: R.note + (per ? ' · ' + per : ''), sheet: '5G today vs yesterday', headers: R.headers, rows: R.rows }; }
     if (E.tab === 'bsite') { const R = bsReport(); return { title: '5 Gallon — brand per site', note: per, sheet: '5G brand per site', headers: R.headers, rows: R.rows }; }
@@ -583,7 +618,7 @@
   }
 
   /* ---- shell ---- */
-  const TABS = [['entry', '📝 Daily entry'], ['dash', '📊 Dashboard'], ['pdc', '🏭 Plant & DC summary'], ['totals', '🧮 Totals'], ['brand', '🏷️ By brand'], ['bsite', '🏬 Brand per site'], ['trend', '📈 Today vs yesterday'], ['sites', '🏬 By site'], ['flow', '🔁 Checks'], ['sub', '✅ Submission'], ['rec', '📋 Records']];
+  const TABS = [['entry', '📝 Daily entry'], ['dash', '📊 Dashboard'], ['pdc', '🏭 Plant & DC summary'], ['rkb', '🗄️ Racks & Bottles'], ['totals', '🧮 Totals'], ['brand', '🏷️ By brand'], ['bsite', '🏬 Brand per site'], ['trend', '📈 Today vs yesterday'], ['sites', '🏬 By site'], ['flow', '🔁 Checks'], ['sub', '✅ Submission'], ['rec', '📋 Records']];
 
   /* ---- ⓘ source of every column / measure: hover shows the SharePoint list, the fields and the equation ---- */
   const GK = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -655,7 +690,7 @@
     const ex = Q('#g5Exp'); if (ex) ex.style.display = E.tab === 'entry' ? 'none' : '';
     if (!E.loaded) { b.innerHTML = E.err ? `<div class="g5-warn">✘ ${esc(E.err)}</div>` : '<div class="g5-none">Loading…</div>'; return; }
     let h = E.err ? `<div class="g5-warn">⚠ ${esc(E.err)}</div>` : '';
-    try { if (E.tab === 'entry') h += entryHtml(); else { const C = compute(); h += E.tab === 'dash' ? dashHtml(C) : E.tab === 'brand' ? brandHtml(C) : E.tab === 'bsite' ? bsHtml() : E.tab === 'trend' ? trHtml() : E.tab === 'pdc' ? pdcHtml(C) : E.tab === 'totals' ? totalsHtml(C) : E.tab === 'sites' ? sitesHtml(C) : E.tab === 'flow' ? flowHtml(C) : E.tab === 'sub' ? subHtml(C) : recHtml(); } } catch (e) { console.error(e); h += `<div class="g5-warn">✘ ${esc(e.message)}</div>`; }
+    try { if (E.tab === 'entry') h += entryHtml(); else { const C = compute(); h += E.tab === 'dash' ? dashHtml(C) : E.tab === 'brand' ? brandHtml(C) : E.tab === 'bsite' ? bsHtml() : E.tab === 'trend' ? trHtml() : E.tab === 'pdc' ? pdcHtml(C) : E.tab === 'rkb' ? rkbHtml() : E.tab === 'totals' ? totalsHtml(C) : E.tab === 'sites' ? sitesHtml(C) : E.tab === 'flow' ? flowHtml(C) : E.tab === 'sub' ? subHtml(C) : recHtml(); } } catch (e) { console.error(e); h += `<div class="g5-warn">✘ ${esc(e.message)}</div>`; }
     b.innerHTML = h; if (E.tab === 'entry') refreshTotals(); try { explainAll(b); } catch (e) { }
   }
   const nd = v => { v = String(v || '').trim(); if (!v) return ''; let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v), y, mo, d; if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; } else if ((m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/.exec(v))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; } else return null; if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; return y + '-' + pad(mo) + '-' + pad(d); };
@@ -728,7 +763,7 @@ body.dark #view-g5 .g5-t th{background:#2a2540}body.dark #view-g5 .g5-gh td{back
         if (d.ff) { E.f[d.ff] = t.value; return render(); }
         if (d.trz !== undefined) { E.tr.z = +t.value || 2; return render(); }
         if (d.tol !== undefined) { E.tol = Math.max(0, +t.value || 0); return render(); } });
-      v.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.mfq !== undefined) return mfSearch(t.value);
+      v.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.rkm !== undefined) { const [b, i] = d.rkm.split('|'), m = rkbMan(); m[b] = m[b] || {}; if (t.value === '') delete m[b][i]; else m[b][i] = num(t.value); try { localStorage.setItem(RKB_LS, JSON.stringify(m)); } catch (er) { } const D = rkbData(); v.querySelectorAll('[data-rkm="' + d.rkm + '"]').forEach(x => { if (x !== t) x.value = t.value; }); const tbs = v.querySelectorAll('.g5-c table.g5-t'); D.cols.forEach((c, ci) => { [[0, c.rkT], [1, c.btT]].forEach(([k, val]) => { const tb = tbs[k], tr = tb && tb.querySelector('tr.g5-tot'); if (tr && tr.children[ci + 1]) tr.children[ci + 1].textContent = f1(val); }); const tb = tbs[1]; if (tb) { const dr = [...tb.querySelectorAll('tbody tr')].find(r => /^Difference/.test(r.textContent)); if (dr && dr.children[ci + 1]) dr.children[ci + 1].textContent = f0(c.diff); } }); return; } if (d.mfq !== undefined) return mfSearch(t.value);
         if (d.gi) { const [b, k] = d.gi.split('|'); E.ent.vals[b][k] = t.value; E.ent.dirty = true; return refreshTotals(); }
         if (d.rq !== undefined) { E.rec.q = t.value; const pos = t.selectionStart; render(); const n = Q('#view-g5 [data-rq]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } } });
     }
