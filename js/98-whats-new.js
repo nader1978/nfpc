@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 600, v: 'cpx', area: 'Projects', ic: '💼', t: 'CAPEX Execution — register spend, see live balances',
+      d: 'New screen under Project Progress. Import the CAPEX 2027 Excel files (Civil, Fleet & Garage, SE Warehouse, Utility…) once; then register every commitment (PO / booked), actual spend (invoice / payment) and budget adjustment per project. The Register shows revised budget, committed, spent, uncommitted balance and unspent balance with a status (Not started · In progress · Fully committed · Fully spent · Over budget) and review flags; the Dashboard totals them by source file, category, location and status. Data is stored in two SharePoint lists (Capex_Register_tbl, Capex_Transactions_tbl) — the exact columns are listed under “List setup guide”. Excel export of the balances.',
+      pts: ['Import the 4 CAPEX files', '➕ Entry per project', 'Live balances + status', 'Dashboard by file / category / location'] },
     { b: 599, v: 'api', area: 'Admin', ic: '🛠', t: 'API Portal now opens',
       d: 'Fixed: clicking Admin Console → API Portal did not open the screen (the menu item was not connected to the page switcher). It now opens with its title, and every tab (Connections, Send to API, Get from API, Expose ORBIT data, Run log) is reachable.',
       pts: ['Menu item opens the screen'] },
