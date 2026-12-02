@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 609, v: 'wh3d2', area: 'Warehouse', ic: '🧊', t: '3D Warehouse — Modern layout view',
+      d: 'The 3D Warehouse page now has a Classic / Modern switch. Modern shows tabs (3D view · Layout · Placement · Rows), KPI cards (Bins, Used, Empty, Over capacity, No bin), a Warehouse picker, Colour by (Fill · Expiry · Shelf life · Item) with a search box, and the 3D scene in a rounded card with zoom / rotate buttons. Layout opens the aisle layout and saved layouts, Placement shows the selected bin, Rows lists every bin. It uses the same data as the classic view; your choice is remembered.' },
     { b: 608, v: 'nav', area: 'Settings', ic: '↳', t: 'Side panel layout — move a subgroup to another group',
       d: 'Every subgroup in Settings › Side panel layout now has a “Move to group…” list. Pick the group and the subgroup moves there together with its items (a number is added if the target group already has a subgroup with the same name). Then press “Save for me” (or the admin default).' },
     { b: 607, v: 'wh3d', area: 'Warehouse', ic: '📐', t: '3D Warehouse — saved layouts (Layout 1, Layout 2 …)',
