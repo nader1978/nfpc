@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 608, v: 'nav', area: 'Settings', ic: '↳', t: 'Side panel layout — move a subgroup to another group',
+      d: 'Every subgroup in Settings › Side panel layout now has a “Move to group…” list. Pick the group and the subgroup moves there together with its items (a number is added if the target group already has a subgroup with the same name). Then press “Save for me” (or the admin default).' },
     { b: 607, v: 'wh3d', area: 'Warehouse', ic: '📐', t: '3D Warehouse — saved layouts (Layout 1, Layout 2 …)',
       d: 'Each warehouse can now keep more than one layout. A new “📐 Layout” bar in the 3D view lets the admin save what is on screen as a new layout (＋ New layout), switch between layouts, rename or delete them. A layout holds the aisle positions / rotation / mirroring, the floor plan under the racks and the store blocks of the group map. Layouts are published to App_Config_tbl (W3:layouts) so they follow the admin to other devices; other users see the layout the admin has selected.' },
     { b: 606, v: 'login', area: 'Sign-in', ic: '🌌', t: 'New animated sign-in background',
