@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 612, v: 'cmp2', area: 'Inspections', ic: '🔍', t: 'Photo comparison fixed — and compare with any earlier inspection',
+      d: 'Fixed: the Photo comparison window said “No photo on the recent inspection” even when photos were shown behind it (the browser security rule added in build 605 blocked reading the loaded photos). It now reads them correctly, also accepts HEIC/HEIF photos, and shows the reason if a photo cannot be read. New: a “Compare the recent photos with” list lets the user pick any earlier inspection of the same unit (Forklift Receiving) or rack (Rack Hits & Damages); by default it uses the last earlier inspection that has photos.' },
     { b: 611, v: 'nav2', area: 'Settings', ic: '🧭', t: 'Side panel menu is separate for each app',
       d: 'The published side panel (menu layout) is no longer shared by every app that uses the same SharePoint list. The NFPC site keeps its existing item “SidePanelLayout”; any other site address (for example the ORBIT ERP site) now reads and publishes its own item “SidePanelLayout:<address>”, so changing the menu in one app does not change the other. An admin can set a different key under Settings › Side panel layout › Menu key of this app (type “default” to use the original item).' },
     { b: 610, v: 'wh3d3', area: 'Warehouse', ic: '🏗️', t: '3D Warehouse — Designer view (building, rack rows, dock, quick layout generator)',
