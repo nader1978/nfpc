@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 613, v: 'cmp3', area: 'Inspections', ic: '📷', t: 'Photo comparison — pick photos from other days',
+      d: 'When the previous inspection of a unit (or rack) has no photos, the comparison now switches to the last earlier day that has photos and says so. The “Compare the recent photos with” list shows how many photos each earlier day has (or “no photos”), so the user can choose any other day.' },
     { b: 612, v: 'cmp2', area: 'Inspections', ic: '🔍', t: 'Photo comparison fixed — and compare with any earlier inspection',
       d: 'Fixed: the Photo comparison window said “No photo on the recent inspection” even when photos were shown behind it (the browser security rule added in build 605 blocked reading the loaded photos). It now reads them correctly, also accepts HEIC/HEIF photos, and shows the reason if a photo cannot be read. New: a “Compare the recent photos with” list lets the user pick any earlier inspection of the same unit (Forklift Receiving) or rack (Rack Hits & Damages); by default it uses the last earlier inspection that has photos.' },
     { b: 611, v: 'nav2', area: 'Settings', ic: '🧭', t: 'Side panel menu is separate for each app',
