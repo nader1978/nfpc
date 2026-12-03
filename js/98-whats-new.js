@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 614, v: 'opa3', area: 'Oasis AUH Production', ic: '🔁', t: 'Repeat issues — by date range, with daily comparison and trend',
+      d: 'The Repeat issues tab now works on any date range (quick buttons: 7 / 14 / 30 / 60 / 90 days, month to date, last month, or a custom From–To) and lets you choose how many days an issue must repeat. Every issue is compared with the previous period of the same length (days, minutes, change %, New / Worse / Better), shows its trend (rising / steady / easing) and a daily-minutes mini chart. New: a day-by-day comparison chart of the same issues (selected period vs previous, day by day) and a day-by-day heat map of the top issues. Issues that stopped repeating are listed too. Print / Excel / E-mail use the selected range.' },
     { b: 613, v: 'cmp3', area: 'Inspections', ic: '📷', t: 'Photo comparison — pick photos from other days',
       d: 'When the previous inspection of a unit (or rack) has no photos, the comparison now switches to the last earlier day that has photos and says so. The “Compare the recent photos with” list shows how many photos each earlier day has (or “no photos”), so the user can choose any other day.' },
     { b: 612, v: 'cmp2', area: 'Inspections', ic: '🔍', t: 'Photo comparison fixed — and compare with any earlier inspection',
