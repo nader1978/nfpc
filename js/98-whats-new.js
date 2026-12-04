@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 618, v: 'uomm', area: 'Warehouse', ic: '📋', t: 'Copy the UOM setup from another item or from the master',
+      d: 'In the UOM values window of an item (Inventory items → UOM) there is a new “Copy the UOM setup” box: type another item code and copy its UoM rows from the UOM list, or copy the item’s setup from the Items UOM Master Data (PC, CT and PLT quantities). The copied rows are shown for checking and are saved only when you press Save to SharePoint.',
+      pts: ['Open an item → ⚖ UOM values.', 'Type the item code to copy from (or leave empty for the master record of this item).', 'Press a copy button, check the rows, then Save.'] },
     { b: 617, v: 'uomm', area: 'Warehouse', ic: '🧮', t: 'New page: Items UOM Master Data',
       d: 'The Pallet Packing Report is now the standard UOM data of every inventory item (835 items: pieces per carton, cartons per pallet, pieces per pallet, sales UoM). A separate page lists the inventory items that are missing in it, with suggestions from similar items, so they can be completed and saved for everyone.',
       pts: ['Open Items UOM Master Data.', 'Missing UOM data tab: fill in or accept a suggestion, then Save.', 'Compare tab shows differences against the ORBIT UOM list.'], sel: '.nav-item[data-view="uomm"]' },
