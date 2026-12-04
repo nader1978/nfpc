@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 617, v: 'uomm', area: 'Warehouse', ic: '🧮', t: 'New page: Items UOM Master Data',
+      d: 'The Pallet Packing Report is now the standard UOM data of every inventory item (835 items: pieces per carton, cartons per pallet, pieces per pallet, sales UoM). A separate page lists the inventory items that are missing in it, with suggestions from similar items, so they can be completed and saved for everyone.',
+      pts: ['Open Items UOM Master Data.', 'Missing UOM data tab: fill in or accept a suggestion, then Save.', 'Compare tab shows differences against the ORBIT UOM list.'], sel: '.nav-item[data-view="uomm"]' },
     { b: 616, v: 'sec2', area: 'Security', ic: '🔒', t: 'Automatic sign-out no longer asks “Sign out?”',
       d: 'When ORBIT signs a user out automatically for security (60 minutes without activity), it now signs out straight away and shows the login page — the “Sign out?” confirmation only appears when the user presses Sign out themselves.' },
     { b: 615, v: 'opa4', area: 'Oasis AUH Production', ic: '🗓', t: 'Whole page by date range + double-click to the source rows',
