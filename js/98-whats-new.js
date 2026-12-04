@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 616, v: 'sec2', area: 'Security', ic: '🔒', t: 'Automatic sign-out no longer asks “Sign out?”',
+      d: 'When ORBIT signs a user out automatically for security (60 minutes without activity), it now signs out straight away and shows the login page — the “Sign out?” confirmation only appears when the user presses Sign out themselves.' },
     { b: 615, v: 'opa4', area: 'Oasis AUH Production', ic: '🗓', t: 'Whole page by date range + double-click to the source rows',
       d: 'Oasis Production Daily now has a Period bar: Single day or Date range (7 / 14 / 30 / 60 / 90 days, month to date, last month, or any From–To). In range mode every tab — Day summary, Runs, Breakdowns, Trend, Compare periods and Repeat issues — shows the whole range and compares it with the previous period of the same length (tiles with changes, day-by-day grid with the change against the previous production day, range-vs-previous charts). New: double-click any figure, tile, chart segment, bar, heat-map cell or table row to open the source rows (production runs and stoppages) that add up to it, with totals, a filter box, Excel and Print.' },
     { b: 614, v: 'opa3', area: 'Oasis AUH Production', ic: '🔁', t: 'Repeat issues — by date range, with daily comparison and trend',

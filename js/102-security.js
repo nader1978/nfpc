@@ -20,7 +20,7 @@
   ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, bump, { passive: true, capture: true }));
   setInterval(() => { let u = null; try { u = typeof currentUser !== 'undefined' ? currentUser : null; } catch (e) { } if (!u) { last = Date.now(); return; }
     const idle = Date.now() - last;
-    if (idle >= IDLE_MS) { try { addActivity('auth', 'Signed out (idle for 60 minutes)'); } catch (e) { } const b = Q('#logoutBtn'); if (b) b.click(); else location.reload(); }
+    if (idle >= IDLE_MS) { try { addActivity('auth', 'Signed out (idle for 60 minutes)'); } catch (e) { } window.__orbitAutoLogout = true; const b = Q('#logoutBtn'); if (b) b.click(); else location.reload(); }
     else if (idle >= IDLE_MS - WARN_MS && !warned) { warned = document.createElement('div'); warned.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#7c2d12;color:#fff;padding:12px 18px;border-radius:12px;z-index:100000;box-shadow:0 10px 30px rgba(0,0,0,.4);font:600 14px system-ui'; warned.textContent = '⏱ You will be signed out in 2 minutes because of inactivity — move the mouse or press a key to stay.'; document.body.appendChild(warned); } }, 15000);
   /* ---- 3. every new window opened to an address is isolated from this page ---- */
   const wo = window.open; window.open = function (u, t, f) { const named = t && t !== '_blank'; if (u && /^https?:/i.test(String(u)) && !named && !/noopener/.test(f || '')) { const w = wo.call(window, u, '_blank', (f ? f + ',' : '') + 'noopener,noreferrer'); return w; } return wo.apply(window, arguments); };

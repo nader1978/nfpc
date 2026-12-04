@@ -109,10 +109,11 @@ $('loginForm').addEventListener('submit', async (e) => {
 });
 
 $('logoutBtn').addEventListener('click', () => {
-  if (!confirm('Sign out?')) return;
+  const auto = window.__orbitAutoLogout === true; window.__orbitAutoLogout = false; /* automatic (security/idle) sign-out: no confirmation */
+  if (!auto && !confirm('Sign out?')) return;
   currentUser = null;
   saveSession();
-  addActivity('auth', 'Signed out');
+  if (!auto) addActivity('auth', 'Signed out');
   showLogin();
 });
 
