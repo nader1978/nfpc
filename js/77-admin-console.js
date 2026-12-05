@@ -31,7 +31,7 @@
     try { const cur = activeViewId(); if (cur && !SKIPV.has(cur) && acLevel(cur) === 'none') { const h = Q('.nav-item[data-view="home"]'); if (h) h.click(); } } catch (x) {}
   };
   async function polPull(silent) {
-    try { const c = await tpCtx(); if (!c) return false; const all = await fetchAllItems(c.siteId, c.listId, c.token); try { bootApply(all); } catch (e) {} const it = all.find(x => String((x.fields || {}).Title || '').trim() === ITEM);
+    try { const c = await tpCtx(); if (!c) return false; const all = await fetchAllItems(c.siteId, c.listId, c.token); try { bootApply(all); } catch (e) {} try { window.NLOOK && NLOOK.pull(all); } catch (e) {} const it = all.find(x => String((x.fields || {}).Title || '').trim() === ITEM);
       if (!it) { if (!silent) sectionToast('No “' + ITEM + '” row in ' + TP_LIST + ' yet — nothing is restricted centrally.', 'warn'); return false; }
       const j = JSON.parse(String((it.fields || {}).Config_Value || '')); if (!j || !j.users) return false; const old = JSON.stringify(rdPol().users); wrPol(j);
       if (JSON.stringify(j.users) !== old) { try { applyPermissions(); } catch (e) {} } if (!silent) sectionToast('✔ Access rules loaded from SharePoint.', 'success'); return true; }
@@ -202,7 +202,7 @@
   async function draw() {
     const host = Q('#adHost'); if (!host) return; if (!A.pol) A.pol = JSON.parse(JSON.stringify(rdPol()));
     if (A.tab === 'log' && !A.loaded) { host.innerHTML = '<div class="text-sm" style="padding:14px">⏳ Reading the log…</div>'; await readLog(false); }
-    Q('#adTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === A.tab)); const keep = host.scrollTop; host.innerHTML = A.tab === 'acc' ? accHtml() : A.tab === 'boot' ? bootHtml() : logHtml(); host.scrollTop = keep; if (A.tab === 'boot') bootThumbs(); if (A.msg) say(A.msg); }
+    Q('#adTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === A.tab)); const keep = host.scrollTop; host.innerHTML = A.tab === 'acc' ? accHtml() : A.tab === 'boot' ? bootHtml() : A.tab === 'nav' ? (window.NLOOK ? NLOOK.html() : 'Not loaded') : logHtml(); host.scrollTop = keep; if (A.tab === 'boot') bootThumbs(); if (A.tab === 'nav' && window.NLOOK) NLOOK.after(); if (A.msg) say(A.msg); }
   function init() {
     const host = Q('#adHost'); if (!host || host.dataset.init) return; host.dataset.init = '1';
     Q('#adTabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; A.tab = b.dataset.t; A.msg = ''; draw(); });
