@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 630, v: 'home', area: 'Switchboard', ic: '🏠', t: 'Six more Switchboard (main page) styles',
+      d: 'Besides A · Launcher grid, B · Executive overview and C · Zones, the administrator can now choose D · App tiles, E · Command centre (big search, most used and recent pages), F · Board columns, G · Streaming rows (dark, with “continue where you left off”), H · A–Z directory and I · Bento mosaic. Open Settings → Switchboard appearance; accent colour, font, size and corner roundness work with every style.' },
     { b: 629, v: 'navlook', area: 'Admin', ic: '🧭', t: 'Side panel — 6 new designs and 6 new layouts',
       d: 'The administrator can now choose how the side panel looks: designs 1–6 (clean light, deep purple, soft glass, midnight gradient, pills & cards, high contrast) and layouts 7–12 (top bar with drop-down, two-level panel, bottom dock, search / pinned / recent, tile menu drawer, accordion with page outline). Open Admin Console → Side panel look, pick one and save it for all users or for your own view only. Layouts are for computers; phones keep the slide-in menu.' },
     { b: 628, v: 'boot', area: 'Admin', ic: '🌌', t: 'Loading screen — new design “U · Sign-in aurora”',
