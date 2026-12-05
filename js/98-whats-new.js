@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 624, v: 'boot', area: 'Settings', ic: '✨', t: 'Loading screen — starfield and progress ring',
+      d: 'The loading screen now shows twinkling stars and a circular progress ring with the percentage in the middle, the number of files loaded and the time left.' },
     { b: 623, v: 'boot', area: 'Settings', ic: '🪐', t: 'Loading screen — mid-size orbit rings',
       d: 'The orbit rings of the loading screen are now a medium size: larger than before but always inside the screen, on desktop and phone.' },
     { b: 622, v: 'boot', area: 'Settings', ic: '🪐', t: 'Loading screen — rings fill the whole page',
