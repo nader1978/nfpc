@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 631, v: 'home', area: 'Switchboard', ic: '🏠', t: 'New Switchboard styles J–O (they replace D–I)',
+      d: 'Six new main-page styles: J · Aurora glass, K · Editorial, L · Orbit map, M · Soft cards + continue, N · Tabbed launcher and O · Control tower (dark). They replace the styles D–I of the previous build. Choose one in Settings → Switchboard appearance; accent colour, font, size and corner roundness work with every style.' },
     { b: 630, v: 'home', area: 'Switchboard', ic: '🏠', t: 'Six more Switchboard (main page) styles',
       d: 'Besides A · Launcher grid, B · Executive overview and C · Zones, the administrator can now choose D · App tiles, E · Command centre (big search, most used and recent pages), F · Board columns, G · Streaming rows (dark, with “continue where you left off”), H · A–Z directory and I · Bento mosaic. Open Settings → Switchboard appearance; accent colour, font, size and corner roundness work with every style.' },
     { b: 629, v: 'navlook', area: 'Admin', ic: '🧭', t: 'Side panel — 6 new designs and 6 new layouts',
