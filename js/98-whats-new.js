@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 623, v: 'boot', area: 'Settings', ic: '🪐', t: 'Loading screen — mid-size orbit rings',
+      d: 'The orbit rings of the loading screen are now a medium size: larger than before but always inside the screen, on desktop and phone.' },
     { b: 622, v: 'boot', area: 'Settings', ic: '🪐', t: 'Loading screen — rings fill the whole page',
       d: 'The orbit rings of the loading screen are now larger and fill the whole page on any screen size, with more orbiting dots.' },
     { b: 621, v: 'boot', area: 'Settings', ic: '🪐', t: 'New loading screen — orbit rings',
