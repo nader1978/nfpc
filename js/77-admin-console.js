@@ -31,7 +31,7 @@
     try { const cur = activeViewId(); if (cur && !SKIPV.has(cur) && acLevel(cur) === 'none') { const h = Q('.nav-item[data-view="home"]'); if (h) h.click(); } } catch (x) {}
   };
   async function polPull(silent) {
-    try { const c = await tpCtx(); if (!c) return false; const it = (await fetchAllItems(c.siteId, c.listId, c.token)).find(x => String((x.fields || {}).Title || '').trim() === ITEM);
+    try { const c = await tpCtx(); if (!c) return false; const all = await fetchAllItems(c.siteId, c.listId, c.token); try { bootApply(all); } catch (e) {} const it = all.find(x => String((x.fields || {}).Title || '').trim() === ITEM);
       if (!it) { if (!silent) sectionToast('No “' + ITEM + '” row in ' + TP_LIST + ' yet — nothing is restricted centrally.', 'warn'); return false; }
       const j = JSON.parse(String((it.fields || {}).Config_Value || '')); if (!j || !j.users) return false; const old = JSON.stringify(rdPol().users); wrPol(j);
       if (JSON.stringify(j.users) !== old) { try { applyPermissions(); } catch (e) {} } if (!silent) sectionToast('✔ Access rules loaded from SharePoint.', 'success'); return true; }
@@ -43,6 +43,26 @@
     if (ex) await updateItem(c.siteId, c.listId, ex.id, spCoerceFields(c.listId, { Config_Value: val }), c.token); else await createItem(c.siteId, c.listId, { Title: ITEM, Config_Value: val }, c.token);
   }
   { const prev = onLoginComplete; onLoginComplete = function () { const r = prev.apply(this, arguments); setTimeout(() => polPull(true), 500); return r; }; setInterval(() => { if (currentUser) polPull(true); }, 5 * 60 * 1000); }
+
+
+  /* ---------- loading screen: the administrator picks one of the 22 designs; it is kept in SharePoint and copied to every browser ---------- */
+  const BT = () => window.ORBIT_BOOT, BITEM = 'LoadingScreen';
+  const btNow = () => { try { return BT().current(); } catch (e) { return 'T'; } };
+  function bootApply(items) { const B = BT(); if (!B) return; const it = (items || []).find(x => String((x.fields || {}).Title || '').trim() === BITEM); if (!it) return; let id = ''; try { id = JSON.parse(String((it.fields || {}).Config_Value || '')).id; } catch (e) { id = String((it.fields || {}).Config_Value || '').trim(); }
+    if (B.themes.some(t => t.id === id) && id !== localStorage.getItem(B.key)) localStorage.setItem(B.key, id); }
+  async function bootPush(id) { const B = BT(); localStorage.setItem(B.key, id); const c = await tpCtx(); if (!c) throw new Error('sign in / Site URL is not ready'); const its = await fetchAllItems(c.siteId, c.listId, c.token), ex = its.find(x => String((x.fields || {}).Title || '').trim() === BITEM), val = JSON.stringify({ id, by: getCurrentUserValue(), at: new Date().toISOString() });
+    if (ex) await updateItem(c.siteId, c.listId, ex.id, spCoerceFields(c.listId, { Config_Value: val }), c.token); else await createItem(c.siteId, c.listId, { Title: BITEM, Config_Value: val }, c.token); }
+  let btSel = null, btTimer = null;
+  function bootHtml() { const B = BT(); if (!B) return '<div class="text-sm">The loading-screen designs are not loaded.</div>'; if (!btSel) btSel = btNow(); const saved = btNow();
+    return `<div class="text-sm" style="margin-bottom:10px">Choose the design shown while ORBIT opens or refreshes, for <b>every user</b>. Default: <b>${esc(B.get(B.def).n)}</b>. Selected: <b>${esc(B.get(btSel).n)}</b>${btSel !== saved ? ' <span style="color:#b45309">(not saved yet)</span>' : ''}. Users see the change the next time they open ORBIT after signing in.</div>
+      <div class="btn-row" style="gap:8px;margin-bottom:12px"><button type="button" class="primary" data-ad="bt-save">💾 Save for everyone</button><button type="button" class="secondary" data-ad="bt-full">🖥 Preview full screen</button><button type="button" class="secondary" data-ad="bt-def">↩ Back to default (${esc(B.get(B.def).n)})</button></div>
+      <div id="adMsg" class="text-sm" style="margin:-4px 0 10px;min-height:18px"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${B.themes.map(t => `<div data-bt="${t.id}" style="cursor:pointer;border:2px solid ${t.id === btSel ? 'var(--primary,#702c8c)' : 'var(--border)'};border-radius:12px;padding:8px;background:var(--card)"><div class="bt-th" data-btp="${t.id}"></div><div style="display:flex;justify-content:space-between;gap:6px;margin-top:6px;font-size:13px"><b>${esc(t.n)}</b>${t.id === saved ? '<span style="color:#15803d;font-weight:600">✔ in use</span>' : ''}</div><div class="text-sm" style="opacity:.75">${esc(t.d)}</div></div>`).join('')}</div>`; }
+  function bootThumbs() { const B = BT(); if (!B) return; const hs = [...document.querySelectorAll('.bt-th[data-btp]')]; hs.forEach(h => { if (h.firstChild) return; const st = document.createElement('div'); st.className = 'bt-st'; st.innerHTML = B.get(h.dataset.btp).h(); h.appendChild(st); }); const fit = () => document.querySelectorAll('.bt-th[data-btp] > .bt-st').forEach(st => { st.style.transform = 'scale(' + (st.parentNode.clientWidth / 960) + ')'; }); fit();
+    clearInterval(btTimer); btTimer = setInterval(() => { const ths = document.querySelectorAll('.bt-th[data-btp] > .bt-st'); if (!ths.length) { clearInterval(btTimer); return; } const P = Math.min(100, (((Date.now() - 0) / 90) % 125) / 1.05); ths.forEach(st => { try { B.upd(st, P, Math.round(P * 1.44), 144); } catch (e) {} }); fit(); }, 150); }
+  function bootFull() { const B = BT(); if (!B) return; const o = document.createElement('div'); o.id = 'btFull'; o.className = 'bt-st'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483640;cursor:pointer'; B.mount(o, btSel); document.body.appendChild(o); const t0 = Date.now(), iv = setInterval(() => { const P = Math.min(100, (((Date.now() - t0) / 90) % 125) / 1.05); try { B.upd(o, P, Math.round(P * 1.44), 144); } catch (e) {} }, 120);
+    const x = document.createElement('div'); x.textContent = 'Click or press Esc to close'; x.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:12px system-ui;color:#fff;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:999px;z-index:9'; o.appendChild(x); try { o.requestFullscreen && o.requestFullscreen().catch(() => {}); } catch (e) {}
+    const close = () => { clearInterval(iv); document.removeEventListener('keydown', kd, true); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} o.remove(); }, kd = e => { if (e.key === 'Escape') close(); }; o.addEventListener('click', close); document.addEventListener('keydown', kd, true); }
 
   /* ---------- 2 · system & login log ---------- */
   utRegister('syslog', { section: 'Administration', label: 'System & login log → SharePoint', fields: () => [
@@ -182,7 +202,7 @@
   async function draw() {
     const host = Q('#adHost'); if (!host) return; if (!A.pol) A.pol = JSON.parse(JSON.stringify(rdPol()));
     if (A.tab === 'log' && !A.loaded) { host.innerHTML = '<div class="text-sm" style="padding:14px">⏳ Reading the log…</div>'; await readLog(false); }
-    Q('#adTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === A.tab)); const keep = host.scrollTop; host.innerHTML = A.tab === 'acc' ? accHtml() : logHtml(); host.scrollTop = keep; if (A.msg) say(A.msg); }
+    Q('#adTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === A.tab)); const keep = host.scrollTop; host.innerHTML = A.tab === 'acc' ? accHtml() : A.tab === 'boot' ? bootHtml() : logHtml(); host.scrollTop = keep; if (A.tab === 'boot') bootThumbs(); if (A.msg) say(A.msg); }
   function init() {
     const host = Q('#adHost'); if (!host || host.dataset.init) return; host.dataset.init = '1';
     Q('#adTabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; A.tab = b.dataset.t; A.msg = ''; draw(); });
@@ -191,7 +211,10 @@
       if (t.dataset.mv) { const u = A.pol.users[A.who] = A.pol.users[A.who] || { m: {} }; if (t.value) u.m[t.dataset.mv] = t.value; else delete u.m[t.dataset.mv]; draw(); say('Changed — press “Publish to SharePoint” to apply it to the users.'); return; }
       if (t.dataset.lf) { A.f[t.dataset.lf] = t.value; draw(); } });
     host.addEventListener('input', e => { const t = e.target; if (t.id === 'adQ') { A.q = t.value; clearTimeout(init.t); init.t = setTimeout(() => { draw(); const q = Q('#adQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); } else if (t.dataset.lf === 'q') { A.f.q = t.value; clearTimeout(init.t); init.t = setTimeout(() => { draw(); const q = Q('[data-lf=q]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 300); } });
-    host.addEventListener('click', async e => { const b = e.target.closest('button[data-ad]'); if (!b) return; const a = b.dataset.ad, u = A.pol.users[A.who] = A.pol.users[A.who] || { m: {} }, all = mods().flatMap(g => g.items.map(x => x.v));
+    host.addEventListener('click', async e => { const card = e.target.closest('[data-bt]'); if (card && A.tab === 'boot') { btSel = card.dataset.bt; draw(); return; } const b = e.target.closest('button[data-ad]'); if (!b) return;
+      if (b.dataset.ad === 'bt-save') { say('⏳ Saving…'); try { await bootPush(btSel || btNow()); say('✅ Saved for everyone — each user gets it within 5 minutes or at the next sign-in, and sees it the next time ORBIT opens.'); addActivity('auth', 'Loading screen set to ' + BT().get(btSel || btNow()).n); } catch (x) { say('⚠ Saved on this computer only — SharePoint: ' + x.message, 1); } draw(); return; }
+      if (b.dataset.ad === 'bt-def') { btSel = BT().def; draw(); say('Default selected — press “Save for everyone” to apply it.'); return; }
+      if (b.dataset.ad === 'bt-full') { bootFull(); return; } const a = b.dataset.ad, u = A.pol.users[A.who] = A.pol.users[A.who] || { m: {} }, all = mods().flatMap(g => g.items.map(x => x.v));
       if (a === 'all-hide') all.forEach(v => { u.m[v] = 'hide'; }); else if (a === 'all-show') all.forEach(v => { u.m[v] = 'show'; }); else if (a === 'all-def') u.m = {};
       else if (a === 'g-hide' || a === 'g-def') { const g = mods().find(x => x.g === b.dataset.g); if (g) g.items.forEach(x => { if (a === 'g-hide') u.m[x.v] = 'hide'; else delete u.m[x.v]; }); }
       else if (a === 'adduser') { const n = (prompt('User name to add (exactly as he signs in):') || '').trim(); if (!n) return; const m = xManual(); if (!m.some(x => x.toLowerCase() === n.toLowerCase())) { m.push(n); xSave(m); } A.who = n.toLowerCase(); }

@@ -29,22 +29,18 @@
 <link rel="stylesheet" href="css/06-mobile-layouts.css?v=375">
 </head>
 <body>
-<style id="bootCss">#bootLoad small{font-size:.36em;font-weight:500;margin-left:.06em}</style>
-<div id="bootLoad" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;background:#101010;color:#fff;font-family:system-ui,Segoe UI,sans-serif;transition:opacity .35s;overflow:hidden">
-<div style="position:absolute;right:-12vmin;top:-12vmin;width:52vmin;height:52vmin;border-radius:50%;background:#702c8c;opacity:.55"></div>
-<div style="position:relative;z-index:2;width:min(560px,100%);padding:0 max(28px,8vw);box-sizing:border-box"><div id="bootPct" style="font-size:clamp(72px,18vmin,170px);font-weight:600;line-height:1;letter-spacing:-.02em">0<small>%</small></div>
-<div style="font-size:clamp(15px,2.4vmin,20px);font-weight:600;letter-spacing:.3em;margin-top:14px">ORBIT</div><div style="font-size:12px;opacity:.7;margin:3px 0 22px">National Food Products Company</div>
-<div style="width:100%;height:2px;background:rgba(255,255,255,.18)"><div id="bootBar" style="width:3%;height:100%;background:#74b236;transition:width .3s"></div></div>
-<div id="bootTxt" style="font-size:12.5px;opacity:.85;margin-top:10px">Loading ORBIT…</div><div id="bootHint" style="font-size:11.5px;opacity:.65;margin-top:6px;min-height:16px"></div></div></div>
+<script src="js/00-boot-themes.js?v=627"></script>
+<div id="bootLoad" class="bt-st" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;background:#0e1626;color:#fff;font-family:system-ui,Segoe UI,sans-serif"></div>
 <script>
-/* boot progress: counts the app files as they arrive, shows % and the time left, closes when everything is loaded */
-(function(){var N=138,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),bar=document.getElementById('bootBar'),pct=document.getElementById('bootPct'),tx=document.getElementById('bootTxt'),hn=document.getElementById('bootHint'),fin=false;
-function paint(){if(fin)return;var p=Math.min(96,Math.round(done/N*100)),s=(Date.now()-t0)/1000;bar.style.width=Math.max(3,p)+'%';pct.innerHTML=p+'<small>%</small>';el.setAttribute('aria-valuenow',p);
-var eta=p>8?Math.max(1,Math.round(s/p*(100-p))):0;tx.textContent=p<97&&done?'Loading ORBIT files ('+Math.min(done,N)+' of '+N+')…':'Starting ORBIT…';
-hn.textContent=s>6?(eta?'About '+eta+' s left. ':'')+'Slow connection — the files are kept, so the next start is faster.':(eta&&s>2?'About '+eta+' s left':'')}
+/* boot progress: counts the app files as they arrive, draws the theme chosen by the administrator (default T · Liquid circle), closes when everything is loaded */
+(function(){var N=139,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
+try{if(B)B.mount(el,null,true);else el.innerHTML='<div style="margin:auto;text-align:center"><b style="font-size:28px;letter-spacing:.2em">ORBIT</b><div id="bootHint"></div></div>'}catch(e){}
+hn=el.querySelector('#bootHint');
+function paint(){if(fin)return;var s=(Date.now()-t0)/1000;P=Math.min(96,Math.round(done/N*100));el.setAttribute('aria-valuenow',P);try{if(B)B.upd(el,P,Math.min(done,N),N)}catch(e){}
+var eta=P>8?Math.max(1,Math.round(s/P*(100-P))):0;if(hn)hn.textContent=s>6?(eta?'About '+eta+' s left. ':'')+'Slow connection — the files are kept, so the next start is faster.':(eta&&s>2?'About '+eta+' s left':'')}
 try{var cnt=function(l){l.forEach(function(e){if(/\/(js|css)\//.test(e.name))done++});paint()};cnt(performance.getEntriesByType('resource'));new PerformanceObserver(function(l){cnt(l.getEntries())}).observe({type:'resource'})}catch(e){}
-var iv=setInterval(paint,500);
-function close(){if(fin)return;fin=true;clearInterval(iv);bar.style.width='100%';pct.innerHTML='100<small>%</small>';tx.textContent='Ready';hn.textContent='';setTimeout(function(){el.style.opacity=0;setTimeout(function(){el.remove()},400)},250)}
+var iv=setInterval(paint,400);paint();
+function close(){if(fin)return;fin=true;clearInterval(iv);try{if(B)B.upd(el,100,N,N)}catch(e){}if(hn)hn.textContent='';el.setAttribute('aria-valuenow',100);setTimeout(function(){el.style.opacity=0;setTimeout(function(){el.remove()},400)},300)}
 window.addEventListener('load',function(){setTimeout(close,150)});setTimeout(close,60000);
 if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.protocol+'//'+location.hostname)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 })();
@@ -2886,7 +2882,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
         <div class="card">
           <div class="card-header"><div class="card-title">🛡 Admin Console</div></div>
           <style>#adTabs{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}#adTabs button{border:1px solid var(--border);background:transparent;color:inherit;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600}#adTabs button.on{background:var(--primary,#1d4ed8);color:#fff;border-color:transparent}</style>
-          <div id="adTabs"><button type="button" data-t="acc" class="on">🧭 Module access</button><button type="button" data-t="log">📜 Logins &amp; activity</button></div>
+          <div id="adTabs"><button type="button" data-t="acc" class="on">🧭 Module access</button><button type="button" data-t="log">📜 Logins &amp; activity</button><button type="button" data-t="boot">🎨 Loading screen</button></div>
           <div id="adHost"></div>
         </div>
       </div>
@@ -3104,7 +3100,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 
 <script src="js/00-users-data.js?v=375"></script>
 <script src="js/01-core-constants-helpers.js?v=605"></script>
-<script src="js/02-users-and-roles-ui.js?v=626"></script>
+<script src="js/02-users-and-roles-ui.js?v=627"></script>
 <script src="js/03-excel-styling-fetch-lists-profiles.js?v=583"></script>
 <script src="js/04-confirm-combo-csv.js?v=375"></script>
 <script src="js/05-dropdown-sources-uploader.js?v=605"></script>
@@ -3112,7 +3108,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/07-warehouse-fefo-lookup-uom.js?v=375"></script>
 <script src="js/08-uom-tracker-attachments.js?v=605"></script>
 <script src="js/08b-list-images.js?v=613"></script>
-<script src="js/08b-uom-normalise.js?v=626"></script>
+<script src="js/08b-uom-normalise.js?v=627"></script>
 <script src="js/09-row-details-expand-picking-list.js?v=605"></script>
 <script src="js/10-refresh-all-good-return.js?v=375"></script>
 <script src="js/11-fefo-filter-engine.js?v=605"></script>
@@ -3131,12 +3127,12 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/24-daily-plan-fd-plan.js?v=375"></script>
 <script src="js/25-fd-plan-trips.js?v=605"></script>
 <script src="js/26-production-vs-distribution.js?v=605"></script>
-<script src="js/27-sharepoint-stock-upload-destinations.js?v=626"></script>
+<script src="js/27-sharepoint-stock-upload-destinations.js?v=627"></script>
 <script src="js/28-oasis-prism-signboards.js?v=375"></script>
 <script src="js/29-staff-roster.js?v=375"></script>
 <script src="js/30-roster-edits-templates.js?v=375"></script>
 <script src="js/31-attendance-leave-planner.js?v=605"></script>
-<script src="js/32-management-daily-report.js?v=626"></script>
+<script src="js/32-management-daily-report.js?v=627"></script>
 <script src="js/33-logistics-trip-planning.js?v=475"></script>
 <script src="js/34-filter-fields-expand-window.js?v=594"></script>
 <script src="js/35-mngt-report-kpi-charts.js?v=375"></script>
@@ -3177,7 +3173,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/59e-wh-overview.js?v=491"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=626"></script>
+<script src="js/60-update-check.js?v=627"></script>
 <script src="js/56-mod-equipment-workshop.js?v=375"></script>
 <script src="js/61-col-tools.js?v=375"></script>
 <script src="js/62-mod-rack-condition.js?v=612"></script>
@@ -3198,7 +3194,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/75-driver-compliance.js?v=376"></script>
 <script src="js/74-popup-front.js?v=375"></script>
 <script src="js/76-batch-code.js?v=375"></script>
-<script src="js/77-admin-console.js?v=626"></script>
+<script src="js/77-admin-console.js?v=627"></script>
 <script src="js/78-master-data.js?v=583"></script>
 <script src="js/79-mobile-suite.js?v=375"></script>
 <script src="js/79a-mobile-fleet.js?v=375"></script>
@@ -3209,7 +3205,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/80-install-app.js?v=375"></script>
 <script src="js/79f-mobile-projects.js?v=375"></script>
 <script src="js/99-boot.js?v=375"></script>
-<script src="js/102-security.js?v=626"></script>
+<script src="js/102-security.js?v=627"></script>
 <script src="js/103-login-bg.js?v=606"></script>
 <script src="js/82-movement-guard.js?v=375"></script>
 <script src="js/83-division-dash.js?v=450"></script>
@@ -3229,7 +3225,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/97b-attendance-employees.js?v=594"></script>
 <script src="js/97c-gallon5.js?v=605"></script>
 <script src="js/97d-rmpm-analysis.js?v=583"></script>
-<script src="js/98-whats-new.js?v=626"></script>
+<script src="js/98-whats-new.js?v=627"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>
 <script src="js/98h-hover-contrast.js?v=583"></script>
 <script src="js/86-upload-duplicates.js?v=375"></script>

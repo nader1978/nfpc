@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 627, v: 'boot', area: 'Admin', ic: '🎨', t: 'Loading screen — 22 designs, chosen by the administrator',
+      d: 'Admin Console → Loading screen: pick one of 22 loading-screen designs (orbit rings, starfield, big number, truck on the road, liquid circle and more), preview it full screen and save it for everyone. The default is “T · Liquid circle”. Users receive the choice within 5 minutes or at their next sign-in and see it the next time ORBIT opens.', pts: ['Open Admin Console → 🎨 Loading screen.', 'Click a design, press Preview full screen, then Save for everyone.'] },
     { b: 626, v: 'boot', area: 'Settings', ic: '🔢', t: 'Loading screen — big percentage',
       d: 'The loading screen now shows a large percentage on a black background with a purple corner circle, the ORBIT name, a thin progress line, the number of files loaded and the time left.' },
     { b: 625, v: 'boot', area: 'Settings', ic: '▫️', t: 'Loading screen — dot grid and edge progress line',
