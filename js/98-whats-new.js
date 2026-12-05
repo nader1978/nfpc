@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 626, v: 'boot', area: 'Settings', ic: '🔢', t: 'Loading screen — big percentage',
+      d: 'The loading screen now shows a large percentage on a black background with a purple corner circle, the ORBIT name, a thin progress line, the number of files loaded and the time left.' },
     { b: 625, v: 'boot', area: 'Settings', ic: '▫️', t: 'Loading screen — dot grid and edge progress line',
       d: 'The loading screen now has a quiet dot-grid background with a soft purple glow, the ORBIT name, the percentage and files loaded, and a thin progress line along the bottom edge of the screen.' },
     { b: 624, v: 'boot', area: 'Settings', ic: '✨', t: 'Loading screen — starfield and progress ring',
