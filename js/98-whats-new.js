@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 621, v: 'boot', area: 'Settings', ic: '🪐', t: 'New loading screen — orbit rings',
+      d: 'The screen shown while ORBIT loads now has a dark background with slowly orbiting rings and dots, the ORBIT name and the progress bar.' },
     { b: 620, v: 'sec3', area: 'Security', ic: '🛡️', t: 'Log details on every event · “unknown” fixed · new pages are admin-only until granted',
       d: 'Every event in the System & login log now carries the IP address, location, device type, OS, device user and system version (not only sign-ins), and the Logins tab tells the administrator when the SharePoint log list has no column for one of them. Sign-outs and refused sign-ins are no longer recorded as “unknown”. Each sign-in now also records which LoginUserList row and column matched. The newest pages (Open Trips, API Portal, CAPEX Execution, Items UOM Master Data) are visible to administrators only until an administrator sets them to Show for a user or for Everyone in the Admin Console.' },
     { b: 619, v: 'boot', area: 'Settings', ic: '⏳', t: 'Loading progress bar and faster restart',

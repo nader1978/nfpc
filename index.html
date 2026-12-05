@@ -26,8 +26,9 @@
 <link rel="stylesheet" href="css/04-logistics-plan.css?v=375">
 </head>
 <body>
-<div id="bootLoad" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:#24102f;color:#fff;font-family:system-ui,Segoe UI,sans-serif;transition:opacity .35s">
-<div style="width:min(360px,86vw);text-align:center"><div style="font-size:26px;font-weight:800;letter-spacing:.18em">ORBIT</div><div style="font-size:12px;opacity:.7;margin:2px 0 18px">National Food Products Company</div>
+<style id="bootCss">#bootLoad .rg{position:absolute;left:50%;top:50%;border:1px solid rgba(255,255,255,.14);border-radius:50%;transform:translate(-50%,-50%)}#bootLoad .or{position:absolute;left:50%;top:50%;width:0;height:0;animation:bootSp 8s linear infinite}#bootLoad .or u{position:absolute;border-radius:50%;background:#74b236;box-shadow:0 0 10px #74b236}@keyframes bootSp{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#bootLoad .or{animation:none}}</style>
+<div id="bootLoad" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:#12091c;color:#fff;font-family:system-ui,Segoe UI,sans-serif;transition:opacity .35s;overflow:hidden"><div class="rg" style="width:150px;height:150px"></div><div class="rg" style="width:240px;height:240px"></div><div class="rg" style="width:340px;height:340px"></div><div class="rg" style="width:460px;height:460px"></div><div class="or"><u style="width:8px;height:8px;left:74px;top:-4px"></u></div><div class="or" style="animation-duration:13s;animation-direction:reverse"><u style="width:6px;height:6px;left:119px;top:-3px;background:#c9a8dc;box-shadow:0 0 10px #c9a8dc"></u></div><div class="or" style="animation-duration:19s"><u style="width:5px;height:5px;left:169px;top:-2px;background:#8d45ab;box-shadow:0 0 10px #8d45ab"></u></div>
+<div style="width:min(360px,86vw);text-align:center;position:relative;z-index:2"><div style="font-size:26px;font-weight:800;letter-spacing:.18em">ORBIT</div><div style="font-size:12px;opacity:.7;margin:2px 0 18px">National Food Products Company</div>
 <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden"><div id="bootBar" style="height:100%;width:3%;border-radius:99px;background:linear-gradient(90deg,#8d45ab,#74b236);transition:width .25s"></div></div>
 <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:8px;opacity:.85"><span id="bootTxt">Loading ORBIT…</span><span id="bootPct">0%</span></div><div id="bootHint" style="font-size:11.5px;opacity:.7;margin-top:10px;min-height:16px"></div></div></div>
 <script>
@@ -3107,7 +3108,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 
 <script src="js/00-users-data.js?v=375"></script>
 <script src="js/01-core-constants-helpers.js?v=605"></script>
-<script src="js/02-users-and-roles-ui.js?v=620"></script>
+<script src="js/02-users-and-roles-ui.js?v=621"></script>
 <script src="js/03-excel-styling-fetch-lists-profiles.js?v=583"></script>
 <script src="js/04-confirm-combo-csv.js?v=375"></script>
 <script src="js/05-dropdown-sources-uploader.js?v=605"></script>
@@ -3115,7 +3116,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/07-warehouse-fefo-lookup-uom.js?v=375"></script>
 <script src="js/08-uom-tracker-attachments.js?v=605"></script>
 <script src="js/08b-list-images.js?v=613"></script>
-<script src="js/08b-uom-normalise.js?v=620"></script>
+<script src="js/08b-uom-normalise.js?v=621"></script>
 <script src="js/09-row-details-expand-picking-list.js?v=605"></script>
 <script src="js/10-refresh-all-good-return.js?v=375"></script>
 <script src="js/11-fefo-filter-engine.js?v=605"></script>
@@ -3134,12 +3135,12 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/24-daily-plan-fd-plan.js?v=375"></script>
 <script src="js/25-fd-plan-trips.js?v=605"></script>
 <script src="js/26-production-vs-distribution.js?v=605"></script>
-<script src="js/27-sharepoint-stock-upload-destinations.js?v=620"></script>
+<script src="js/27-sharepoint-stock-upload-destinations.js?v=621"></script>
 <script src="js/28-oasis-prism-signboards.js?v=375"></script>
 <script src="js/29-staff-roster.js?v=375"></script>
 <script src="js/30-roster-edits-templates.js?v=375"></script>
 <script src="js/31-attendance-leave-planner.js?v=605"></script>
-<script src="js/32-management-daily-report.js?v=620"></script>
+<script src="js/32-management-daily-report.js?v=621"></script>
 <script src="js/33-logistics-trip-planning.js?v=475"></script>
 <script src="js/34-filter-fields-expand-window.js?v=594"></script>
 <script src="js/35-mngt-report-kpi-charts.js?v=375"></script>
@@ -3180,7 +3181,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/59e-wh-overview.js?v=491"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=620"></script>
+<script src="js/60-update-check.js?v=621"></script>
 <script src="js/56-mod-equipment-workshop.js?v=375"></script>
 <script src="js/61-col-tools.js?v=375"></script>
 <script src="js/62-mod-rack-condition.js?v=612"></script>
@@ -3201,7 +3202,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/75-driver-compliance.js?v=376"></script>
 <script src="js/74-popup-front.js?v=375"></script>
 <script src="js/76-batch-code.js?v=375"></script>
-<script src="js/77-admin-console.js?v=620"></script>
+<script src="js/77-admin-console.js?v=621"></script>
 <script src="js/78-master-data.js?v=583"></script>
 <script src="js/79-mobile-suite.js?v=375"></script>
 <script src="js/79a-mobile-fleet.js?v=375"></script>
@@ -3231,7 +3232,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/97b-attendance-employees.js?v=594"></script>
 <script src="js/97c-gallon5.js?v=605"></script>
 <script src="js/97d-rmpm-analysis.js?v=583"></script>
-<script src="js/98-whats-new.js?v=620"></script>
+<script src="js/98-whats-new.js?v=621"></script>
 <script src="js/98f-data-updates.js?v=583"></script>
 <script src="js/88c-open-trips.js?v=583"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>
@@ -3239,9 +3240,9 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/85-topbar-menu.js?v=462"></script>
 <script src="js/100-api-portal.js?v=599"></script>
 <script src="js/101-capex.js?v=600"></script>
-<script src="js/104a-uom-master-data.js?v=620"></script>
-<script src="js/104-mod-uom-master.js?v=620"></script>
-<script src="js/102-security.js?v=620"></script>
+<script src="js/104a-uom-master-data.js?v=621"></script>
+<script src="js/104-mod-uom-master.js?v=621"></script>
+<script src="js/102-security.js?v=621"></script>
 <script src="js/103-login-bg.js?v=606"></script>
 <script src="js/86-upload-duplicates.js?v=375"></script>
 <script src="js/87-trips-store.js?v=503"></script>
