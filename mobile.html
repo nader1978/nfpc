@@ -29,6 +29,23 @@
 <link rel="stylesheet" href="css/06-mobile-layouts.css?v=375">
 </head>
 <body>
+<div id="bootLoad" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:#24102f;color:#fff;font-family:system-ui,Segoe UI,sans-serif;transition:opacity .35s">
+<div style="width:min(360px,86vw);text-align:center"><div style="font-size:26px;font-weight:800;letter-spacing:.18em">ORBIT</div><div style="font-size:12px;opacity:.7;margin:2px 0 18px">National Food Products Company</div>
+<div style="height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden"><div id="bootBar" style="height:100%;width:3%;border-radius:99px;background:linear-gradient(90deg,#8d45ab,#74b236);transition:width .25s"></div></div>
+<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:8px;opacity:.85"><span id="bootTxt">Loading ORBIT…</span><span id="bootPct">0%</span></div><div id="bootHint" style="font-size:11.5px;opacity:.7;margin-top:10px;min-height:16px"></div></div></div>
+<script>
+/* boot progress: counts the app files as they arrive, shows % and the time left, closes when everything is loaded */
+(function(){var N=138,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),bar=document.getElementById('bootBar'),pct=document.getElementById('bootPct'),tx=document.getElementById('bootTxt'),hn=document.getElementById('bootHint'),fin=false;
+function paint(){if(fin)return;var p=Math.min(96,Math.round(done/N*100)),s=(Date.now()-t0)/1000;bar.style.width=Math.max(3,p)+'%';pct.textContent=p+'%';el.setAttribute('aria-valuenow',p);
+var eta=p>8?Math.max(1,Math.round(s/p*(100-p))):0;tx.textContent=p<97&&done?'Loading ORBIT files ('+Math.min(done,N)+' of '+N+')…':'Starting ORBIT…';
+hn.textContent=s>6?(eta?'About '+eta+' s left. ':'')+'Slow connection — the files are kept, so the next start is faster.':(eta&&s>2?'About '+eta+' s left':'')}
+try{var cnt=function(l){l.forEach(function(e){if(/\/(js|css)\//.test(e.name))done++});paint()};cnt(performance.getEntriesByType('resource'));new PerformanceObserver(function(l){cnt(l.getEntries())}).observe({type:'resource'})}catch(e){}
+var iv=setInterval(paint,500);
+function close(){if(fin)return;fin=true;clearInterval(iv);bar.style.width='100%';pct.textContent='100%';tx.textContent='Ready';hn.textContent='';setTimeout(function(){el.style.opacity=0;setTimeout(function(){el.remove()},400)},250)}
+window.addEventListener('load',function(){setTimeout(close,150)});setTimeout(close,60000);
+if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.protocol+'//'+location.hostname)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+})();
+</script>
 
 <!-- LOGIN -->
 <div class="login-screen" id="loginScreen">
@@ -3084,7 +3101,7 @@
 
 <script src="js/00-users-data.js?v=375"></script>
 <script src="js/01-core-constants-helpers.js?v=605"></script>
-<script src="js/02-users-and-roles-ui.js?v=618"></script>
+<script src="js/02-users-and-roles-ui.js?v=619"></script>
 <script src="js/03-excel-styling-fetch-lists-profiles.js?v=583"></script>
 <script src="js/04-confirm-combo-csv.js?v=375"></script>
 <script src="js/05-dropdown-sources-uploader.js?v=605"></script>
@@ -3092,7 +3109,7 @@
 <script src="js/07-warehouse-fefo-lookup-uom.js?v=375"></script>
 <script src="js/08-uom-tracker-attachments.js?v=605"></script>
 <script src="js/08b-list-images.js?v=613"></script>
-<script src="js/08b-uom-normalise.js?v=618"></script>
+<script src="js/08b-uom-normalise.js?v=619"></script>
 <script src="js/09-row-details-expand-picking-list.js?v=605"></script>
 <script src="js/10-refresh-all-good-return.js?v=375"></script>
 <script src="js/11-fefo-filter-engine.js?v=605"></script>
@@ -3157,7 +3174,7 @@
 <script src="js/59e-wh-overview.js?v=491"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=618"></script>
+<script src="js/60-update-check.js?v=619"></script>
 <script src="js/56-mod-equipment-workshop.js?v=375"></script>
 <script src="js/61-col-tools.js?v=375"></script>
 <script src="js/62-mod-rack-condition.js?v=612"></script>
@@ -3189,7 +3206,7 @@
 <script src="js/80-install-app.js?v=375"></script>
 <script src="js/79f-mobile-projects.js?v=375"></script>
 <script src="js/99-boot.js?v=375"></script>
-<script src="js/102-security.js?v=618"></script>
+<script src="js/102-security.js?v=619"></script>
 <script src="js/103-login-bg.js?v=606"></script>
 <script src="js/82-movement-guard.js?v=375"></script>
 <script src="js/83-division-dash.js?v=450"></script>
@@ -3209,7 +3226,7 @@
 <script src="js/97b-attendance-employees.js?v=594"></script>
 <script src="js/97c-gallon5.js?v=605"></script>
 <script src="js/97d-rmpm-analysis.js?v=583"></script>
-<script src="js/98-whats-new.js?v=618"></script>
+<script src="js/98-whats-new.js?v=619"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>
 <script src="js/98h-hover-contrast.js?v=583"></script>
 <script src="js/86-upload-duplicates.js?v=375"></script>

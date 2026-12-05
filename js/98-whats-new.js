@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 619, v: 'boot', area: 'Settings', ic: '⏳', t: 'Loading progress bar and faster restart',
+      d: 'When ORBIT opens or is refreshed, a progress screen now shows the percentage, how many files are loaded and about how many seconds are left. The files are also kept in the browser after the first start, so refreshing the page no longer checks 140+ files with the server again and starts noticeably faster. Updated files are still fetched automatically.' },
     { b: 618, v: 'uomm', area: 'Warehouse', ic: '📋', t: 'Copy the UOM setup from another item or from the master',
       d: 'In the UOM values window of an item (Inventory items → UOM) there is a new “Copy the UOM setup” box: type another item code and copy its UoM rows from the UOM list, or copy the item’s setup from the Items UOM Master Data (PC, CT and PLT quantities). The copied rows are shown for checking and are saved only when you press Save to SharePoint.',
       pts: ['Open an item → ⚖ UOM values.', 'Type the item code to copy from (or leave empty for the master record of this item).', 'Press a copy button, check the rows, then Save.'] },
