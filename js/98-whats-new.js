@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 622, v: 'boot', area: 'Settings', ic: '🪐', t: 'Loading screen — rings fill the whole page',
+      d: 'The orbit rings of the loading screen are now larger and fill the whole page on any screen size, with more orbiting dots.' },
     { b: 621, v: 'boot', area: 'Settings', ic: '🪐', t: 'New loading screen — orbit rings',
       d: 'The screen shown while ORBIT loads now has a dark background with slowly orbiting rings and dots, the ORBIT name and the progress bar.' },
     { b: 620, v: 'sec3', area: 'Security', ic: '🛡️', t: 'Log details on every event · “unknown” fixed · new pages are admin-only until granted',
