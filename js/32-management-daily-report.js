@@ -350,11 +350,11 @@ async function lulLogin(username, password) {
   if (!rows.length) return { ...bad, why: 'no row in ' + c.list + ' matches this username' };
   const pw0 = lulClean(password), cands = [...new Set([String(password), pw0, pw0.trim(), lulDigits(pw0).trim()])].filter(x => x !== '');
   const numEq = (a, b) => /^-?[\d.,]+$/.test(a) && /^-?[\d.,]+$/.test(b) && Number(a.replace(/,/g, '')) === Number(b.replace(/,/g, ''));
-  let ok = false, off = false, role = '', email = '', name = '', prof = null;
+  let ok = false, off = false, role = '', email = '', name = '', prof = null, via = '';
   for (const it of rows) { const f = it.fields || {}, pk = lulAllowKey(f, c.pw); if (!pk) continue; const stored = lulClean(lulVals(f[pk])[0] || '').trim(); if (!stored) continue;
     let pass = false; if (/^[a-f0-9]{64}$/i.test(stored)) { for (const cd of cands) if ((await lulSha(cd)).toLowerCase() === stored.toLowerCase()) { pass = true; break; } } else pass = cands.some(cd => cd === stored || cd.trim() === stored || numEq(cd.trim(), stored)); if (!pass) continue;
     const ak = lulAllowKey(f, c.allow); if (ak && !lulTrue(f[ak])) { off = true; continue; } if (!ak) { off = true; continue; }
-    ok = true; const rk = lulAllowKey(f, c.role); role = rk ? String(lulVals(f[rk])[0] || '').trim().toLowerCase() : ''; const ek = Object.keys(f).find(k => /^e-?mail$|^email|mail$/i.test(k)); email = ek ? String(lulVals(f[ek])[0] || '') : ''; const nk = Object.keys(f).find(k => /display ?name|fullname|^name$/i.test(k)); name = nk ? String(lulVals(f[nk])[0] || '') : ''; try { prof = locProfile(f); } catch (e) {} break; }
+    ok = true; try { const col = lulUserKeys(f, c.user).find(k => lulVals(f[k]).some(v => lulClean(v).trim().toLowerCase() === un)) || lulUserKeys(f, c.user).find(k => lulVals(f[k]).some(v => { const t = lulClean(v).trim().toLowerCase(); return t.split('@')[0] === un || lulNorm(t) === lulNorm(un) || lulNorm(t.split('@')[0]) === lulNorm(un); })), uk = lulUserKeys(f, c.user).find(k => /^(user ?name|login|title)$/i.test(k)); via = 'LoginUserList row #' + (it.id || '?') + ' · typed text found in column “' + (col || '?') + '” = “' + (col ? lulVals(f[col])[0] : '') + '”' + (uk && uk !== col ? ' · Username column = “' + lulVals(f[uk])[0] + '”' : ''); } catch (e) {} const rk = lulAllowKey(f, c.role); role = rk ? String(lulVals(f[rk])[0] || '').trim().toLowerCase() : ''; const ek = Object.keys(f).find(k => /^e-?mail$|^email|mail$/i.test(k)); email = ek ? String(lulVals(f[ek])[0] || '') : ''; const nk = Object.keys(f).find(k => /display ?name|fullname|^name$/i.test(k)); name = nk ? String(lulVals(f[nk])[0] || '') : ''; try { prof = locProfile(f); } catch (e) {} break; }
   if (!ok) return off ? { state: 'off', msg: 'Your account is deactivated. Please contact the administrator.', why: 'password right but ' + c.allow + ' is not Yes' } : { ...bad, why: rows.length + ' row(s) found for the username, but the password did not match' + (rows.some(it => { const f = it.fields || {}, pk = lulAllowKey(f, c.pw); return !pk || !String(lulVals(f[pk])[0] || '').trim(); }) ? ' (a row has no ' + c.pw + ' value)' : '') };
   if (!['viewer', 'operator', 'admin'].includes(role)) role = 'operator';
   let u = findUser(username);
@@ -363,7 +363,7 @@ async function lulLogin(username, password) {
   else { u.role = role; if (email && !u.email) u.email = email; if (name && !u.displayName) u.displayName = name; u.fromSP = true; }
   if (prof) Object.assign(u, prof);
   try { u.cSalt = randomSalt(); u.cHash = await hashPassword(password, u.cSalt); u.cAt = Date.now(); } catch (e) {}   /* proves this password for up to 14 days if SharePoint is unreachable */
-  u.lastLogin = Date.now(); saveUsers(); return { state: 'ok', user: u };
+  u.lastLogin = Date.now(); saveUsers(); return { state: 'ok', user: u, via };
 }
 function lulLockEl() {
   let el = document.querySelector('#lulLock'); if (el) return el; el = document.createElement('div'); el.id = 'lulLock';

@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 620, v: 'sec3', area: 'Security', ic: '🛡️', t: 'Log details on every event · “unknown” fixed · new pages are admin-only until granted',
+      d: 'Every event in the System & login log now carries the IP address, location, device type, OS, device user and system version (not only sign-ins), and the Logins tab tells the administrator when the SharePoint log list has no column for one of them. Sign-outs and refused sign-ins are no longer recorded as “unknown”. Each sign-in now also records which LoginUserList row and column matched. The newest pages (Open Trips, API Portal, CAPEX Execution, Items UOM Master Data) are visible to administrators only until an administrator sets them to Show for a user or for Everyone in the Admin Console.' },
     { b: 619, v: 'boot', area: 'Settings', ic: '⏳', t: 'Loading progress bar and faster restart',
       d: 'When ORBIT opens or is refreshed, a progress screen now shows the percentage, how many files are loaded and about how many seconds are left. The files are also kept in the browser after the first start, so refreshing the page no longer checks 140+ files with the server again and starts noticeably faster. Updated files are still fetched automatically.' },
     { b: 618, v: 'uomm', area: 'Warehouse', ic: '📋', t: 'Copy the UOM setup from another item or from the master',

@@ -69,7 +69,7 @@ $('loginForm').addEventListener('submit', async (e) => {
     let user = null, viaSP = false, spWhy = ''; const lc = lulCfg(), spOn = lc.on && lc.pwOn;
     if (spOn) {   // username + password are validated against the SharePoint list
       btn.textContent = 'Checking SharePoint…'; const r = await lulLogin(username, password);
-      if (r.state === 'ok') { user = r.user; viaSP = true; } else if (r.state === 'unreach') spWhy = r.msg || '';
+      if (r.state === 'ok') { user = r.user; viaSP = true; window.__loginVia = r.via || ''; } else if (r.state === 'unreach') spWhy = r.msg || '';
       else if (r.state === 'bad' || r.state === 'off') { errEl.textContent = r.msg; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + ' — ' + (r.why || r.state)); } catch (e) {} return; }
     }
     if (!viaSP) {
@@ -123,6 +123,7 @@ function onLoginComplete() {
   $('userRole').className = 'user-role ' + currentUser.role;
   $('userAvatar').textContent = (currentUser.displayName || '?').charAt(0).toUpperCase();
   addActivity('auth', `Signed in as ${currentUser.username}`);
+  try { if (window.__loginVia) addActivity('auth', 'Sign-in check: ' + currentUser.username + ' matched ' + window.__loginVia); window.__loginVia = ''; } catch (e) {}
   activityLog = []; loadActivity(); renderActivity();
   loadProfiles(); renderProfileSwitcher();
   if (!exporterPicker) {
