@@ -420,6 +420,43 @@
     T.groups.forEach(g => { rows.push([g.l, ''].concat(g.tot.map(r0))); g.kids.forEach(k => rows.push(['      ' + k.s.site, k.s.type].concat(k.v.map(r0)))); });
     return { headers: ['Measure / site', 'Type'].concat(T.cols), rows };
   }
+
+  /* ---- 🕘 History: the measures down the side, one COLUMN per date — totals of the Plant / the DC's, then every site ---- */
+  E.hs = { closed: new Set() };
+  const HIST_MAX = 62, wdL = d => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][new Date(d + 'T12:00:00').getDay()];
+  function histData() {
+    const p = period(), f = E.f; let ds = days(p), cut = 0; if (ds.length > HIST_MAX) { cut = ds.length - HIST_MAX; ds = ds.slice(-HIST_MAX); }
+    const G = new Map();
+    [['DC', f.src === 'Plant' ? [] : E.D.dc], ['Plant', f.src === 'DC' ? [] : E.D.pl]].forEach(([type, arr]) => arr.forEach(r => {
+      if ((f.site && r.site !== f.site) || (f.brand && r.brand !== f.brand)) return; const k = type + '|' + r.site; let g = G.get(k); if (!g) { g = { type, site: r.site, B: {} }; G.set(k, g); } (g.B[r.brand] = g.B[r.brand] || []).push(r); }));
+    const sites = [...G.values()].sort((a, b) => (a.type < b.type ? 1 : a.type > b.type ? -1 : a.site.localeCompare(b.site)));
+    const cell = (g, me, d) => { const mf = g.type === 'DC' ? mDC : mPL; let v = null, carried = false;
+      Object.keys(g.B).forEach(b => { const a = g.B[b];
+        if (me.k === 's') { let last = null; a.forEach(r => { if (r.date <= d && (!last || r.date >= last.date)) last = r; }); if (last) { v = (v || 0) + me.f(mf(last.v)); if (last.date !== d) carried = true; } }
+        else a.forEach(r => { if (r.date === d) v = (v || 0) + me.f(mf(r.v)); }); });
+      return v == null ? null : { v, c: carried }; };
+    const per = (me, arr) => { const x = arr.filter(c => c != null); if (!x.length) return null; return me.k === 's' ? x[x.length - 1].v : x.reduce((a, c) => a + c.v, 0); };
+    sites.forEach(g => { g.rows = BSM[g.type].map(me => { const c = ds.map(d => cell(g, me, d)); return { me, c, t: per(me, c) }; }); });
+    const blocks = [];
+    ['Plant', 'DC'].forEach(type => { const S = sites.filter(g => g.type === type); if (!S.length) return;
+      if (S.length > 1) blocks.push({ key: 'T|' + type, title: (type === 'DC' ? "🏬 All DC's" : '🏭 All plants') + ' — total of ' + S.length + ' sites', rows: BSM[type].map((me, i) => { const c = ds.map((d, j) => { const x = S.map(g => g.rows[i].c[j]).filter(q => q != null); return x.length ? { v: x.reduce((a, q) => a + q.v, 0), c: x.every(q => q.c) } : null; }); return { me, c, t: per(me, c) }; }) });
+      S.forEach(g => blocks.push({ key: 'S|' + type + '|' + g.site, title: (type === 'DC' ? '🏬 ' : '🏭 ') + g.site, sub: type, rows: g.rows })); });
+    return { p, ds, cut, blocks };
+  }
+  function histHtml() {
+    const H = histData(); let h = filtersHtml(); if (!H.blocks.length) return h + '<div class="g5-warn">No data in this period.</div>';
+    const nc = H.ds.length + 2;
+    h += `<div class="g5-bar"><button class="secondary small" type="button" data-hx="open">⊞ Expand all</button><button class="secondary small" type="button" data-hx="close">⊟ Collapse all</button><span class="g5-hint">Each line = one measure · each column = one day (${dmy(H.ds[0])} → ${dmy(H.ds[H.ds.length - 1])}) · movements show the day’s entries, “closing” lines show the stock of the day (<i>grey italic</i> = carried from the last entry before it) · last column = total of the period for movements, last value for closing${H.cut ? ' · only the last ' + HIST_MAX + ' days are shown — narrow the From / To dates to see earlier days' : ''}</span></div>`;
+    h += `<div class="g5-c"><div class="g5-wrap"><table class="g5-t g5-hist"><thead><tr><th>Measure</th>${H.ds.map(d => `<th class="n${d === today() ? ' g5-b' : ''}" title="${dmy(d)}">${dshort(d)}<br><span style="font-weight:400;font-size:10px">${wdL(d)}</span></th>`).join('')}<th class="n">Period</th></tr></thead><tbody>`;
+    H.blocks.forEach(b => { const cl = E.hs.closed.has(b.key);
+      h += `<tr class="g5-gh" data-hb="${esc(b.key)}" style="cursor:pointer"><td colspan="${nc}"><span class="g5-car">${cl ? '▸' : '▾'}</span> <b>${esc(b.title)}</b>${b.sub ? ` <span class="g5-hint">${b.sub}</span>` : ''}</td></tr>`;
+      if (!cl) b.rows.forEach(r => { h += `<tr><td style="padding-left:22px">${esc(r.me.l)}</td>${r.c.map(c => c == null ? '<td class="n" style="opacity:.3">–</td>' : `<td class="n"${c.c ? ' style="opacity:.55;font-style:italic" title="carried from the last entry"' : ''}>${f0(c.v)}</td>`).join('')}<td class="n g5-b">${r.t == null ? '–' : f0(r.t)}</td></tr>`; }); });
+    return h + '</tbody></table></div></div>';
+  }
+  function histReport() {
+    const H = histData(), rows = []; H.blocks.forEach(b => { rows.push([b.title.replace(/[🏬🏭]\s*/u, '')].concat(H.ds.map(() => ''), [''])); b.rows.forEach(r => rows.push(['      ' + r.me.l].concat(r.c.map(c => c == null ? '' : Math.round(c.v)), [r.t == null ? '' : Math.round(r.t)]))); });
+    return { headers: ['Measure'].concat(H.ds.map(dmy), ['Period (Σ / last)']), rows };
+  }
   /* ---- trends: today vs yesterday · abnormal changes ---- */
   E.tr = { z: 2 };
   const TR_N = 15;   /* the reference day + the 14 days before it */
@@ -652,6 +689,7 @@
     if (E.tab === 'rkb') { const R = rkbReport(); return { title: '5 Gallon — Racks & Bottles (MAQTA)', note: R.note + (per ? ' · ' + per : ''), sheet: '5G racks & bottles', headers: R.headers, rows: R.rows }; }
     if (E.tab === 'brand') { const D = brandData(); return { title: '5 Gallon — by brand', note: per, sheet: '5G by brand', headers: ['Measure'].concat(D.cols.map(c => c.b)), rows: D.rows.filter(r => mfKeep(r[0])) }; }
     if (E.tab === 'trend') { const R = trReport(); return { title: '5 Gallon — today vs yesterday', note: R.note + (per ? ' · ' + per : ''), sheet: '5G today vs yesterday', headers: R.headers, rows: R.rows }; }
+    if (E.tab === 'hist') { const R = histReport(); return { title: '5 Gallon — history by date', note: per, sheet: '5G history', headers: R.headers, rows: R.rows }; }
     if (E.tab === 'bsite') { const R = bsReport(); return { title: '5 Gallon — brand per site', note: per, sheet: '5G brand per site', headers: R.headers, rows: R.rows }; }
     if (E.tab === 'pdc') { const R = pdcReport(); return { title: '5 Gallon — Plant & DC summary', note: per, sheet: '5G plant & DC', headers: R.headers, rows: R.rows }; }
     if (E.tab === 'totals') { const D = brandData(); return { title: '5 Gallon — totals by brand', note: per, sheet: '5G totals', headers: ['Measure'].concat(D.cols.map(c => c.b)), rows: D.sum.filter(r => mfKeep(r[0])) }; }
@@ -664,7 +702,7 @@
   }
 
   /* ---- shell ---- */
-  const TABS = [['entry', '📝 Daily entry'], ['dash', '📊 Dashboard'], ['pdc', '🏭 Plant & DC summary'], ['rkb', '🗄️ Racks & Bottles'], ['totals', '🧮 Totals'], ['brand', '🏷️ By brand'], ['bsite', '🏬 Brand per site'], ['trend', '📈 Today vs yesterday'], ['sites', '🏬 By site'], ['flow', '🔁 Checks'], ['sub', '✅ Submission'], ['rec', '📋 Records']];
+  const TABS = [['entry', '📝 Daily entry'], ['dash', '📊 Dashboard'], ['pdc', '🏭 Plant & DC summary'], ['rkb', '🗄️ Racks & Bottles'], ['totals', '🧮 Totals'], ['brand', '🏷️ By brand'], ['bsite', '🏬 Brand per site'], ['hist', '🕘 History'], ['trend', '📈 Today vs yesterday'], ['sites', '🏬 By site'], ['flow', '🔁 Checks'], ['sub', '✅ Submission'], ['rec', '📋 Records']];
 
   /* ---- ⓘ source of every column / measure: hover shows the SharePoint list, the fields and the equation ---- */
   const GK = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -736,7 +774,7 @@
     const ex = Q('#g5Exp'); if (ex) ex.style.display = E.tab === 'entry' ? 'none' : '';
     if (!E.loaded) { b.innerHTML = E.err ? `<div class="g5-warn">✘ ${esc(E.err)}</div>` : '<div class="g5-none">Loading…</div>'; return; }
     let h = E.err ? `<div class="g5-warn">⚠ ${esc(E.err)}</div>` : '';
-    try { if (E.tab === 'entry') h += entryHtml(); else { const C = compute(); h += E.tab === 'dash' ? dashHtml(C) : E.tab === 'brand' ? brandHtml(C) : E.tab === 'bsite' ? bsHtml() : E.tab === 'trend' ? trHtml() : E.tab === 'pdc' ? pdcHtml(C) : E.tab === 'rkb' ? rkbHtml() : E.tab === 'totals' ? totalsHtml(C) : E.tab === 'sites' ? sitesHtml(C) : E.tab === 'flow' ? flowHtml(C) : E.tab === 'sub' ? subHtml(C) : recHtml(); } } catch (e) { console.error(e); h += `<div class="g5-warn">✘ ${esc(e.message)}</div>`; }
+    try { if (E.tab === 'entry') h += entryHtml(); else { const C = compute(); h += E.tab === 'dash' ? dashHtml(C) : E.tab === 'brand' ? brandHtml(C) : E.tab === 'bsite' ? bsHtml() : E.tab === 'hist' ? histHtml() : E.tab === 'trend' ? trHtml() : E.tab === 'pdc' ? pdcHtml(C) : E.tab === 'rkb' ? rkbHtml() : E.tab === 'totals' ? totalsHtml(C) : E.tab === 'sites' ? sitesHtml(C) : E.tab === 'flow' ? flowHtml(C) : E.tab === 'sub' ? subHtml(C) : recHtml(); } } catch (e) { console.error(e); h += `<div class="g5-warn">✘ ${esc(e.message)}</div>`; }
     b.innerHTML = h; if (E.tab === 'entry') refreshTotals(); try { explainAll(b); } catch (e) { }
   }
   const nd = v => { v = String(v || '').trim(); if (!v) return ''; let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v), y, mo, d; if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; } else if ((m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/.exec(v))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; } else return null; if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; return y + '-' + pad(mo) + '-' + pad(d); };
@@ -766,7 +804,7 @@
 #view-g5 .g5-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:6px 0 12px}#view-g5 .g5-k{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--card)}#view-g5 .g5-k .t{font-size:11.5px;color:var(--gray-600)}#view-g5 .g5-k .v{font-size:24px;font-weight:800;margin-top:2px}#view-g5 .g5-k .s{font-size:11px;color:var(--gray-500)}#view-g5 .g5-k.r{border-color:#fca5a5;background:rgba(239,68,68,.06)}#view-g5 .g5-k.o{border-color:#fcd34d;background:rgba(245,158,11,.07)}#view-g5 .g5-k.g{border-color:#86efac;background:rgba(34,197,94,.06)}
 #view-g5 .g5-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}#view-g5 .g5-c{border:1px solid var(--border);border-radius:14px;padding:10px 14px;background:var(--card)}#view-g5 .g5-c h4{margin:0 0 6px;font-size:14px}#view-g5 .g5-svg{width:100%;height:auto}#view-g5 .g5-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px}#view-g5 .g5-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 #view-g5 .g5-ul{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.6}#view-g5 .g5-b{font-weight:800}#view-g5 .g5-bad{color:#b91c1c;font-weight:700}#view-g5 .g5-go{cursor:pointer}#view-g5 .g5-go:hover{background:var(--gray-100,#f1f5f9)}#view-g5 .g5-S{color:#16a34a;font-weight:800}#view-g5 .g5-D{color:#d97706;font-weight:800}#view-g5 .g5-M{color:#dc2626;font-weight:800}
-body.dark #view-g5 .g5-t th{background:#2a2540}body.dark #view-g5 .g5-gh td{background:#241f38}`;
+#view-g5 .g5-hist td:first-child,#view-g5 .g5-hist th:first-child{position:sticky;left:0;z-index:2;background:var(--card,#fff);min-width:210px;border-right:1px solid var(--border,#e2e8f0)}#view-g5 .g5-hist th:first-child{z-index:4}#view-g5 .g5-hist .g5-gh td:first-child{background:var(--gray-50,#f8fafc)}#view-g5 .g5-hist th.n{min-width:58px;white-space:nowrap}body.dark #view-g5 .g5-hist td:first-child,body.dark #view-g5 .g5-hist th:first-child{background:#241f38}body.dark #view-g5 .g5-t th{background:#2a2540}body.dark #view-g5 .g5-gh td{background:#241f38}`;
     document.head.appendChild(s);
   }
   function mount() {
@@ -782,7 +820,9 @@ body.dark #view-g5 .g5-t th{background:#2a2540}body.dark #view-g5 .g5-gh td{back
     if (!v._i) { v._i = 1;
       v.addEventListener('dblclick', e => { const r = e.target.closest('tr[data-pds],tr[data-pdm]'); if (!r || !r.closest('#g5Body')) return; try { getSelection().removeAllRanges(); } catch (x) { } if (r.dataset.pds) { const [g, mi, ...st] = r.dataset.pds.split('|'); pdcSource(g, +mi, st.join('|')); } else { const [g, mi] = r.dataset.pdm.split('|'); pdcSource(g, +mi, ''); } });
       v.addEventListener('click', e => { const rb = e.target.closest('[data-rkb]'); if (rb) { if (rb.dataset.rkb === 'areas') E.rkbAreas = !E.rkbAreas; else if (rb.dataset.rkb === 'resetfx') { if (confirm('Restore the standard equation of every cell?')) { const j = rkbSt(); j.fx = {}; rkbPut(j); } } else if (confirm('Remove all edited cells of this day and return to the automatic sums?')) { const j = rkbSt(), R = rkbData().R; Object.keys(j.ov).forEach(k => { if (k.startsWith(R + '|')) delete j.ov[k]; }); rkbPut(j); } return render(); }
-      const t = e.target.closest('[data-g5t],[data-go],[data-et],[data-ed],[data-eact],[data-pre],[data-rt],[data-site],[data-bsx],[data-bsg],[data-bsm],[data-pdg],[data-pdx],[data-pdk],[data-mf],[data-pkc],[data-pkx]'); if (!t) { if (E.mfo && !e.target.closest('.g5-mf')) { E.mfo = false; render(); } return; } const d = t.dataset;
+      const t = e.target.closest('[data-g5t],[data-go],[data-et],[data-ed],[data-eact],[data-pre],[data-rt],[data-site],[data-bsx],[data-bsg],[data-bsm],[data-hx],[data-hb],[data-pdg],[data-pdx],[data-pdk],[data-mf],[data-pkc],[data-pkx]'); if (!t) { if (E.mfo && !e.target.closest('.g5-mf')) { E.mfo = false; render(); } return; } const d = t.dataset;
+        if (d.hx !== undefined) { if (d.hx === 'close') histData().blocks.forEach(b => E.hs.closed.add(b.key)); else E.hs.closed.clear(); return render(); }
+        if (d.hb !== undefined) { E.hs.closed.has(d.hb) ? E.hs.closed.delete(d.hb) : E.hs.closed.add(d.hb); return render(); }
         if (d.pkx !== undefined) { e.stopPropagation(); const all = mfAll(), cur = mfSel().length ? mfSel().filter(x => x !== '__none__') : all.slice(); E.mf[E.tab] = cur.filter(x => x !== d.pkx).length ? cur.filter(x => x !== d.pkx) : ['__none__']; return render(); }
         if (d.pkc !== undefined) { if (e.target.closest('.g5-i')) return; const [g, mi] = d.pkc.split('|'); return pdcSource(g, +mi, ''); }
         if (d.mf !== undefined) { if (d.mf === 'toggle') E.mfo = !E.mfo; else if (d.mf === 'close') E.mfo = false; else if (d.mf === 'all') E.mf[E.tab] = []; else if (d.mf === 'none') E.mf[E.tab] = ['__none__']; return render(); }
