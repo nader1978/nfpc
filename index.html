@@ -30,7 +30,7 @@
 <div id="bootLoad" class="bt-st" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;background:#0e1626;color:#fff;font-family:system-ui,Segoe UI,sans-serif"></div>
 <script>
 /* boot progress: counts the app files as they arrive, draws the theme chosen by the administrator (default T · Liquid circle), closes when everything is loaded */
-(function(){var N=146,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
+(function(){var N=147,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
 try{if(B)B.mount(el,null,true);else el.innerHTML='<div style="margin:auto;text-align:center"><b style="font-size:28px;letter-spacing:.2em">ORBIT</b><div id="bootHint"></div></div>'}catch(e){}
 hn=el.querySelector('#bootHint');
 function paint(){if(fin)return;var s=(Date.now()-t0)/1000;P=Math.min(96,Math.round(done/N*100));el.setAttribute('aria-valuenow',P);try{if(B)B.upd(el,P,Math.min(done,N),N)}catch(e){}
@@ -3179,7 +3179,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/59e-wh-overview.js?v=491"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=632"></script>
+<script src="js/60-update-check.js?v=633"></script>
 <script src="js/56-mod-equipment-workshop.js?v=375"></script>
 <script src="js/61-col-tools.js?v=375"></script>
 <script src="js/62-mod-rack-condition.js?v=612"></script>
@@ -3194,7 +3194,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/68b-whs-daily-temp-dashboards.js?v=583"></script>
 <script src="js/69-progress-popup.js?v=375"></script>
 <script src="js/70-chart-motion.js?v=375"></script>
-<script src="js/71-mobile-app.js?v=375"></script>
+<script src="js/71-mobile-app.js?v=633"></script>
 <script src="js/72-mgw-shared-utilization.js?v=375"></script>
 <script src="js/73-fd-weekly-transfer.js?v=375"></script>
 <script src="js/75-driver-compliance.js?v=376"></script>
@@ -3205,6 +3205,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/79-mobile-suite.js?v=375"></script>
 <script src="js/79a-mobile-fleet.js?v=375"></script>
 <script src="js/79b-mobile-stock.js?v=375"></script>
+<script src="js/79g-camera-count.js?v=633"></script>
 <script src="js/79c-mobile-people.js?v=375"></script>
 <script src="js/79d-lcd-reader.js?v=375"></script>
 <script src="js/79e-mobile-connection.js?v=375"></script>
@@ -3231,7 +3232,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/97c-gallon5.js?v=605"></script>
 <script src="js/97d-rmpm-analysis.js?v=583"></script>
 <script src="js/105-nav-looks.js?v=629"></script>
-<script src="js/98-whats-new.js?v=632"></script>
+<script src="js/98-whats-new.js?v=633"></script>
 <script src="js/98f-data-updates.js?v=632"></script>
 <script src="js/88c-open-trips.js?v=632"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>

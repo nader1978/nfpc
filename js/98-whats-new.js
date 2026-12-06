@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 633, v: 'camcount', area: 'Mobile', ic: '📸', t: 'Mobile: count the stock on the floor by camera',
+      d: 'New mobile screen WMS operation → “Count by Camera”. Choose by item or by location, take 1–4 photos of the stock, and the AI (the same Gemini key the administrator already set for AI image analysis) estimates the number of pallets, cartons or units. You check or correct the number, enter how many base units are in each counted pallet/carton, and ORBIT compares it with the system stock of that item (and location) and shows Match / Short / Extra. Lines are collected in a count sheet that can be e-mailed. The AI number is an estimate — your confirmed number is what counts.' },
     { b: 632, v: 'opentrips', area: 'Logistics', ic: '🛠', t: 'Close / cancel trips fixed · Select all in Data updates',
       d: 'Closing or cancelling trips no longer fails with “Field Trip_Status is not recognized”: the system now checks the real columns of the trips list first, uses the matching column when it has another name, and leaves out a column that does not exist (it tells you which). The same protection is added to every Excel-to-SharePoint upload, such as the ready trip plan. The Data updates pop-up has a new “Select all” box that ticks (verifies) every record shown, or clears them.' },
     { b: 631, v: 'home', area: 'Switchboard', ic: '🏠', t: 'New Switchboard styles J–O (they replace D–I)',
