@@ -125,14 +125,21 @@
   /* ---------- write to SharePoint ---------- */
   let IDS = null;
   async function ids() { if (IDS) return IDS; const token = getGlobalAccessToken(), site = getGlobalSiteUrl(), name = TRX.S.list || 'Trls_Daily_Activity_tbl'; IDS = Object.assign(await resolveIds(site, name, token), { token }); return IDS; }
+  /* the list may name a column differently (or not have it at all): match our field names to the real columns, drop the ones that do not exist */
+  const normN = x => String(x).toLowerCase().replace(/x00[0-9a-f]{2}/g, '').replace(/[^a-z0-9]/g, '');
+  async function fit(I, o, dropped) {
+    if (!I.cols) { try { I.cols = await fetchColumns(I.siteId, I.listId, I.token); } catch (e) { I.cols = []; } }
+    if (!I.cols.length) return o; const names = new Set(I.cols.map(c => c.name)), by = {}; I.cols.forEach(c => { by[normN(c.name)] = by[normN(c.name)] || c.name; if (c.displayName) by[normN(c.displayName)] = by[normN(c.displayName)] || c.name; });
+    const out = {}; Object.keys(o).forEach(k => { if (names.has(k)) out[k] = o[k]; else { const alt = by[normN(k)] || (normN(k) === 'tripstatus' ? [...names].find(n => /^trips?status/.test(normN(n))) : ''); if (alt && !(alt in out)) out[alt] = o[k]; else if (!alt) dropped.add(k); } }); return out;
+  }
   async function fresh(I, id) { const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${I.siteId}/lists/${I.listId}/items/${id}?$expand=fields`, { headers: { Authorization: 'Bearer ' + I.token } }, 'trip'); if (!r.ok) throw new Error('SharePoint ' + r.status); return (await r.json()).fields || {}; }
   async function apply(mode, rows, why, ex) {
-    M.busy = true; const I = await ids().catch(e => { toast('Could not reach SharePoint: ' + e.message, 'error'); return null; }); if (!I) return; const now = new Date(), iso = now.toISOString(), who = me(), stamp = `[${hm(now)} ${mode === 'start' ? 'started' : mode === 'close' ? 'arrived / closed' : 'cancelled'} from ORBIT by ${who}: ${why}]`; let ok = 0, skip = 0, bad = 0, err = '';
+    M.busy = true; const I = await ids().catch(e => { toast('Could not reach SharePoint: ' + e.message, 'error'); return null; }); if (!I) return; const now = new Date(), iso = now.toISOString(), who = me(), stamp = `[${hm(now)} ${mode === 'start' ? 'started' : mode === 'close' ? 'arrived / closed' : 'cancelled'} from ORBIT by ${who}: ${why}]`; let ok = 0, skip = 0, bad = 0, err = ''; const dropped = new Set();
     for (const r of rows) {
       try { const f = await fresh(I, r.id), done = f.Trip_Closed === true || /^(true|yes|1)$/i.test(String(f.Trip_Closed || ''));
         if (done) { skip++; continue; }
         if (mode === 'start') { if (/^started$/i.test(String(f.Trip_Status || '')) || f.Start_TimeStamp || f.TimeStamp_Start) { skip++; continue; } const u0 = { Trip_Status: 'Started', Task_Type: 'Start Trip', Start_TimeStamp: iso, TimeStamp_Start: iso, Record_Nr: 'SRT-' + r.id, Remarks: [f.Remarks, stamp].filter(Boolean).join(',') }; if (ex.so) u0.ODO_Reading = ex.so;
-          await updateItem(I.siteId, I.listId, r.id, spCoerceFields(I.listId, u0), I.token); const row0 = TRX.S.map.get(r.k); if (row0) { row0.status0 = 'Started'; row0.task = 'Start Trip'; row0.st = now.getTime(); row0.rem = u0.Remarks; TRX.S.ver++; } M.sel.delete(r.k); ok++; continue; }
+          await updateItem(I.siteId, I.listId, r.id, spCoerceFields(I.listId, await fit(I, u0, dropped)), I.token); const row0 = TRX.S.map.get(r.k); if (row0) { row0.status0 = 'Started'; row0.task = 'Start Trip'; row0.st = now.getTime(); row0.rem = u0.Remarks; TRX.S.ver++; } M.sel.delete(r.k); ok++; continue; }
         const rem = [f.Remarks, stamp].filter(Boolean).join(','), logBase = { Trans_Date: iso, User_Name: who, Loaction_From: f.Loaction_From, Distn_From: f.Distn_From, Location_To: f.Location_To, Distn_To: f.Distn_To, Trailer_Nr: f.Trailer_Nr, Unit_Nr: f.Unit_Nr, Nr_Of_Plts: f.Nr_Of_Plts, DN_Nr: f.DN_Nr, Trls_Task_Type: f.Trls_Task_Type || undefined, Close_Trip_ID: r.id, Remarks: why };
         let upd, log;
         if (mode === 'close') { const so = parseFloat(f.ODO_Reading) || 0, eo = ex.eo || 0; if (eo && so && eo <= so) throw new Error('End ODO must be higher than the start ODO (' + so + ')');
@@ -143,12 +150,12 @@
         else { upd = { Trip_Closed: true, TimeStamp_End: iso, End_TimeStamp: iso, Trip_Status: 'Cancelled', Task_Type: 'Cancel Trip', Close_Trip_ID: r.id, Remarks: rem };
           log = Object.assign({ Title: 'CXL-' + r.id, Record_Nr: 'CXL-' + r.id, Task_Type: 'Cancel Trip', Trip_Status: 'Cancelled', ODO_Reading: 0, Task_Source: 'ORBIT admin cancel' }, logBase); }
         Object.keys(upd).forEach(k => upd[k] === undefined && delete upd[k]); Object.keys(log).forEach(k => (log[k] === undefined || log[k] === null) && delete log[k]);
-        await updateItem(I.siteId, I.listId, r.id, spCoerceFields(I.listId, upd), I.token);
-        try { await createItem(I.siteId, I.listId, spCoerceFields(I.listId, log), I.token); } catch (e) { err = 'The trip was updated but its log row (' + log.Title + ') could not be added: ' + e.message; }
+        await updateItem(I.siteId, I.listId, r.id, spCoerceFields(I.listId, await fit(I, upd, dropped)), I.token);
+        try { await createItem(I.siteId, I.listId, spCoerceFields(I.listId, await fit(I, log, dropped)), I.token); } catch (e) { err = 'The trip was updated but its log row (' + log.Title + ') could not be added: ' + e.message; }
         const row = TRX.S.map.get(r.k); if (row) { row.closed = true; row.status0 = upd.Trip_Status; row.task = upd.Task_Type; row.en = now.getTime(); row.rem = rem; TRX.S.ver++; }
         M.sel.delete(r.k); ok++; }
       catch (e) { bad++; err = e.message; } }
-    M.busy = false; M.msg = `${mode === 'start' ? 'Started' : mode === 'close' ? 'Closed (arrived)' : 'Cancelled'} ${ok} trip(s)` + (skip ? ` · ${skip} already ${mode === 'start' ? 'started / closed' : 'closed'}` : '') + (bad ? ` · ${bad} failed (${err})` : err ? ' · ' + err : ''); toast(M.msg, bad ? 'warn' : 'success'); render();
+    M.busy = false; M.msg = `${mode === 'start' ? 'Started' : mode === 'close' ? 'Closed (arrived)' : 'Cancelled'} ${ok} trip(s)` + (skip ? ` · ${skip} already ${mode === 'start' ? 'started / closed' : 'closed'}` : '') + (bad ? ` · ${bad} failed (${err})` : err ? ' · ' + err : '') + (dropped.size ? ` · note: column ${[...dropped].join(', ')} does not exist in list “${TRX.S.list || 'Trls_Daily_Activity_tbl'}” — skipped (the trip state is kept in Task_Type / Trip_Closed)` : ''); toast(M.msg, bad ? 'warn' : 'success'); render();
   }
 
   /* ---------- wiring ---------- */

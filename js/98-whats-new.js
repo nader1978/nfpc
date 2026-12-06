@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 632, v: 'opentrips', area: 'Logistics', ic: '🛠', t: 'Close / cancel trips fixed · Select all in Data updates',
+      d: 'Closing or cancelling trips no longer fails with “Field Trip_Status is not recognized”: the system now checks the real columns of the trips list first, uses the matching column when it has another name, and leaves out a column that does not exist (it tells you which). The same protection is added to every Excel-to-SharePoint upload, such as the ready trip plan. The Data updates pop-up has a new “Select all” box that ticks (verifies) every record shown, or clears them.' },
     { b: 631, v: 'home', area: 'Switchboard', ic: '🏠', t: 'New Switchboard styles J–O (they replace D–I)',
       d: 'Six new main-page styles: J · Aurora glass, K · Editorial, L · Orbit map, M · Soft cards + continue, N · Tabbed launcher and O · Control tower (dark). They replace the styles D–I of the previous build. Choose one in Settings → Switchboard appearance; accent colour, font, size and corner roundness work with every style.' },
     { b: 630, v: 'home', area: 'Switchboard', ic: '🏠', t: 'Six more Switchboard (main page) styles',
