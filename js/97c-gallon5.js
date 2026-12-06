@@ -194,11 +194,11 @@
 
 
   /* ---- one measure filter for every page that has measures ---- */
-  const MF_TABS = ['dash', 'totals', 'brand', 'bsite', 'trend', 'pdc'];
+  const MF_TABS = ['dash', 'totals', 'brand', 'bsite', 'trend', 'pdc', 'hist'];
   const DASH_L = ['Plant production (FG)', 'Plant released to sales', 'FG stock in hand', 'Plant QC hold (FG)', 'Empties received from sales', 'Usable share', 'Leaked + OCS + disposed', 'Customer returns', 'In-transit / variance', 'EMP stock in hand', 'New bottles received', 'Released to production', 'Production reject (stock)', "DC's received from BU's", "DC's released to sales", "Plant released to DC's", "Returned to plant (DC's)", "Plant received from DC's", 'Submission'];
   const mfSel = () => E.mf[E.tab] || [];
   const mfKeep = l => { const st = mfSel(); return !st.length || st.includes(l); };
-  const mfGroups = () => E.tab === 'dash' ? [['', DASH_L]] : E.tab === 'totals' ? [['', BSUM.map(m => m[0])]] : (E.tab === 'brand' || E.tab === 'trend') ? [['', BMET.map(m => m[0])]] : E.tab === 'bsite' ? [['', bsTree().allL]] : E.tab === 'pdc' ? pdcOf(compute()).map(g => [g.t, g.m.map(m => m[0])]) : [];
+  const mfGroups = () => E.tab === 'dash' ? [['', DASH_L]] : E.tab === 'totals' ? [['', BSUM.map(m => m[0])]] : (E.tab === 'brand' || E.tab === 'trend') ? [['', BMET.map(m => m[0])]] : E.tab === 'bsite' ? [['', bsTree().allL]] : E.tab === 'hist' ? [['', BSM.Plant.concat(BSM.DC).map(x => x.l).filter((x, i, a) => a.indexOf(x) === i)]] : E.tab === 'pdc' ? pdcOf(compute()).map(g => [g.t, g.m.map(m => m[0])]) : [];
   const mfAll = () => mfGroups().reduce((a, g) => a.concat(g[1]), []);
   function mfSearch(q) { q = String(q || '').toLowerCase().trim(); document.querySelectorAll('#view-g5 .g5-mfr').forEach(r => { r.style.display = !q || r.dataset.mfn.includes(q) ? '' : 'none'; }); }
   function mfHtml() {
@@ -422,14 +422,14 @@
   }
 
   /* ---- 🕘 History: the measures down the side, one COLUMN per date — totals of the Plant / the DC's, then every site ---- */
-  E.hs = { closed: new Set() };
+  E.hs = { closed: new Set() }; E.hl = []; E.hlo = false;   /* hl = chosen locations (type|site), [] = all, ['__none__'] = none */
   const HIST_MAX = 62, wdL = d => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][new Date(d + 'T12:00:00').getDay()];
   function histData() {
     const p = period(), f = E.f; let ds = days(p), cut = 0; if (ds.length > HIST_MAX) { cut = ds.length - HIST_MAX; ds = ds.slice(-HIST_MAX); }
     const G = new Map();
     [['DC', f.src === 'Plant' ? [] : E.D.dc], ['Plant', f.src === 'DC' ? [] : E.D.pl]].forEach(([type, arr]) => arr.forEach(r => {
       if ((f.site && r.site !== f.site) || (f.brand && r.brand !== f.brand)) return; const k = type + '|' + r.site; let g = G.get(k); if (!g) { g = { type, site: r.site, B: {} }; G.set(k, g); } (g.B[r.brand] = g.B[r.brand] || []).push(r); }));
-    const sites = [...G.values()].sort((a, b) => (a.type < b.type ? 1 : a.type > b.type ? -1 : a.site.localeCompare(b.site)));
+    const sites0 = [...G.values()].sort((a, b) => (a.type < b.type ? 1 : a.type > b.type ? -1 : a.site.localeCompare(b.site))), hk = g => g.type + '|' + g.site, sites = !E.hl.length ? sites0 : sites0.filter(g => E.hl.includes(hk(g)));
     const cell = (g, me, d) => { const mf = g.type === 'DC' ? mDC : mPL; let v = null, carried = false;
       Object.keys(g.B).forEach(b => { const a = g.B[b];
         if (me.k === 's') { let last = null; a.forEach(r => { if (r.date <= d && (!last || r.date >= last.date)) last = r; }); if (last) { v = (v || 0) + me.f(mf(last.v)); if (last.date !== d) carried = true; } }
@@ -441,12 +441,15 @@
     ['Plant', 'DC'].forEach(type => { const S = sites.filter(g => g.type === type); if (!S.length) return;
       if (S.length > 1) blocks.push({ key: 'T|' + type, title: (type === 'DC' ? "🏬 All DC's" : '🏭 All plants') + ' — total of ' + S.length + ' sites', rows: BSM[type].map((me, i) => { const c = ds.map((d, j) => { const x = S.map(g => g.rows[i].c[j]).filter(q => q != null); return x.length ? { v: x.reduce((a, q) => a + q.v, 0), c: x.every(q => q.c) } : null; }); return { me, c, t: per(me, c) }; }) });
       S.forEach(g => blocks.push({ key: 'S|' + type + '|' + g.site, title: (type === 'DC' ? '🏬 ' : '🏭 ') + g.site, sub: type, rows: g.rows })); });
-    return { p, ds, cut, blocks };
+    blocks.forEach(b => { b.rows = b.rows.filter(r => mfKeep(r.me.l)); });
+    return { p, ds, cut, blocks: blocks.filter(b => b.rows.length), locs: sites0.map(g => ({ k: hk(g), t: (g.type === 'DC' ? '🏬 ' : '🏭 ') + g.site })) };
   }
   function histHtml() {
-    const H = histData(); let h = filtersHtml(); if (!H.blocks.length) return h + '<div class="g5-warn">No data in this period.</div>';
-    const nc = H.ds.length + 2;
-    h += `<div class="g5-bar"><button class="secondary small" type="button" data-hx="open">⊞ Expand all</button><button class="secondary small" type="button" data-hx="close">⊟ Collapse all</button><span class="g5-hint">Each line = one measure · each column = one day (${dmy(H.ds[0])} → ${dmy(H.ds[H.ds.length - 1])}) · movements show the day’s entries, “closing” lines show the stock of the day (<i>grey italic</i> = carried from the last entry before it) · last column = total of the period for movements, last value for closing${H.cut ? ' · only the last ' + HIST_MAX + ' days are shown — narrow the From / To dates to see earlier days' : ''}</span></div>`;
+    const H = histData(); let h = filtersHtml(); if (!H.blocks.length && !H.locs.length) return h + '<div class="g5-warn">No data in this period.</div>';
+    const nc = H.ds.length + 2, hl = E.hl, hn = hl.includes('__none__') ? 0 : hl.length || H.locs.length;
+    const lp = `<div class="g5-mf"><button type="button" class="g5-mfb${hl.length ? ' on' : ''}" data-hl="toggle" title="Choose the locations (sites) to show">📍 Locations <b>${!hl.length ? 'All locations' : hl.includes('__none__') ? 'None selected' : hn + ' of ' + H.locs.length}</b> <span>▾</span></button>` + (E.hlo ? `<div class="g5-mfp"><div class="g5-mfa"><button type="button" data-hl="all">Select all</button><button type="button" data-hl="none">Deselect all</button><span>${hn} / ${H.locs.length}</span></div><div class="g5-mfl">${H.locs.map(l => `<label class="g5-mfr"><input type="checkbox" data-hlc="${esc(l.k)}"${!hl.length || hl.includes(l.k) ? ' checked' : ''}><span>${esc(l.t)}</span></label>`).join('')}</div><div class="g5-mff"><button type="button" class="on" data-hl="close">Done</button></div></div>` : '') + '</div>';
+    h += `<div class="g5-bar">${lp}<button class="secondary small" type="button" data-hx="open">⊞ Expand all</button><button class="secondary small" type="button" data-hx="close">⊟ Collapse all</button><span class="g5-hint">Each line = one measure · each column = one day (${dmy(H.ds[0])} → ${dmy(H.ds[H.ds.length - 1])}) · movements show the day’s entries, “closing” lines show the stock of the day (<i>grey italic</i> = carried from the last entry before it) · last column = total of the period for movements, last value for closing${H.cut ? ' · only the last ' + HIST_MAX + ' days are shown — narrow the From / To dates to see earlier days' : ''}</span></div>`;
+    if (!H.blocks.length) return h + '<div class="g5-warn">Nothing selected — choose at least one location and one measure.</div>';
     h += `<div class="g5-c"><div class="g5-wrap"><table class="g5-t g5-hist"><thead><tr><th>Measure</th>${H.ds.map(d => `<th class="n${d === today() ? ' g5-b' : ''}" title="${dmy(d)}">${dshort(d)}<br><span style="font-weight:400;font-size:10px">${wdL(d)}</span></th>`).join('')}<th class="n">Period</th></tr></thead><tbody>`;
     H.blocks.forEach(b => { const cl = E.hs.closed.has(b.key);
       h += `<tr class="g5-gh" data-hb="${esc(b.key)}" style="cursor:pointer"><td colspan="${nc}"><span class="g5-car">${cl ? '▸' : '▾'}</span> <b>${esc(b.title)}</b>${b.sub ? ` <span class="g5-hint">${b.sub}</span>` : ''}</td></tr>`;
@@ -820,12 +823,13 @@
     if (!v._i) { v._i = 1;
       v.addEventListener('dblclick', e => { const r = e.target.closest('tr[data-pds],tr[data-pdm]'); if (!r || !r.closest('#g5Body')) return; try { getSelection().removeAllRanges(); } catch (x) { } if (r.dataset.pds) { const [g, mi, ...st] = r.dataset.pds.split('|'); pdcSource(g, +mi, st.join('|')); } else { const [g, mi] = r.dataset.pdm.split('|'); pdcSource(g, +mi, ''); } });
       v.addEventListener('click', e => { const rb = e.target.closest('[data-rkb]'); if (rb) { if (rb.dataset.rkb === 'areas') E.rkbAreas = !E.rkbAreas; else if (rb.dataset.rkb === 'resetfx') { if (confirm('Restore the standard equation of every cell?')) { const j = rkbSt(); j.fx = {}; rkbPut(j); } } else if (confirm('Remove all edited cells of this day and return to the automatic sums?')) { const j = rkbSt(), R = rkbData().R; Object.keys(j.ov).forEach(k => { if (k.startsWith(R + '|')) delete j.ov[k]; }); rkbPut(j); } return render(); }
-      const t = e.target.closest('[data-g5t],[data-go],[data-et],[data-ed],[data-eact],[data-pre],[data-rt],[data-site],[data-bsx],[data-bsg],[data-bsm],[data-hx],[data-hb],[data-pdg],[data-pdx],[data-pdk],[data-mf],[data-pkc],[data-pkx]'); if (!t) { if (E.mfo && !e.target.closest('.g5-mf')) { E.mfo = false; render(); } return; } const d = t.dataset;
+      const t = e.target.closest('[data-g5t],[data-go],[data-et],[data-ed],[data-eact],[data-pre],[data-rt],[data-site],[data-bsx],[data-bsg],[data-bsm],[data-hx],[data-hb],[data-hl],[data-pdg],[data-pdx],[data-pdk],[data-mf],[data-pkc],[data-pkx]'); if (!t) { if ((E.mfo || E.hlo) && !e.target.closest('.g5-mf')) { E.mfo = false; E.hlo = false; render(); } return; } const d = t.dataset;
+        if (d.hl !== undefined) { const all = histData().locs.map(l => l.k); if (d.hl === 'toggle') { E.hlo = !E.hlo; E.mfo = false; } else if (d.hl === 'close') E.hlo = false; else if (d.hl === 'all') E.hl = []; else if (d.hl === 'none') E.hl = ['__none__']; return render(); }
         if (d.hx !== undefined) { if (d.hx === 'close') histData().blocks.forEach(b => E.hs.closed.add(b.key)); else E.hs.closed.clear(); return render(); }
         if (d.hb !== undefined) { E.hs.closed.has(d.hb) ? E.hs.closed.delete(d.hb) : E.hs.closed.add(d.hb); return render(); }
         if (d.pkx !== undefined) { e.stopPropagation(); const all = mfAll(), cur = mfSel().length ? mfSel().filter(x => x !== '__none__') : all.slice(); E.mf[E.tab] = cur.filter(x => x !== d.pkx).length ? cur.filter(x => x !== d.pkx) : ['__none__']; return render(); }
         if (d.pkc !== undefined) { if (e.target.closest('.g5-i')) return; const [g, mi] = d.pkc.split('|'); return pdcSource(g, +mi, ''); }
-        if (d.mf !== undefined) { if (d.mf === 'toggle') E.mfo = !E.mfo; else if (d.mf === 'close') E.mfo = false; else if (d.mf === 'all') E.mf[E.tab] = []; else if (d.mf === 'none') E.mf[E.tab] = ['__none__']; return render(); }
+        if (d.mf !== undefined) { if (d.mf === 'toggle') { E.mfo = !E.mfo; E.hlo = false; } else if (d.mf === 'close') E.mfo = false; else if (d.mf === 'all') E.mf[E.tab] = []; else if (d.mf === 'none') E.mf[E.tab] = ['__none__']; return render(); }
         if (d.pdk !== undefined) { if (d.pdk === 'all') { const hide = !(E.kh.p && E.kh.d); E.kh = { p: hide, d: hide }; } else E.kh[d.pdk] = !E.kh[d.pdk]; try { localStorage.setItem('orbit_g5_kh', JSON.stringify(E.kh)); } catch (x) { } return render(); }
         if (d.pdx !== undefined) { if (d.pdx === 'close') pdcData().tot.forEach(g => g.m.forEach((m, i) => E.pd.closed.add(g.id + i))); else E.pd.closed.clear(); return render(); }
         if (d.pdg !== undefined) { E.pd.closed.has(d.pdg) ? E.pd.closed.delete(d.pdg) : E.pd.closed.add(d.pdg); return render(); }
@@ -844,6 +848,7 @@
         if (d.go === 'print' || d.go === 'excel' || d.go === 'mail') { const r = report(); if (d.go === 'print') return a2Print(r); if (E.tab === 'bsite' && d.go === 'mail') { window.extMailData = () => Object.assign({}, r, { html: bsEmailHtml(), raw: true }); return wMail_open('ext'); } if (d.go === 'excel') return a2Export(r); window.extMailData = () => r; wMail_open('ext'); } });
       v.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('[data-rkc]'); if (t) rkbOpen(t.dataset.rkc); });
       v.addEventListener('change', e => { const t = e.target, d = t.dataset; if (d.rkc !== undefined) { const j = rkbSt(), R = rkbData().R, k = R + '|' + d.rkc, auto = d.auto === '' ? null : Number(d.auto); if (t.value === '' || (auto != null && Math.abs(num(t.value) - auto) < 0.005)) delete j.ov[k]; else j.ov[k] = num(t.value); rkbPut(j); return render(); } if (d.rkarea !== undefined) { const j = rkbSt(); j.area[d.rkarea] = t.value; rkbPut(j); return render(); }
+        if (d.hlc !== undefined) { const all = histData().locs.map(l => l.k), cur = !E.hl.length ? all.slice() : E.hl.filter(x => x !== '__none__'), i = cur.indexOf(d.hlc); if (t.checked && i < 0) cur.push(d.hlc); if (!t.checked && i >= 0) cur.splice(i, 1); E.hl = cur.length === all.length ? [] : !cur.length ? ['__none__'] : all.filter(x => cur.includes(x)); const sc = (document.querySelector('#view-g5 .g5-mfl') || {}).scrollTop || 0; render(); const ll = document.querySelector('#view-g5 .g5-mfl'); if (ll) ll.scrollTop = sc; return; }
         if (d.mfc !== undefined) { const all = mfAll(), st = mfSel(), cur = !st.length ? all.slice() : st.filter(x => x !== '__none__'), i = cur.indexOf(d.mfc); if (t.checked && i < 0) cur.push(d.mfc); if (!t.checked && i >= 0) cur.splice(i, 1); E.mf[E.tab] = cur.length === all.length ? [] : !cur.length ? ['__none__'] : all.filter(x => cur.includes(x)); const q = (document.querySelector('#view-g5 [data-mfq]') || {}).value || ''; const sc = (document.querySelector('#view-g5 .g5-mfl') || {}).scrollTop || 0; render(); const qi = document.querySelector('#view-g5 [data-mfq]'); if (qi && q) { qi.value = q; mfSearch(q); } const ll = document.querySelector('#view-g5 .g5-mfl'); if (ll) ll.scrollTop = sc; return; }
         if (d.es !== undefined) { E.ent.site = t.value; loadEntry(); return render(); }
         if (d.edate !== undefined) { const x = nd(t.value); if (x) { E.ent.date = x > today() ? today() : x; ensureDate(); } return; }

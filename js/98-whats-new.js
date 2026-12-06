@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 637, v: 'g5hist2', area: '5 Gallon', ic: '🕘', t: '5 Gallon History: filter by measure and by location',
+      d: 'The History tab now has two pickers: “📋 Measures” (tick only the lines you want) and “📍 Locations” (tick the plants / DC\'s you want). The totals blocks follow the chosen locations.',
+      pts: ['History → 📋 Measures', 'History → 📍 Locations'] },
     { b: 636, v: 'g5hist', area: '5 Gallon', ic: '🕘', t: '5 Gallon: new History tab — measures in rows, dates in columns',
       d: 'New tab “🕘 History” on the 5 Gallon page. Every measure is a row and every date of the From / To period is a column (up to the last 62 days), with a Period column at the end (total for movements, last value for closing stocks). It shows the total of the Plant and of the DC\'s first, then every site — click a title to fold or unfold it. Movements show what was entered that day; closing stocks show the stock of the day (grey italic when carried from an earlier entry). Brand / Source / Site filters apply, and Print, Excel and Email export it.',
       pts: ['5 Gallon → 🕘 History', 'Dates across, measures down', 'Plant / DC totals + each site', 'Print / Excel / Email'] },
