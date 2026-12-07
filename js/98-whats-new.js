@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 648, v: 'prj-mail', area: 'Projects', ic: '✉', t: 'Project review e-mails: elegant designed report with progress bars',
+      d: 'The e-mails sent from ✅ Review updates now have a designed layout: gradient header, summary cards (updates / approved / pending / returned / rejected), and a table with a progress bar for every update (dark = previous progress, green = progress made, red = decrease), colour chips for status and review, the issues line and the Engineer remarks. A single approval / rejection e-mail shows a big “20% → 60%” card with the bar and the decision banner. Built with tables so it looks the same in Outlook, Gmail and on the phone.' },
     { b: 647, v: 'prj-review2', area: 'Projects', ic: '📊', t: 'Review updates: Excel with photos, e-mail and print work; UOM unit list fixed',
       d: 'In ✅ Review updates the window Actions menu now works: 📊 Excel creates a file with every listed update and its site photos inside (4 photo columns), ✉ E-mail sends the report with that Excel (and, for one update, the original photos) and 🖨 Print prints the updates with thumbnails. Inventory items: the second UOM filter list (units) is now filled from Items_UOM_tbl even when the first read was empty, falls back to the units found on the items, and refills when opened.' },
     { b: 646, v: 'prj-review', area: 'Projects', ic: '✅', t: 'Project Progress: Engineer review & approval of the updates pushed from the mobile app',
