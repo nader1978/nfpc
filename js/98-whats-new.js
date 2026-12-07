@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 639, v: 'otio', area: 'Attendance by Employees', ic: '🕒', t: 'OT source records: Check in and Check out columns',
+      d: 'In the pop-up that opens when you double-click a figure of the OT by period table, every staff row now shows the Check in and Check out time (before the OT columns). The same two columns are in Print and Excel.',
+      pts: ['Double-click an OT figure → list shows Check in / Check out', 'Also in Print / Excel'] },
     { b: 638, v: 'otfast', area: 'Logistics', ic: '⚡', t: 'Open Trips: bulk close / cancel is much faster and shows progress',
       d: 'Closing or cancelling hundreds of trips used to run one trip at a time with no feedback, so the “Working…” button looked frozen. It now processes 5 trips at the same time and the button shows the live count (for example “Working… 120 / 340”). The result message at the end is unchanged.',
       pts: ['Open Trips → select → Close / Cancel selected', 'Button shows Working… n / total', '5 trips in parallel'] },
