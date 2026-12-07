@@ -131,5 +131,5 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && Q('#uomEd')) Q('#uomEd').remove(); });
   /* any link / button with data-uomed opens the editor (movement report note, WHs screens …) */
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-uomed]'); if (!a) return; e.preventDefault(); e.stopPropagation(); open(a.dataset.uomed, a.dataset.uomu || ''); }, true);
-  window.UOMED = { open, ensure: async () => { await U.ensure(); }, rows: sku => { const c = cols(); if (!wUomState.listName || !c.long || !c.sku || !c.uom || !c.fac) return null; return rowsOf(sku).filter(r => r.uom); } };
+  window.UOMED = { open, ensure: async () => { await U.ensure(); }, masterSet: async () => new Set((await master()).map(r => norm(r.desc))), masterDescs: async () => { const seen = new Set(), out = []; (await master()).forEach(r => { const k = norm(r.desc); if (!seen.has(k)) { seen.add(k); out.push(r.desc); } }); return out; }, rows: sku => { const c = cols(); if (!wUomState.listName || !c.long || !c.sku || !c.uom || !c.fac) return null; return rowsOf(sku).filter(r => r.uom); } };
 })();
