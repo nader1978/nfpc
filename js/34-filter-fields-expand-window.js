@@ -104,6 +104,9 @@ function ffScan() {
     '.mdl-min>[data-mdl]{display:flex !important;flex-direction:row !important;align-items:center}',
     '.mdl-min>[data-mdl] .mdl-chip{display:block}',
     '.mdl-ovfull{padding:0 !important}',
+    /* several windows at once: the overlay no longer blocks the page; only the window itself takes the mouse */
+    '.mw-ov{pointer-events:none !important;background:transparent !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
+    '.mw-ov>[data-mdl]{pointer-events:auto !important;box-shadow:0 14px 44px rgba(10,20,50,.38),0 0 0 1px rgba(99,102,241,.4) !important}',
     '[data-mdl].mdl-full{width:100vw !important;max-width:100vw !important;height:100vh !important;max-height:100vh !important;border-radius:0 !important;transform:none !important}',
     /* maximised inside a confined overlay (dock reports): fill that area, not the whole viewport, and keep the title bar + buttons in view */
     'body .dk-in.mdl-ovfull{padding:0 !important;align-items:stretch !important;justify-content:stretch !important}',
@@ -200,6 +203,7 @@ function ffScan() {
     if (cs.position !== 'fixed') return;
     const win = ov.matches(WINSEL);
     if (cs.display === 'none' || cs.visibility === 'hidden') {
+      ov._mwSeen = false; ov.classList.remove('mw-ov');
       if (ov._mdl || ov._mdlFull || ov.classList.contains('mdl-min') || ov.classList.contains('mdl-min2') || ov.classList.contains('mdl-win')) { ov._mdl = null; ov._mdlFull = false; ov.classList.remove('mdl-min', 'mdl-min2', 'mdl-win', 'mdl-ovfull'); ov.style.transform = ''; ov.querySelectorAll(':scope > [data-mdl]').forEach(b => { b.style.transform = ''; b.classList.remove('mdl-full'); }); if (ov.id === 'tblExpandOverlay') { /* its own observer manages the backdrop */ } }
       return;
     }
@@ -216,6 +220,10 @@ function ffScan() {
     const box = Array.from(ov.children).find(c => c instanceof HTMLElement && getComputedStyle(c).display !== 'none' && (c.hasAttribute('data-mdl') || (c.offsetWidth > 120 && c.offsetHeight > 80 && getComputedStyle(c).position !== 'fixed')));
     if (!box) return;
     box.dataset.mdl = '1';
+    if (MW() && !ov.classList.contains('dk-in')) {
+      if (!ov._mwSeen) { ov._mwSeen = true; const n = Array.from(document.body.children).filter(o => o !== ov && o.classList && o.classList.contains('mw-ov') && !o.classList.contains('mdl-min') && getComputedStyle(o).display !== 'none').length; if (n && !ov._mdl) { const off = (n % 6) * 28; ov._mdl = { x: off, y: off }; } const all = Array.from(document.body.children).filter(o => o !== ov && o.classList && o.classList.contains('mw-ov') && getComputedStyle(o).display !== 'none'); const top = all.reduce((m, o) => Math.max(m, parseInt(getComputedStyle(o).zIndex) || 0), 0); if ((parseInt(cs.zIndex) || 0) <= top) ov.style.zIndex = String(top + 1); }
+      ov.classList.add('mw-ov');
+    } else ov.classList.remove('mw-ov');
     if (ov._mdlFull) apply(ov, box);
     const full = box.classList.contains('mdl-full') || (!min && box.offsetWidth >= vw - 6 && box.offsetHeight >= vh - 6);
     box.classList.toggle('mdl-box', !min);   /* stays when maximised so the coloured title bar + ⎯ ▢ ✕ keep their styling */
@@ -224,6 +232,9 @@ function ffScan() {
     addCtl(ov, box, full, false);
     if (min) { box.style.marginLeft = (st.mins++ * 262) + 'px'; } else box.style.marginLeft = '';
   }
+  /* "several windows at once" — on for screens 820 px and wider; localStorage ORBIT_multiwin = 0 switches it off */
+  function MW() { return innerWidth >= 820 && localStorage.getItem('ORBIT_multiwin') !== '0'; }
+  document.addEventListener('pointerdown', e => { const ov = e.target.closest && e.target.closest('.mw-ov'); if (!ov) return; const all = Array.from(document.body.children).filter(o => o !== ov && o.classList && o.classList.contains('mw-ov') && getComputedStyle(o).display !== 'none'); const top = all.reduce((m, o) => Math.max(m, parseInt(getComputedStyle(o).zIndex) || 0), 0); if ((parseInt(getComputedStyle(ov).zIndex) || 0) <= top) ov.style.zIndex = String(top + 1); }, true);
   function scan() {
     const vw = innerWidth, vh = innerHeight, S = { mins: 0 };
     Array.from(document.body.children).forEach(ov => {
