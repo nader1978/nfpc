@@ -38,6 +38,7 @@
   /* attendance is read here by itself (SharePoint list Attendance_Data_tbl, or the saved copy of this browser) — Attendance Analytics does not have to be opened */
   async function loadAtt(force) {
     const have = () => typeof at !== 'undefined' && at.rows && at.rows.length; if (typeof at === 'undefined') { E.atErr = 'The attendance module is not available.'; return; }
+    if (!have() && typeof atIdbRestore === 'function') { try { await atIdbRestore(); } catch (e) { } }
     if (have() && !force) return; if (!getGlobalAccessToken() || !getGlobalSiteUrl()) { if (!have()) E.atErr = 'Connect the SharePoint site first (Settings) so the attendance list can be read.'; return; }
     status('⏳ Reading the attendance from SharePoint…');
     try {
@@ -384,9 +385,12 @@
   try { if (!localStorage.getItem('aem_unm_hc') && typeof hc !== 'undefined' && !hc.map['aem-unm']) { hc.map['aem-unm'] = UC.map(c => c[0]); hcSave(); localStorage.setItem('aem_unm_hc', '1'); } } catch (e) { }
   /* ---------------- source-data breakdown windows + add a staff to Employees_tbl ---------------- */
   const canAdd = () => { try { return typeof acLevel === 'function' ? acLevel('md-emp') === 'full' : true; } catch (e) { return true; } };
-  function modal(title, html, foot) { const old = Q('#aemM'); if (old) old.remove(); const d = document.createElement('div'); d.id = 'aemM'; d.className = 'aem-m';
-    d.innerHTML = `<div class="aem-mc"><div class="aem-mh"><b>${title}</b><button type="button" data-mx>✕</button></div><div class="aem-mb">${html}</div>${foot ? `<div class="aem-mf">${foot}</div>` : ''}</div>`;
-    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-mx]')) d.remove(); }); document.body.appendChild(d); return d; }
+  /* every pop-up is its own floating window: several can be open at once (also the same one more than once); drag, minimise, maximise or close each */
+  let lastM = null;
+  function aemFront(d) { const all = Array.from(document.querySelectorAll('.aem-m')).filter(x => x !== d).sort((x, y) => (+x.style.zIndex || 0) - (+y.style.zIndex || 0)); all.push(d); all.forEach((x, i) => { x.style.zIndex = 100050 + i; }); }
+  function modal(title, html, foot) { const d = document.createElement('div'); d.className = 'aem-m'; const n = document.querySelectorAll('.aem-m').length, off = (n % 5) * 26;
+    d.innerHTML = `<div class="aem-mc" style="transform:translate(${off}px,${off}px);max-height:calc(92vh - ${2 * off}px)"><div class="aem-mh"><b>${title}</b><button type="button" data-mx>✕</button></div><div class="aem-mb">${html}</div>${foot ? `<div class="aem-mf">${foot}</div>` : ''}</div>`;
+    d._mdl = { x: off, y: off }; d.addEventListener('click', e => { if (e.target.closest('[data-mx]')) d.remove(); }); document.body.appendChild(d); aemFront(d); lastM = d; return d; }
   const hm = m => (typeof atHM === 'function' ? atHM(m) : m);
   const nice = v => { const t = String(v == null ? '' : v); const m = t.match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?Z?$/); if (!m) return t; let d = m[4] === '00' && m[5] === '00' ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(t); if (isNaN(d)) return t; return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
   function empCard(o) { return `<div class="aem-sec"><h4>🪪 Employees_tbl — main card</h4><div class="aem-kvs">${E.cols.filter(c => o.v[c.name] !== '').map(c => `<div><span>${esc(c.label)}</span><b>${esc(nice(o.v[c.name]))}</b></div>`).join('')}</div></div>`; }
@@ -430,7 +434,7 @@
       if (!F[E.fileCol]) return say('The file no. is required.', 1); if (E.nameCol && !F[E.nameCol]) return say('The name is required.', 1); if (E.map.has(key(F[E.fileCol]))) return say('This file no. is already in Employees_tbl.', 1);
       if (!F.Title && cols.some(c => c.name === 'Title')) F.Title = F[E.nameCol] || String(F[E.fileCol]);
       b.disabled = true; say('⏳ Saving…'); try { await createItem(E.ids.siteId, E.ids.listId, F, getGlobalAccessToken()); say('✔ Saved. Refreshing…'); msg('✔ ' + (F[E.nameCol] || F[E.fileCol]) + ' added to Employees_tbl.', 'success'); try { addActivity('create', 'Employees_tbl: added ' + F[E.fileCol]); } catch (e) { }
-        await loadEmp(); const mm = Q('#aemM'); if (mm) mm.remove(); drawFilters(); render(); } catch (e) { b.disabled = false; say('✘ ' + (e.message || e), 1); } });
+        await loadEmp(); document.querySelectorAll('.aem-m').forEach(x => x.remove()); drawFilters(); render(); } catch (e) { b.disabled = false; say('✘ ' + (e.message || e), 1); } });
   }
   /* export of a breakdown window: email / print / Excel */
   function bdData(type, val) {
@@ -453,7 +457,7 @@
     return null;
   }
   function openBd(type, val) {
-    openBd0(type, val); const m = Q('#aemM'); if (!m || m.querySelector('.aem-tb')) return; const mb = m.querySelector('.aem-mb'); if (!mb || !bdData(type, val)) return; m._bd = [type, val];
+    lastM = null; openBd0(type, val); const m = lastM; if (!m || m.querySelector('.aem-tb')) return; const mb = m.querySelector('.aem-mb'); if (!mb || !bdData(type, val)) return; m._bd = [type, val];
     const tb = document.createElement('div'); tb.className = 'aem-tb'; tb.innerHTML = '<button class="secondary small" type="button" data-bx="mail">📧 Email</button><button class="secondary small" type="button" data-bx="print">🖨 Print</button><button class="secondary small" type="button" data-bx="xl">📊 Excel</button>'; mb.parentNode.insertBefore(tb, mb);
   }
   function bdAct(m, act) { const d = bdData(m._bd[0], m._bd[1]); if (!d) return msg('Nothing to export.', 'warn');
@@ -532,13 +536,13 @@
 #view-aem .aem-tbar{display:flex;justify-content:flex-end;gap:6px;margin:2px 0 4px}#view-aem .aem-go,#view-aem [data-dbd]{cursor:pointer}#view-aem [data-dbd]:hover{background:var(--gray-100,#f1f5f9)}#view-aem .aem-go:hover{background:var(--gray-100,#f1f5f9)}#view-aem .aem-li{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--border)}#view-aem .aem-li i{opacity:.55;font-style:normal;font-size:11px}
 #view-aem .aem-r{color:#b91c1c;font-weight:700}#view-aem .aem-o{color:#b45309;font-weight:700}#view-aem .aem-wrap{overflow:auto;max-height:66vh;border:1px solid var(--border);border-radius:12px;margin-top:6px}
 #view-aem table.aem-t{border-collapse:collapse;width:100%;font-size:12.5px}#view-aem .aem-t th{position:sticky;top:0;background:var(--gray-100,#f1f5f9);text-align:left;padding:7px 9px;white-space:nowrap;z-index:1}#view-aem .aem-t td{padding:6px 9px;border-top:1px solid var(--border);white-space:nowrap}
-#view-aem .aem-pill{color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700}#aemM{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100050;display:flex;align-items:center;justify-content:center;padding:16px}#aemM .aem-mc{background:var(--card,#fff);color:inherit;border-radius:16px;width:min(1100px,96vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)}
-#aemM .aem-mh{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border);font-size:15px}#aemM .aem-mh small{opacity:.6;font-weight:400}#aemM .aem-mh button{background:none;border:0;font-size:18px;cursor:pointer;color:inherit}
-#aemM .aem-tb{display:flex;gap:8px;padding:8px 18px 0}#aemM .aem-mb{overflow:auto;padding:12px 18px}#aemM .aem-mf{padding:10px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}#aemM .aem-sec{margin-bottom:14px}#aemM .aem-sec h4{margin:0 0 6px;font-size:13.5px}
-#aemM .aem-kvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}#aemM .aem-kvs div{display:flex;flex-direction:column;border-bottom:1px dashed var(--border);padding-bottom:3px}#aemM .aem-kvs span{font-size:11px;color:var(--gray-600)}#aemM .aem-kvs b{font-size:13px;word-break:break-word}
-#aemM .aem-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}#aemM .aem-form label{display:flex;flex-direction:column;font-size:12px;color:var(--gray-600);gap:2px}#aemM .aem-form label.req{color:#b91c1c;font-weight:700}#aemM .aem-form input,#aemM .aem-form select,#aemM .aem-form textarea{width:100%}
-#aemM .aem-t{border-collapse:collapse;width:100%;font-size:12.5px}#aemM .aem-t th{position:sticky;top:0;background:var(--gray-100,#f1f5f9);text-align:left;padding:6px 8px;white-space:nowrap}#aemM .aem-t td{padding:5px 8px;border-top:1px solid var(--border);white-space:nowrap}#aemM .aem-wrap{overflow:auto;border:1px solid var(--border);border-radius:10px}#aemM .aem-info{font-size:12px;color:var(--gray-600);margin:4px 0}#aemM .aem-go{cursor:pointer}#aemM .aem-go:hover{background:var(--gray-100,#f1f5f9)}#aemM .aem-pill{color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700}#aemM .aem-none{padding:10px;opacity:.65}
-body.dark #aemM .aem-mc{background:#1e1b2c}body.dark #view-aem .aem-c{background:#1e1b2c}body.dark #view-aem .aem-t th{background:#2a2640}body.dark #view-aem .aem-tabs button[data-t]{background:#2a2640}`; document.head.appendChild(s); }
+#view-aem .aem-pill{color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700}.aem-m{position:fixed;inset:0;background:transparent;pointer-events:none;z-index:100050;display:flex;align-items:center;justify-content:center;padding:16px}.aem-m .aem-mc{pointer-events:auto;border:1px solid rgba(99,102,241,.45);resize:both;overflow:hidden;min-width:340px;min-height:160px}.aem-m .aem-mh{cursor:move}.aem-m .aem-mc{background:var(--card,#fff);color:inherit;border-radius:16px;width:min(1100px,96vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.aem-m .aem-mh{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border);font-size:15px}.aem-m .aem-mh small{opacity:.6;font-weight:400}.aem-m .aem-mh button{background:none;border:0;font-size:18px;cursor:pointer;color:inherit}
+.aem-m .aem-tb{display:flex;gap:8px;padding:8px 18px 0}.aem-m .aem-mb{overflow:auto;padding:12px 18px}.aem-m .aem-mf{padding:10px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}.aem-m .aem-sec{margin-bottom:14px}.aem-m .aem-sec h4{margin:0 0 6px;font-size:13.5px}
+.aem-m .aem-kvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}.aem-m .aem-kvs div{display:flex;flex-direction:column;border-bottom:1px dashed var(--border);padding-bottom:3px}.aem-m .aem-kvs span{font-size:11px;color:var(--gray-600)}.aem-m .aem-kvs b{font-size:13px;word-break:break-word}
+.aem-m .aem-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}.aem-m .aem-form label{display:flex;flex-direction:column;font-size:12px;color:var(--gray-600);gap:2px}.aem-m .aem-form label.req{color:#b91c1c;font-weight:700}.aem-m .aem-form input,.aem-m .aem-form select,.aem-m .aem-form textarea{width:100%}
+.aem-m .aem-t{border-collapse:collapse;width:100%;font-size:12.5px}.aem-m .aem-t th{position:sticky;top:0;background:var(--gray-100,#f1f5f9);text-align:left;padding:6px 8px;white-space:nowrap}.aem-m .aem-t td{padding:5px 8px;border-top:1px solid var(--border);white-space:nowrap}.aem-m .aem-wrap{overflow:auto;border:1px solid var(--border);border-radius:10px}.aem-m .aem-info{font-size:12px;color:var(--gray-600);margin:4px 0}.aem-m .aem-go{cursor:pointer}.aem-m .aem-go:hover{background:var(--gray-100,#f1f5f9)}.aem-m .aem-pill{color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700}.aem-m .aem-none{padding:10px;opacity:.65}
+body.dark .aem-m .aem-mc{background:#1e1b2c}body.dark #view-aem .aem-c{background:#1e1b2c}body.dark #view-aem .aem-t th{background:#2a2640}body.dark #view-aem .aem-tabs button[data-t]{background:#2a2640}`; document.head.appendChild(s); }
   function mount() {
     if (!Q('#aemCard')) { const ex = Q('#view-aem'), d = ex || document.createElement('div'); if (!ex) { d.className = 'view'; d.id = 'view-aem'; }
       d.innerHTML = `<div class="card" id="aemCard"><div class="card-header"><div class="card-title">🕒 Attendance by Employees <span class="text-sm" style="font-weight:400;">— biometric attendance linked by file number to the staff master (Employees_tbl)</span></div><div class="btn-row"><button class="secondary small" type="button" data-o="refresh">🔄 Refresh</button></div></div><div id="aemStatus" class="status-msg" style="font-size:12px;margin-bottom:6px"></div><div id="aemFilters"></div><div id="aemBody"></div></div>`;
@@ -575,8 +579,8 @@ body.dark #aemM .aem-mc{background:#1e1b2c}body.dark #view-aem .aem-c{background
         if (o === 'print') return a2Print(report()); if (o === 'excel') return a2Export(report()); }); }
     if (!E.loaded && !E.loading) load(); else if (E.loaded) { if (!E.f.from && typeof at !== 'undefined' && at.rows.length) { const ds = at.rows.map(r => r.date).sort(); E.f.from = ds[0]; E.f.to = ds[ds.length - 1]; } drawFilters(); render(); }
   }
-  document.addEventListener('click', e => { const ov = e.target.closest('#tblExpandOverlay'); if (ov && !e.target.closest('#aemM')) { const b = e.target.closest('[data-add]'); if (b) return addForm(b.dataset.add); const r = e.target.closest('[data-bd]'); if (r && !e.target.closest('input,select,textarea,button')) { const i = r.dataset.bd.indexOf(':'); return openBd(r.dataset.bd.slice(0, i), r.dataset.bd.slice(i + 1)); } return; }
-    const m = e.target.closest('#aemM'); if (!m) return;
+  document.addEventListener('click', e => { const ov = e.target.closest('#tblExpandOverlay'); if (ov && !e.target.closest('.aem-m')) { const b = e.target.closest('[data-add]'); if (b) return addForm(b.dataset.add); const r = e.target.closest('[data-bd]'); if (r && !e.target.closest('input,select,textarea,button')) { const i = r.dataset.bd.indexOf(':'); return openBd(r.dataset.bd.slice(0, i), r.dataset.bd.slice(i + 1)); } return; }
+    const m = e.target.closest('.aem-m'); if (!m) return;
     const dgs = (h, open) => { const d = h.dataset.dg; m.querySelectorAll('tr[data-dr="' + d + '"]').forEach(t => { t.style.display = open ? '' : 'none'; }); const a = h.querySelector('[data-ar]'); if (a) a.textContent = open ? '▾' : '▸'; h._c = !open; };
     const ga = e.target.closest('[data-dgall]'); if (ga) { m.querySelectorAll('tr[data-dg]').forEach(h => dgs(h, ga.dataset.dgall === '1')); return; }
     const dh = e.target.closest('tr[data-dg]'); if (dh) { dgs(dh, !!dh._c); return; }
@@ -584,6 +588,8 @@ body.dark #aemM .aem-mc{background:#1e1b2c}body.dark #view-aem .aem-c{background
     if (b.dataset.add) return addForm(b.dataset.add); if (b.dataset.bd) { const i = b.dataset.bd.indexOf(':'); return openBd(b.dataset.bd.slice(0, i), b.dataset.bd.slice(i + 1)); }
     if (b.dataset.bf !== undefined && E.grp) { E.f.v[E.grp] = b.dataset.bf === '(blank)' ? '' : b.dataset.bf; m.remove(); drawFilters(); render(); }
     if (b.dataset.bmg !== undefined) { E.mgr = b.dataset.bmg; m.remove(); render(); } });
+  document.addEventListener('pointerdown', e => { const w = e.target.closest && e.target.closest('.aem-m'); if (w) aemFront(w); }, true);
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return; const all = Array.from(document.querySelectorAll('.aem-m')).sort((x, y) => (+x.style.zIndex || 0) - (+y.style.zIndex || 0)); const top = all.pop(); if (top && !document.querySelector('#wMailModal')) top.remove(); });
   document.addEventListener('dblclick', e => { const t = e.target.closest('#tblExpandOverlay [data-dbd]'); if (!t) return; const d = t.dataset.dbd, i = d.indexOf(':'); openBd(d.slice(0, i), d.slice(i + 1)); });
   mount(); window.AEM = { E, load, render, scope, aggregate };
 })();

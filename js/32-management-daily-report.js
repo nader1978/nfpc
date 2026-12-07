@@ -546,9 +546,10 @@ async function atListCtx() {
   if (miss.length) throw new Error('the list “' + atListName() + '” is missing column(s): ' + miss.join(', '));
   return { ids, token };
 }
+const AT_SEL = '($select=' + AT_LCOLS.filter(c => c !== 'Source_File' && c !== 'Uploaded_By').join(',') + ')';   /* only the columns the pages use — SharePoint otherwise sends every system column of every row */
 const atListHdr = t => ({ Authorization: 'Bearer ' + t, Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' });
 async function atListRead(C, say, keysOnly) {
-  const out = []; let url = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items?$top=999&$expand=fields` + (keysOnly ? '($select=Title)' : '');
+  const out = []; let url = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items?$top=999&$expand=fields` + (keysOnly ? '($select=Title)' : AT_SEL);
   while (url) { const r = await fetchWithRetry(url, { headers: atListHdr(C.token) }, 'read attendance list'); if (!r.ok) throw await atSpErr(r); const d = await r.json(); (d.value || []).forEach(x => out.push({ id: x.id, f: x.fields || {} })); url = d['@odata.nextLink']; if (say) say(out.length); } return out;
 }
 async function atListRemoteMod(C) {   /* '' = the list is really empty · null = could not tell · else the time of the last change */
@@ -587,10 +588,21 @@ async function atListSave(R) {
   const x = await atListBatch(C, ops, say); if (x.fail.length) throw new Error(plF(x.fail.length) + ' row(s) were refused, e.g. ' + x.fail.slice(0, 2).join(' · '));
   const mod = await atListRemoteMod(C); atSpCfgSave({ mod: mod || '' }); return { n: R.length, created: x.made.size, updated: R.length - x.made.size };
 }
-async function atListLoad(C) {
-  C = C || await atListCtx(); const items = await atListRead(C, n => atSpMsg('Reading the attendance list… ' + plF(n))), rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow);
-  const rr = rows.map(atIndex); if (at.rows.length) atMergeRows(rr); else at.rows = rr;
-  at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '' }); a2Bump(); return rows.length;
+/* read ONLY what changed since the last sync (Graph delta); the very first read walks the whole list once and keeps the delta link */
+async function atListDelta(C, url, say) {
+  const items = []; let link = '', del = 0, nof = 0;
+  while (url) { const r = await fetchWithRetry(url, { headers: atListHdr(C.token) }, 'read attendance changes'); if (!r.ok) throw await atSpErr(r); const d = await r.json();
+    (d.value || []).forEach(x => { if (x.deleted) del++; else if (x.fields && x.fields.Att_Date !== undefined) items.push({ id: x.id, f: x.fields }); else nof++; }); url = d['@odata.nextLink']; if (!url) link = d['@odata.deltaLink'] || ''; if (say) say(items.length); }
+  return { items, link, del, nof };
+}
+async function atListLoad(C, full) {
+  C = C || await atListCtx(); const say = n => atSpMsg('Reading the attendance list… ' + plF(n)), cfg = atSpCfg(), root = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items/delta`;
+  let items = null, link = '', how = 'full';
+  if (!full && at.rows.length && cfg.dl && cfg.dlL === C.ids.listId) { try { atSpMsg('Reading only the changes since the last time…'); const x = await atListDelta(C, cfg.dl, say); if (!x.del && !x.nof && x.link) { items = x.items; link = x.link; how = 'changes'; } } catch (e) { items = null; } }
+  if (!items) { try { const x = await atListDelta(C, root + '?$top=999&$expand=fields' + AT_SEL, say); if (x.link && !x.nof && x.items.length) { items = x.items; link = x.link; how = 'first'; }   /* a delta answer without the columns (or empty) → use the normal full read */ } catch (e) { items = null; } }
+  if (!items) { items = await atListRead(C, say); link = ''; how = 'full'; }
+  const rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow), rr = rows.map(atIndex); if (at.rows.length) atMergeRows(rr); else at.rows = rr;
+  at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '', dl: link, dlL: C.ids.listId }); at._lastHow = how; at._lastN = rows.length; a2Bump(); return how === 'changes' ? at.rows.length : rows.length;
 }
 const _atSpAutoFile = atSpAuto, _atSpSyncFile = atSpSync;
 atSpAuto = async function (rows) {
@@ -607,14 +619,15 @@ atSpSync = async function (quiet) {
     if (mod === null) { atSpMsg('Could not check the SharePoint list right now — use “Load from SharePoint” to read it.', ''); return; }
     if (mod === '') { const m = await atSpRemote().catch(() => null); if (m && !at.rows.length) { atSpMsg('The list is empty — reading the old JSON file…'); await atSpLoad(m); atRefresh(); }
       else atSpMsg(at.rows.length ? 'The SharePoint list is empty — press “Save to SharePoint now” to share the attendance of this browser.' : '', ''); return; }
+    if (!at.rows.length) { try { await atIdbRestore(); } catch (e) { } }
     if (!at.rows.length || mod !== c.mod) { const old = atDates().pop() || ''; atSpMsg('Loading the latest attendance from SharePoint…'); const n = await atListLoad(C), last = atDates().pop() || '';
-      if (at.tab === 'up') at.tab = 'dash'; atSpMsg(`✓ ${plF(n)} record(s) read from the SharePoint list — attendance now up to ${last ? atDateLabel(last) : '—'}.`, 'ok');
+      if (at.tab === 'up') at.tab = 'dash'; atSpMsg(`✓ ${at._lastHow === 'changes' ? plF(at._lastN) + ' new / changed record(s) added (total ' + plF(n) + ')' : plF(n) + ' record(s) read from the SharePoint list'} — attendance now up to ${last ? atDateLabel(last) : '—'}.`, 'ok');
       if (!quiet || last > old) sectionToast('Attendance loaded from SharePoint — up to ' + (last ? atDateLabel(last) : '—') + '.', 'success'); try { atRefresh(); } catch (e) {} }
   } catch (e) { atSpMsg('✘ SharePoint: ' + e.message, 'err'); } finally { atSpSync.busy = false; }
 };
 async function atListLoadBtn() {
   if (!atSpOk()) { sectionToast('Connect the SharePoint site first.', 'warn'); return; } atSpMsg('Reading the list…');
-  try { const C = await atListCtx(); if (at.rows.length && !confirm('Replace the ' + plF(at.rows.length) + ' attendance record(s) in this browser with the SharePoint list?')) { atSpMsg(''); return; } const n = await atListLoad(C); atSpMsg(`✓ Loaded ${plF(n)} record(s) from the SharePoint list.`, 'ok'); atRefresh(); } catch (e) { atSpMsg('✘ ' + e.message, 'err'); }
+  try { const C = await atListCtx(); if (at.rows.length && !confirm('Replace the ' + plF(at.rows.length) + ' attendance record(s) in this browser with the SharePoint list?')) { atSpMsg(''); return; } const n = await atListLoad(C, true); atSpMsg(`✓ Loaded ${plF(n)} record(s) from the SharePoint list.`, 'ok'); atRefresh(); } catch (e) { atSpMsg('✘ ' + e.message, 'err'); }
 }
 function atListUi() {
   const q = PLQ, c = atSpCfg(), m = q('#atSpMode'), l = q('#atSpList'); if (!m || !l) return; m.value = c.mode === 'file' ? 'file' : 'list'; l.value = c.list || 'Attendance_Data_tbl';

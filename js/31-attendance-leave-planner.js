@@ -232,8 +232,19 @@ async function atReadFile(file) {
 
 /* ---------- storage ---------- */
 /* ORBIT 594 — the attendance rows are kept in the browser in a compact form (column names once, rows as arrays): about 3× smaller, so the 5 MB browser limit is reached much later */
-function atSave() { try { const ks = [], seen = new Set(); at.rows.forEach(r => { for (const k in r) if (k !== '_t' && !seen.has(k)) { seen.add(k); ks.push(k); } });
-    localStorage.setItem(AT_KEY, JSON.stringify({ file: at.file, loaded: at.loaded, grace: at.grace, k: ks, r: at.rows.map(r => ks.map(k => r[k] === undefined ? null : r[k])) })); return true; } catch (e) { sectionToast('Attendance loaded, but it is too large to keep in this browser — upload again next time.', 'warn'); return false; } }
+/* ORBIT 651 — a second copy lives in IndexedDB (hundreds of MB allowed), because the 5 MB localStorage limit is reached after about a year of attendance. */
+const AT_IDB = { open() { return new Promise((res, rej) => { try { const q = indexedDB.open('orbit_att', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }); },
+  async put(v) { try { const db = await this.open(); return await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, AT_KEY); t.oncomplete = () => { db.close(); res(true); }; t.onerror = t.onabort = () => { db.close(); res(false); }; }); } catch (e) { return false; } },
+  async get() { try { const db = await this.open(); return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(AT_KEY); q.onsuccess = () => { db.close(); res(q.result || null); }; q.onerror = () => { db.close(); res(null); }; }); } catch (e) { return null; } } };
+function atSave() { let payload = null, lsOk = false;
+  try { const ks = [], seen = new Set(); at.rows.forEach(r => { for (const k in r) if (k !== '_t' && !seen.has(k)) { seen.add(k); ks.push(k); } });
+    payload = { file: at.file, loaded: at.loaded, grace: at.grace, k: ks, r: at.rows.map(r => ks.map(k => r[k] === undefined ? null : r[k])) };
+    try { localStorage.setItem(AT_KEY, JSON.stringify(payload)); lsOk = true; } catch (e) { try { localStorage.removeItem(AT_KEY); } catch (x) { } }   /* never leave an older, smaller copy behind */
+    AT_IDB.put(payload).then(ok => { if (!ok && !lsOk) sectionToast('Attendance loaded, but it is too large to keep in this browser — it will be read again from SharePoint next time.', 'warn'); }); return true; }
+  catch (e) { sectionToast('Attendance loaded, but it could not be kept in this browser.', 'warn'); return false; } }
+/* restore the attendance from IndexedDB when localStorage had no (or no room for a) copy — async, call it before reading SharePoint */
+async function atIdbRestore() { try { if (at.rows.length) return false; const d = await AT_IDB.get(); if (!d || !Array.isArray(d.k) || !Array.isArray(d.r) || !d.r.length) return false; if (at.rows.length) return false;
+    at.rows = d.r.map(a => { const o = {}; d.k.forEach((k, i) => { if (a[i] !== null) o[k] = a[i]; }); return atIndex(o); }); at.file = d.file || ''; at.loaded = d.loaded || ''; at.grace = d.grace != null ? d.grace : 15; try { a2Bump(); } catch (e) { } return true; } catch (e) { return false; } }
 function atLoad() { try { const d = JSON.parse(localStorage.getItem(AT_KEY) || 'null'); if (!d) return; let rows = null; if (Array.isArray(d.rows)) rows = d.rows; else if (Array.isArray(d.k) && Array.isArray(d.r)) rows = d.r.map(a => { const o = {}; d.k.forEach((k, i) => { if (a[i] !== null) o[k] = a[i]; }); return o; });
     if (rows) { at.rows = rows.map(atIndex); at.file = d.file || ''; at.loaded = d.loaded || ''; at.grace = d.grace != null ? d.grace : 15; } } catch (e) {} }
 
