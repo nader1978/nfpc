@@ -7,9 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
-    { b: 644, v: 'md-inv', area: 'Master Data', ic: '⚖', t: 'Inventory items: find the items that miss (or have) a given UOM',
-      d: 'The Inventory items window has a new “UOM check” list next to the UOM filter. It holds every unit of Items_UOM_tbl (PC, OT, CT, CS, BOX, PLT, Crate …): choose “Missing PLT” to list the items that do not have a pallet UOM, “Missing OT” for the items without an outer, or “Has CT” to see the items that do. The UOM filter also got “No practical UOM (none from Items_UOM_tbl)” and “Has a UOM not in Items_UOM_tbl”. Export sends the filtered list.',
-      pts: ['Inventory items → “UOM check — pick a unit…”', 'Missing PLT / Missing OT / Has CT …', 'UOM filter → No practical UOM', 'Click a row → ⚖ UOM details to add the unit'] },
+    { b: 644, v: 'md-inv', area: 'Master Data', ic: '⚖', t: 'Inventory items: filter the items that have / do not have a UOM (PLT, OT, CT …)',
+      d: 'The Inventory items window has a new UOM filter made of two lists: choose “Items WITHOUT the UOM” (or “WITH”) and then the unit — any unit of Items_UOM_tbl such as PLT, OT, CT, CS, BOX, PC. For example “WITHOUT” + “PLT” lists the items that have no pallet UOM, “WITH” + “PLT” the items that have one. With “any unit” it tells whether the item has a UOM list at all. It combines with the search, the status and the column filters, and Export sends the filtered list.',
+      pts: ['Inventory items → first list: WITH / WITHOUT', 'Second list: pick PLT, OT, CT …', 'Click a row → ⚖ UOM details to add the missing unit', 'Export the filtered list'] },
     { b: 643, v: 'home', area: 'All pages', ic: '🗔', t: 'Several windows at once on every page',
       d: 'Pop-up windows no longer block the page behind them. Open one window, then open another one (from the same page or a different page) and keep both on screen: drag them by the title bar, resize them, minimise / maximise them, and click a window to bring it to the front. Each new window opens slightly offset so it does not hide the previous one. Close each one with its own ✕. This works on screens 820 px wide and larger.',
       pts: ['Open a window, then open another one without closing the first', 'Drag the windows side by side to compare', 'Click a window to bring it to the front', 'Each window closes with its own ✕'] },
