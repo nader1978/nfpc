@@ -7,7 +7,7 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
-    { b: 644, v: 'md-inv', area: 'Master Data', ic: '⚖', t: 'Inventory items: filter the items that have / do not have a UOM (PLT, OT, CT …)',
+    { b: 645, v: 'md-inv', area: 'Master Data', ic: '⚖', t: 'Inventory items: filter the items that have / do not have a UOM (PLT, OT, CT …)',
       d: 'The Inventory items window has a new UOM filter made of two lists: choose “Items WITHOUT the UOM” (or “WITH”) and then the unit — any unit of Items_UOM_tbl such as PLT, OT, CT, CS, BOX, PC. For example “WITHOUT” + “PLT” lists the items that have no pallet UOM, “WITH” + “PLT” the items that have one. With “any unit” it tells whether the item has a UOM list at all. It combines with the search, the status and the column filters, and Export sends the filtered list.',
       pts: ['Inventory items → first list: WITH / WITHOUT', 'Second list: pick PLT, OT, CT …', 'Click a row → ⚖ UOM details to add the missing unit', 'Export the filtered list'] },
     { b: 643, v: 'home', area: 'All pages', ic: '🗔', t: 'Several windows at once on every page',
