@@ -7,6 +7,7 @@
   const K = window.MOBXK; if (!K) return;
   const { A, reg, need, drop, user, put, patch, saved, fail, prog, attachAll, mail, mailTbl, H, esc, nz, num, today, dOnly, dmy, str, fmtN, iso, me, isMe, toast, render, byIdDesc, sheet } = K;
   const LP = { prj: ['Project_Reg_tbl'], ph: ['Project_Phases_tbl'], up: ['Project_Updates_tbl'], rq: ['Project_Requests_tbl'] };
+  const hasRv = async () => { try { const l = await window.MOBA.L('Project_Updates_tbl'); return l.m.has(nz('Review_Status')); } catch (e) { return false; } };
   const STATUS = ['On track', 'At risk', 'Delayed', 'On hold', 'Completed'];
   const RTYPES = ['Additional cost', 'Material', 'Manpower', 'Equipment', 'Subcontractor', 'Other'];
   const C1 = '#f59e0b', C2 = '#b45309';
@@ -50,8 +51,10 @@
         if (pct < cur && !confirm('The new progress (' + pct + '%) is LOWER than the last one (' + fmtN(cur) + '%). Save anyway?')) return;
         const as = str(ph.actualstart) ? dOnly(ph.actualstart) : (pct > 0 ? date : ''), ae = str(ph.actualend) ? dOnly(ph.actualend) : (pct >= 100 ? date : ''), st = pct >= 100 ? 'Completed' : (v.st || 'On track');
         const photos = v.ph || []; prog(2 + photos.length, 'Project ' + v.pc);
-        try { const r = await put('Project_Updates_tbl', { Title: v.pc, Update_Id: rid('U'), Project_Code: v.pc, Phase_Name: v.phase, Update_Date: date, Progress: pct, Prev_Progress: cur, Status: st, Issues: String(v.iss || '').trim(), Next_Steps: String(v.nxt || '').trim(), Actual_Start: as, Actual_End: ae, Updated_By: me() }, 'Progress ' + v.pc);
+        try { const r = await put('Project_Updates_tbl', { Title: v.pc, Update_Id: rid('U'), Project_Code: v.pc, Phase_Name: v.phase, Update_Date: date, Progress: pct, Prev_Progress: cur, Status: st, Issues: String(v.iss || '').trim(), Next_Steps: String(v.nxt || '').trim(), Actual_Start: as, Actual_End: ae, Updated_By: me(), Review_Status: 'Pending' }, 'Progress ' + v.pc);
           let n = 0; if (r && r.id) n = await attachAll('Project_Updates_tbl', r.id, photos, 'Progress_' + v.pc);
+          const gate = await hasRv();   /* Review_Status column exists → the Engineer approves in ORBIT (Project Progress → ✅ Review updates) before the phase progress changes */
+          if (gate) { saved(r, v.phase + ' ' + fmtN(cur) + '% → ' + fmtN(pct) + '% sent for the Engineer’s review' + (n ? ' · ' + n + ' photo(s)' : '')); drop('Project_Updates_tbl'); const keep0 = { pc: v.pc }; A().S.v = Object.assign({ st: 'On track', ud: today() }, keep0); need("x_prjupd", LP, true); render(); return; }
           await patch('Project_Phases_tbl', ph.id, Object.assign({ Progress: pct, Status: st }, as ? { Actual_Start: as } : {}, ae ? { Actual_End: ae } : {}), 'Phase ' + v.phase);
           Object.assign(ph, { progress: pct, status: st, actualstart: as, actualend: ae });
           const ov = overall(d, v.pc); if (ov >= 99.9 && !/complet/i.test(str(P.status))) await patch('Project_Reg_tbl', P.id, { Status: 'Completed' }, 'Project ' + v.pc).catch(() => {}); else if (!str(P.status) || /plan|not/i.test(str(P.status))) await patch('Project_Reg_tbl', P.id, { Status: 'In progress' }, 'Project ' + v.pc).catch(() => {});

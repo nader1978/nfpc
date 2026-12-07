@@ -234,6 +234,8 @@
     if (bgNow()) return F0(input, init);   /* timer / schedule work: no progress window, no question */
     /* background system-log writes (Admin Console) are silent: no question, no progress window */
     if (window.__orbQuiet && c.k !== 'mail') { let sl = ''; try { sl = String((utGet('syslog') || {}).list || '').toLowerCase(); } catch (x) {} const ln = String(listName(c.list) || c.list || '').toLowerCase(); if (!c.list || (sl && (ln === sl || String(c.list).toLowerCase() === sl))) return F0(input, init); }
+    /* the shared-settings list (App_Config_tbl) is read / saved in the background all the time: never show a progress window for it */
+    if (c.list && /^app_conf/i.test(String(listName(c.list) || ''))) return F0(input, init);
     const j = begin(); if (c.k === 'meta') { j.meta++; } else if (c.list) j.lists.add(c.list);
     if ((c.k === 'w' || c.k === 'mail') && !(await gate(c, j))) { j.cancel = true; tick(); return new Response(JSON.stringify({ error: { code: 'cancelled', message: 'Cancelled by the user — nothing was saved' } }), { status: 400, statusText: 'Cancelled', headers: { 'Content-Type': 'application/json' } }); }
     if (c.k === 'w' && paused) await paused.p;
