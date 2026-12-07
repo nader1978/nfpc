@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 640, v: 'aem', area: 'Attendance by Employees', ic: '⚖', t: 'New tab: OT compare — two periods side by side, with the trend',
+      d: 'Attendance by Employees has a new ⚖ OT compare tab. Pick Period A and Period B (A can be the previous period, the previous month, the same period last year, or any custom dates) and see the OT of both: totals, the change in hours and %, per Region / Job role / any field, a day-by-day overlay of the two periods, and a trend chart (daily, weekly, monthly…) with a trend line that says whether OT is rising or falling. Print and Excel are included.',
+      pts: ['Open the ⚖ OT compare tab', 'Change “Compare against” (previous period / month / last year / custom)', 'Read the trend line under the trend chart', 'Group by Region or Job role to see who changed most'] },
     { b: 639, v: 'otio', area: 'Attendance by Employees', ic: '🕒', t: 'OT source records: Check in and Check out columns',
       d: 'In the pop-up that opens when you double-click a figure of the OT by period table, every staff row now shows the Check in and Check out time (before the OT columns). The same two columns are in Print and Excel.',
       pts: ['Double-click an OT figure → list shows Check in / Check out', 'Also in Print / Excel'] },
