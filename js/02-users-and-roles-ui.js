@@ -68,7 +68,7 @@ $('loginForm').addEventListener('submit', async (e) => {
   try {
     let user = null, viaSP = false, spWhy = ''; const lc = lulCfg(), spOn = lc.on && lc.pwOn;
     if (spOn) {   // username + password are validated against the SharePoint list
-      btn.textContent = 'Checking SharePoint…'; const r = await lulLogin(username, password);
+      btn.textContent = 'Signing in to ORBIT…'; const r = await lulLogin(username, password);
       if (r.state === 'ok') { user = r.user; viaSP = true; window.__loginVia = r.via || ''; } else if (r.state === 'unreach') spWhy = r.msg || '';
       else if (r.state === 'bad' || r.state === 'off') { errEl.textContent = r.msg; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + ' — ' + (r.why || r.state)); } catch (e) {} return; }
     }

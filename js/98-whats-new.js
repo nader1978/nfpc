@@ -7,6 +7,8 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 650, v: 'progress-style', area: 'General', ic: '🔔', t: 'The “Downloading data” window no longer sits in the middle — choose how progress is shown',
+      d: 'Progress of reads / saves / uploads is now shown as a small card in the bottom-right corner (it does not block the screen). Each card has a “Show progress as” list so every user chooses: Small card bottom-right (default) · Thin top bar + small chip · Quiet (only big uploads show) · Centre window (the old style) · Off (errors only). The choice is remembered on this device. Sign-in button now says “Signing in to ORBIT…” instead of mentioning SharePoint.' },
     { b: 649, v: 'inv-uom-matrix', area: 'Master data', ic: '🧮', t: 'Inventory items: UOM matrix — see which items miss PLT / OT / CT …',
       d: 'New button 🧮 UOM matrix in the Inventory items window: adds one column per unit (PC, OT, CT, CS, BOX, PLT, Crate, PK, BT, EA …) with ✔ (and the base quantity) or a red ✖ for every item. Click a unit header to list only the items WITHOUT that unit (✖), click again for only the items WITH it (✔), again to clear; several units can be combined (e.g. no PLT and no OT). Export includes the Yes / No columns. The unit drop-down is now always filled (it never stays empty while the UOM list is loading).' },
     { b: 648, v: 'prj-mail', area: 'Projects', ic: '✉', t: 'Project review e-mails: elegant designed report with progress bars',

@@ -33,6 +33,14 @@
 .op-cnt{display:flex;gap:16px;font-size:12.5px;flex-wrap:wrap}.op-cnt span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .op-log{background:#0f172a;border-radius:10px;padding:9px 12px;height:118px;overflow:auto;display:flex;flex-direction:column;gap:3px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;margin-top:10px}.op-log div{flex:none;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .op-mini{display:flex;align-items:center;gap:10px;background:#0f172a;color:#e2e8f0;border-radius:14px;padding:10px 14px;box-shadow:0 14px 36px rgba(15,23,42,.4);cursor:pointer;font-size:12.5px;min-width:230px}.op-mini .bar{flex:1;height:6px;border-radius:4px;background:#334155;overflow:hidden}.op-mini .bar i{display:block;height:6px;background:#60a5fa;border-radius:4px}
+#opBack.corner{inset:auto 16px 16px auto;background:none;padding:0;pointer-events:none;animation:none}
+#opBack.corner .op-c{pointer-events:auto;width:330px;padding:12px 14px;border-radius:14px;box-shadow:0 10px 28px rgba(15,23,42,.28);border:1px solid var(--border,#e2e8f0);animation:opIn .15s ease-out}
+#opBack.corner .op-b{gap:12px}#opBack.corner .op-ring{width:60px;height:60px}#opBack.corner .op-ring svg{width:60px;height:60px}#opBack.corner .op-rc b{font-size:14px}#opBack.corner .op-rc small{display:none}
+#opBack.corner .op-t{font-size:13.5px}#opBack.corner .op-m{gap:4px}#opBack.corner .op-st:not(.on){display:none}#opBack.corner .op-f{margin-top:6px}#opBack.corner .op-f button{height:30px;font-size:12px}
+#opBack.corner .op-c.d{width:min(420px,calc(100vw - 32px))}#opBack.corner .op-log{height:70px}#opBack.corner .op-c:not(.d) .op-f button[data-op=min]{display:none}#opBack.corner .op-c:not(.d) .op-f{margin:0}
+#opBack.bar{inset:58px 14px auto auto;background:none;padding:0;pointer-events:none;animation:none}#opBack.bar .op-mini{pointer-events:auto}
+#opProgBar{position:fixed;left:0;top:0;height:3px;z-index:2147483601;background:linear-gradient(90deg,#6d28d9,#2563eb);width:0;pointer-events:none;transition:width .3s,opacity .3s}#opProgBar.ind{animation:opInd 1.2s ease-in-out infinite}@keyframes opInd{0%{margin-left:0;width:12%}50%{margin-left:40%;width:40%}100%{margin-left:100%;width:12%}}
+.op-pm{margin-top:8px;font-size:11px;color:var(--gray-500,#64748b);display:flex;gap:6px;align-items:center;justify-content:flex-end}.op-pm select{font:inherit;font-size:11px;padding:2px 4px;border-radius:6px;border:1px solid var(--border,#cbd5e1);background:transparent;color:inherit;width:auto;height:auto;margin:0}
 @media (prefers-reduced-motion:reduce){.op-ring.ind svg,.op-g u.on{animation:none}}`;
   document.head.appendChild(css);
 
@@ -67,13 +75,17 @@
     if (J.files && J.w === J.files) return ['Uploading attachments', on];
     if (J.w || J.del) return [J.del && !J.w ? 'Deleting from SharePoint' : 'Saving to SharePoint', on];
     return ['Downloading data', on]; }
+  /* how the progress is shown — the user chooses (saved on this device): corner (default) · bar · quiet · center · off */
+  const PM = [['corner', 'Small card, bottom-right'], ['bar', 'Thin top bar + small chip'], ['quiet', 'Quiet — only big uploads'], ['center', 'Centre window (classic)'], ['off', 'Off (errors only)']];
+  const pm = () => { try { const v = localStorage.getItem('ORBIT_progMode'); return PM.some(x => x[0] === v) ? v : 'corner'; } catch (e) { return 'corner'; } };
+  const topbar = p => { let b = document.querySelector('#opProgBar'); if (p == null || p < 0) { if (b) b.remove(); return; } if (!b) { b = document.createElement('div'); b.id = 'opProgBar'; b.dataset.nohc = '1'; document.body.appendChild(b); } if (p === 0) { b.classList.add('ind'); b.style.width = ''; } else { b.classList.remove('ind'); b.style.width = Math.round(Math.min(1, p) * 100) + '%'; } };
   function done() {
     clearTimeout(idleT); if (!J || J.fin) return; J.fin = true; const j = J;
     if (!j.shown) { J = null; return; }
     if (j.bad) { const B = j.log.filter(l => l.bad && /^✖ row/.test(l.t)); if (B.length) j.log.push({ c: '#fde68a', t: '■ ' + fmt(j.bad) + ' failed: ' + B.slice(0, 8).map(l => l.t.replace(/^✖ /, '').split(' · ')[0]).join(', ') + (B.length > 8 ? ' …' : '') + ' — ' + (B[B.length - 1].t.split(' · ').slice(1).join(' · ')) }); }
     draw(); if (!j.bad) hideT = setTimeout(() => { if (J === j) close(); }, j.min ? 1500 : 1300);
   }
-  function close() { if (el) el.remove(); el = null; if (J && J.fin) J = null; paused = null; }
+  function close() { topbar(-1); if (el) el.remove(); el = null; if (J && J.fin) J = null; paused = null; }
   function tick() { clearTimeout(idleT); if (J && !J.fin && J.live <= 0) idleT = setTimeout(() => { if (J && J.live <= 0) done(); }, IDLE_END); if (J && J.shown) draw(); }
 
   /* ---------- drawing ---------- */
@@ -95,10 +107,15 @@
   let shownRows = 0, rowRaf = 0;
   function glide() { cancelAnimationFrame(rowRaf); const step = () => { if (!J) return; const tgt = J.rows; if (Math.abs(tgt - shownRows) < 1) shownRows = tgt; else shownRows += (tgt - shownRows) * 0.18; const b = el && el.querySelector('.op-rc b[data-rows]'); if (b) b.textContent = fmt(shownRows); if (shownRows !== tgt) rowRaf = requestAnimationFrame(step); }; rowRaf = requestAnimationFrame(step); }
   function draw() {
-    if (!J) return; if (!el) { el = document.createElement('div'); el.id = 'opBack'; el.dataset.nohc = '1'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); el.addEventListener('click', onClick); }
+    if (!J) return; if (!el) { el = document.createElement('div'); el.id = 'opBack'; el.dataset.nohc = '1'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); el.addEventListener('click', onClick); el.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-pm]')) { try { localStorage.setItem('ORBIT_progMode', e.target.value); } catch (x) { } draw(); } }); }
     const [t, sub] = title(), wr = J.w + J.del, writing = wr > 0, tot = J.total, pc = tot ? Math.min(1, wr / tot) : null, dur = ((Date.now() - J.t0) / 1000).toFixed(0);
-    el.classList.toggle('min', J.min && !J.fin);
-    if (J.min && !J.fin) { morph(el, `<div class="op-mini" data-op="max" title="Show the progress"><span>${esc(t)}</span><span class="bar"><i style="width:${pc != null ? Math.round(pc * 100) : 40}%"></i></span><b>${writing ? fmt(wr) + (tot ? '/' + fmt(tot) : '') : fmt(J.rows)}</b></div>`); return; }
+    const M = pm(), big = mode() === 'D';
+    if (!J.bad && (M === 'off' || (M === 'quiet' && !big))) { topbar(-1); if (el) { el.remove(); el = null; } return; }
+    const asBar = M === 'bar' && !J.bad; if (asBar && !J.fin) topbar(pc != null ? pc : 0); else topbar(-1);
+    el.classList.toggle('corner', (M === 'corner' || M === 'quiet' || M === 'off' || (M === 'bar' && J.bad)) && !(J.min && !J.fin)); el.classList.toggle('bar', asBar);
+    const fm0 = J.min; if (asBar && !J.fin) J.min = true;
+    el.classList.toggle('min', J.min && !J.fin && !asBar);
+    if (J.min && !J.fin) { morph(el, `<div class="op-mini" data-op="max" title="Show the progress"><span>${esc(t)}</span><span class="bar"><i style="width:${pc != null ? Math.round(pc * 100) : 40}%"></i></span><b>${writing ? fmt(wr) + (tot ? '/' + fmt(tot) : '') : fmt(J.rows)}</b></div>`); if (asBar) J.min = fm0; return; }
     const foot = (h, b) => `<div class="op-f"><span class="h">${h}</span><span class="bt">${b}</span></div>`;
     if (mode() === 'D') {
       const BATCH = bsz(J), n = tot || wr, nb = Math.max(1, Math.ceil(n / BATCH)), cells = [];
@@ -109,7 +126,7 @@
         <div class="op-cnt"><span style="--c:#15803d">Saved <b>${fmt(J.ok)}</b></span><span style="--c:#dc2626">Failed <b>${fmt(J.bad)}</b></span>${tot ? `<span style="--c:#cbd5e1">Waiting <b>${fmt(Math.max(0, tot - wr))}</b></span>` : ''}<span style="--c:transparent">${dur} s</span></div>
         <div class="op-log">${J.log.slice(-40).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join('')}</div>
         ${J.fin ? foot(J.bad ? 'Failed rows were not saved — fix the reason above and save them again' : 'All rows saved', `<button type="button" class="p" data-op="close">Close</button>`)
-          : foot('Failed rows can be saved again at the end', `<button type="button" data-op="min">Run in background</button><button type="button" data-op="pause">${paused ? 'Resume' : 'Pause'}</button><button type="button" class="r" data-op="stop">Stop</button>`)}</div>`);
+          : foot('Failed rows can be saved again at the end', `<button type="button" data-op="min">Run in background</button><button type="button" data-op="pause">${paused ? 'Resume' : 'Pause'}</button><button type="button" class="r" data-op="stop">Stop</button>`)}${pmSel()}</div>`);
       const lg = el.querySelector('.op-log'); if (lg) lg.scrollTop = lg.scrollHeight; return;
     }
     const steps = writing ? [['Connecting to SharePoint', J.meta + wr > 0], [(J.del && !J.w ? 'Deleting' : 'Writing') + ' ' + (tot ? fmt(wr) + ' of ' + fmt(tot) : fmt(wr)) + ' row' + (wr === 1 ? '' : 's'), J.fin], ['Confirming', J.fin], ['Done', J.fin]]
@@ -119,9 +136,10 @@
       <div class="op-m"><div><div class="op-t">${esc(J.fin ? (J.bad ? 'Finished with errors' : writing ? 'Saved' : 'Loaded') : t)}</div><div class="op-s">${esc(sub)}</div></div>
       ${steps.map((s, i) => `<div class="op-st ${s[1] ? 'ok' : i === on ? 'on' : ''}${J.fin && J.bad && i === 1 ? ' bad' : ''}"><i>${s[1] ? '✓' : i + 1}</i><span>${esc(s[0])}</span></div>`).join('')}
       ${J.bad ? `<div class="op-s" style="color:#b91c1c">${fmt(J.bad)} request(s) failed — ${esc((J.log.filter(l => l.bad).slice(-1)[0] || {}).t || '')}</div>` : ''}</div></div>
-      ${J.fin ? (J.bad ? foot('', '<button type="button" class="p" data-op="close">Close</button>') : '') : foot('', '<button type="button" data-op="min">Run in background</button>')}</div>`);
+      ${J.fin ? (J.bad ? foot('', '<button type="button" class="p" data-op="close">Close</button>') : '') : foot('', '<button type="button" data-op="min">Run in background</button>')}${pmSel()}</div>`);
     if (!writing && !J.fin && pc == null) glide();
   }
+  const pmSel = () => `<div class="op-pm">Show progress as <select data-pm>${PM.map(x => `<option value="${x[0]}"${x[0] === pm() ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>`;
   function onClick(e) { const b = e.target.closest('[data-op]'); if (!b) return; const a = b.dataset.op;
     if (a === 'close') return close(); if (a === 'min') { J.min = true; return draw(); } if (a === 'max') { J.min = false; return draw(); }
     if (a === 'pause') { if (paused) { const r = paused.r; paused = null; r(); } else { let r; const p = new Promise(x => { r = x; }); paused = { p, r }; } return draw(); }
@@ -259,7 +277,7 @@
   /* list names for the titles */
   if (typeof resolveIds === 'function') { const R0 = resolveIds; window.resolveIds = async function (site, name, token) { const r = await R0.apply(this, arguments); try { if (r && r.listId) names.set(r.listId, name); } catch (x) {} return r; }; try { resolveIds = window.resolveIds; } catch (x) {} }
 
-  window.orbProg = {
+  window.orbProg = { mode: v => { if (v) try { localStorage.setItem('ORBIT_progMode', v); } catch (e) { } return pm(); }, modes: PM.slice(),
     expect(n, label) { if (J && !J.fin) { J.total = n; if (label) J.label = label; if (J.shown) draw(); } else exp = { n, label }; },
     label(t) { if (J && !J.fin) { J.label = t; if (J.shown) draw(); } else exp = Object.assign(exp || { n: null }, { label: t }); },
     show() { if (J && !J.fin) { J.user = true; J.shown = true; draw(); } },
