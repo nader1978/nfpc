@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 641, v: 'aem', area: 'Attendance by Employees', ic: '🔎', t: 'OT compare: double-click any figure to see the attendance behind it',
+      d: 'In the ⚖ OT compare comparison table, double-click any figure (staff, Normal, Weekend, Public, Total A or B, or the change) to open the source attendance records. The window starts with how the figure is calculated (basis, Normal + Weekend + Public = Total for each period, and B − A for the change) and then lists every record with date, day type, check in / out, worked hours and the exact calculation line. Email, Print and Excel are included.',
+      pts: ['Open ⚖ OT compare', 'Double-click a Total A / Total B / Change figure', 'Read “How this figure is calculated” at the top', 'Double-click a staff row to open that employee'] },
     { b: 640, v: 'aem', area: 'Attendance by Employees', ic: '⚖', t: 'New tab: OT compare — two periods side by side, with the trend',
       d: 'Attendance by Employees has a new ⚖ OT compare tab. Pick Period A and Period B (A can be the previous period, the previous month, the same period last year, or any custom dates) and see the OT of both: totals, the change in hours and %, per Region / Job role / any field, a day-by-day overlay of the two periods, and a trend chart (daily, weekly, monthly…) with a trend line that says whether OT is rising or falling. Print and Excel are included.',
       pts: ['Open the ⚖ OT compare tab', 'Change “Compare against” (previous period / month / last year / custom)', 'Read the trend line under the trend chart', 'Group by Region or Job role to see who changed most'] },
