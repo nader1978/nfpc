@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 654, v: 'att-tab-guard', area: 'Attendance', ic: '🛠', t: 'Attendance by Employees: OT tabs now show the reason if they cannot open',
+      d: 'If the “OT by period” or “OT compare” tab cannot be built from the loaded data, the page now shows the exact reason on screen (instead of silently staying on the previous tab), so it can be fixed quickly. The other tabs are unaffected.',
+      pts: ['Open Attendance by Employees', 'Click OT by period / OT compare', 'If a red message appears, send it to the ORBIT admin'] },
     { b: 653, v: 'att-weekend-days', area: 'Attendance', ic: '📅', t: 'OT comparison / OT by period: weekend days now follow the calendar',
       d: 'Before, a day counted as Weekend only when the attendance file had Friday / rest-day OT (FOT / ROT) filled in — so in a month where the file filled it for one date only, only that date showed as Weekend and every other Friday / Sunday was treated as a normal weekday. Now there is a “Weekend days” list (Friday + Sunday by default, or Friday only / Friday + Saturday / Saturday + Sunday / Sunday only / file fields only). A day is Weekend when the calendar says so OR the file marks it; public holidays still come from the file. Applies to both OT basis options, the day-type column and the “How calculated” text. The choice is remembered on this device.',
       pts: ['Open Attendance by Employees → OT comparison', 'Pick your “Weekend days”', 'Double-click Weekend OT h to see each date and its day name'] },

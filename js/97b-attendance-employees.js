@@ -483,6 +483,7 @@
   function toolbars(b) { b.querySelectorAll('.aem-wrap').forEach((w, i) => { const t = w.querySelector('table'); if (!t || w.dataset.tb) return; w.dataset.tb = '1'; w.id = 'aemW' + i; t.id = t.id || 'aemT' + i; if (!t.dataset.title) t.dataset.title = (w.parentElement.querySelector('h4') || {}).textContent || 'Attendance by Employees';
       const bar = document.createElement('div'); bar.className = 'aem-tbar'; bar.innerHTML = '<button class="secondary small" type="button" data-aex="' + i + '">⤢ Expand</button>';
       w.parentNode.insertBefore(bar, w); w._teBtn = bar.lastChild; bar.lastChild.addEventListener('click', ev => { ev.stopPropagation(); if (window.tableExpandOpen) window.tableExpandOpen(t); }); }); }
+  function tabSafe(n, fn) { try { return fn(); } catch (e) { try { console.error('[AEM] ' + n, e); } catch (x) { } return '<div class="aem-warn">✘ The ' + n + ' tab could not be built: <b>' + esc((e && e.message) || String(e)) + '</b><br><span class="text-sm">' + esc(String((e && e.stack) || '').split('\n').slice(0, 3).join(' | ')) + '</span><br>Please send this message to the ORBIT admin (or press Refresh once and try again).</div>'; } }
   function render() {
     const b = Q('#aemBody'); if (!b) return; if (E.err) { b.innerHTML = `<div class="aem-warn">✘ ${esc(E.err)}</div>`; return; } if (!E.loaded) { b.innerHTML = '<div class="aem-none">Loading…</div>'; return; }
     const S = scope(), A = aggregate(S), t = A.tot; E.agg = { S, A };
@@ -500,8 +501,8 @@
       h += `<div class="aem-f"><label>Break down by <select data-grp>${E.sel.map(c => `<option value="${esc(c)}"${c === E.grp ? ' selected' : ''}>${esc((E.cols.find(x => x.name === c) || {}).label || c)}</option>`).join('')}</select></label></div>` + grpTable(A);
     } else if (E.tab === 'staff') h += staffTable(A, S).html;
     else if (E.tab === 'ot') h += otTab(S);
-    else if (E.tab === 'otp') h += otpTab(S);
-    else if (E.tab === 'otc') h += otcTab();
+    else if (E.tab === 'otp') h += tabSafe('OT by period', () => otpTab(S));
+    else if (E.tab === 'otc') h += tabSafe('OT compare', () => otcTab());
     else if (E.tab === 'otr') h += otrTab(S);
     else if (E.tab === 'rec') h += recTable(S);
     else h += `<div class="aem-grid2"><div class="aem-c"><h4>Employees (Employees_tbl) with no attendance in this period — ${A.noAtt.length}</h4><div class="aem-wrap" style="max-height:48vh"><table class="aem-t"><thead><tr><th>File no.</th><th>Name</th>${E.sel.slice(0, 3).map(c => `<th>${esc((E.cols.find(x => x.name === c) || {}).label || c)}</th>`).join('')}</tr></thead><tbody>${A.noAtt.slice(0, 500).map(o => `<tr class="aem-go" data-bd="emp:${esc(o.k)}"><td>${esc(o.file)}</td><td>${esc(o.name)}</td>${E.sel.slice(0, 3).map(c => `<td>${esc(o.v[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
