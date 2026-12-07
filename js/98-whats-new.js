@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 655, v: 'att-ot-tabs-fix', area: 'Attendance', ic: '🛠', t: 'Fixed: OT by period / OT compare tabs not opening',
+      d: 'The new “Weekend days” option broke those two tabs when the OT basis was “Attendance file OT fields”. Fixed — both tabs open again and weekend days follow the calendar.',
+      pts: ['Open Attendance by Employees', 'Open OT by period and OT compare', 'Choose your Weekend days'] },
     { b: 654, v: 'att-tab-guard', area: 'Attendance', ic: '🛠', t: 'Attendance by Employees: OT tabs now show the reason if they cannot open',
       d: 'If the “OT by period” or “OT compare” tab cannot be built from the loaded data, the page now shows the exact reason on screen (instead of silently staying on the previous tab), so it can be fixed quickly. The other tabs are unaffected.',
       pts: ['Open Attendance by Employees', 'Click OT by period / OT compare', 'If a red message appears, send it to the ORBIT admin'] },

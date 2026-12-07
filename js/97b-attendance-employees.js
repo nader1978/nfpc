@@ -169,7 +169,7 @@
   const WKD = { file: [], frisun: [5, 0], fri: [5], sun: [0], frisat: [5, 6], satsun: [6, 0] }, WKL = [['frisun', 'Friday + Sunday'], ['fri', 'Friday only'], ['frisat', 'Friday + Saturday'], ['satsun', 'Saturday + Sunday'], ['sun', 'Sunday only'], ['file', 'Attendance file fields only (FOT/ROT)']];
   const wkCal = d => { const a = WKD[OTP.wd || 'frisun'] || []; if (!a.length || !d) return false; const t = new Date(d + 'T00:00:00Z').getUTCDay(); return a.includes(t); };
   function otpOne(x) { const r = x.r; if (!r.date) return null;
-    if (OTP.b === 'sys') { const nor0 = n0(r.not), wk = n0(r.fot) + n0(r.rot), pub = n0(r.hot), tot0 = n0(r.ot) || (nor0 + wk + pub); if (tot0 <= 0) return null; let nor = nor0 + Math.max(0, tot0 - (nor0 + wk + pub)); if (pub <= 0 && wkCal(r.date)) { wk += nor; nor = 0; } return { x, nor, wk, pub, tot: nor + wk + pub, ls: 0, h: n0(hrs(r)) }; }
+    if (OTP.b === 'sys') { const nor0 = n0(r.not), pub = n0(r.hot), wk0 = n0(r.fot) + n0(r.rot), tot0 = n0(r.ot) || (nor0 + wk0 + pub); if (tot0 <= 0) return null; let wk = wk0; let nor = nor0 + Math.max(0, tot0 - (nor0 + wk + pub)); if (pub <= 0 && wkCal(r.date)) { wk += nor; nor = 0; } return { x, nor, wk, pub, tot: nor + wk + pub, ls: 0, h: n0(hrs(r)) }; }
     const h = n0(hrs(r)), isP = n0(r.hot) > 0, isW = !isP && ((n0(r.fot) + n0(r.rot)) > 0 || wkCal(r.date)); let nor = 0, wk = 0, pub = 0, ls = 0;
     if (h > 0) { if (isP) pub = h; else if (isW) wk = h; else { nor = Math.max(0, h - stdH()); ls = Math.max(0, stdH() - h); } }
     const tot = nor + wk + pub; if (tot <= 0 && ls <= 0) return null; return { x, nor, wk, pub, tot, ls, h }; }
