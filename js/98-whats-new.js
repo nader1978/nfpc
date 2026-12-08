@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 656, v: 'att-ot-caps', area: 'Attendance', ic: '⏱', t: 'OT: daily maximum (3 h weekday / 11 h weekend & holiday) + full-month OT',
+      d: 'OT by period and OT compare now apply a daily maximum: 3 h on a normal working day and 11 h on a weekend / public holiday (both can be changed in the page). Also, when the attendance file has no OT filled for a day (as in October before the 23rd), the worked hours are used instead, so the whole month shows. Weekend days (e.g. Friday) that the file recorded as normal OT now count as weekend OT from the worked hours. The “How calculated” column shows the rule and the maximum for every line.',
+      pts: ['Open Attendance by Employees → OT compare / OT by period', 'Set “Max OT h/day” if your limits differ', 'Double-click a figure to see each day and how it was calculated'] },
     { b: 655, v: 'att-ot-tabs-fix', area: 'Attendance', ic: '🛠', t: 'Fixed: OT by period / OT compare tabs not opening',
       d: 'The new “Weekend days” option broke those two tabs when the OT basis was “Attendance file OT fields”. Fixed — both tabs open again and weekend days follow the calendar.',
       pts: ['Open Attendance by Employees', 'Open OT by period and OT compare', 'Choose your Weekend days'] },
