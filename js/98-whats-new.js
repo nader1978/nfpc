@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 658, v: 'att-otc-staff-names', area: 'Attendance', ic: '👥', t: 'OT compare: double-click Staff A / Staff B shows the staff names',
+      d: 'In OT comparison, double-clicking a Staff A or Staff B figure now opens a list of the staff only (file no., name, group, OT days, normal / weekend / public / total OT h) instead of every attendance record. Double-click a name to open the staff card; Email / Print / Excel work on the list.',
+      pts: ['Attendance by Employees → OT compare', 'Double-click a Staff A / Staff B number', 'Use Excel / Email / Print on the list'] },
     { b: 657, v: 'att-ot-accurate', area: 'Attendance', ic: '✅', t: 'OT reports: accurate again + warning for missing attendance days',
       d: 'Checked against the Attendance_Data_tbl export (Oct–Nov). (1) The OT figures now follow the attendance file (NOT / FOT / ROT / HOT) — it already knows every person’s rest day from the shift code and who is “Not eligible for any type of Overtime”; the invented OT from worked hours (build 656) and the forced Friday weekend are removed. The daily maximum stays (3 h weekday, 11 h weekend / holiday). “Actual hours − standard” basis also skips non-eligible staff. (2) New yellow DATA GAPS warning on OT by period and in the OT compare source window listing the days where the attendance list has no / partial records (e.g. October 1–13, 16–20, 22, 26, 27–31), because OT can only be as complete as the uploaded attendance data.',
       pts: ['Open Attendance by Employees → OT by period', 'Read the DATA GAPS warning', 'Upload the missing attendance reports'] },
