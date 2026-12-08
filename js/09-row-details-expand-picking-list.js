@@ -141,6 +141,8 @@
     }
     const item = t0.closest('.activity-item,.history-item');
     if (item && !t0.closest(INTERACTIVE)) { cur = { kind: 'text', title: item.classList.contains('history-item') ? 'History entry' : 'Activity', text: item.innerText.trim() }; show(); return; }
+    /* the page / module already opens its own data-source window for this cell or row → do not stack the generic "Row n of N" viewer on top of it */
+    if (t0.closest('[data-dbd],[data-bd],[data-ri],[data-dr],[data-k],[data-rdi],[data-pds],[data-pdm],[data-ose],[data-rkc],[data-open],[data-code],[data-rid]')) return;
     const td = t0.closest('td'); if (!td || t0.closest(INTERACTIVE) || td.dataset.loc) return;
     const table = td.closest('table'); if (!eligibleTable(table)) return;
     const tr = td.parentElement; if (tr.closest('thead') || tr.querySelector('input,select,textarea')) return;

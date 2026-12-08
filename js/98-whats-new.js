@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 659, v: 'dbl-no-row-viewer', area: 'General', ic: '🖱', t: 'Double-click: only the data-source window opens',
+      d: 'On pages and tables that open their own data-source window on double-click (OT compare, OT by period, dashboards, trips, demand plan, …) the generic “Row n of N” viewer no longer pops up first. Tables without their own window still show the row viewer.',
+      pts: ['Double-click a figure in any report', 'Only the source records window opens'] },
     { b: 658, v: 'att-otc-staff-names', area: 'Attendance', ic: '👥', t: 'OT compare: double-click Staff A / Staff B shows the staff names',
       d: 'In OT comparison, double-clicking a Staff A or Staff B figure now opens a list of the staff only (file no., name, group, OT days, normal / weekend / public / total OT h) instead of every attendance record. Double-click a name to open the staff card; Email / Print / Excel work on the list.',
       pts: ['Attendance by Employees → OT compare', 'Double-click a Staff A / Staff B number', 'Use Excel / Email / Print on the list'] },
