@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 682, v: 'default-progress', area: 'Warehouse', ic: '⏳', t: 'Stock Count: the app\'s default progress pill is used (no more blinking)',
+      d: 'The extra progress windows of Stock Count (loading, adjustment and repair) were redrawn many times a second on top of the default progress pill, which made the screen blink. They are removed: the default “Saving to SharePoint …” pill shows the progress, and a window appears only if the repair / posting stops with an error.',
+      pts: ['Default progress pill only', 'Stop / error window kept for failures'] },
     { b: 681, v: 'adjustment-progress', area: 'Warehouse', ic: '⏳', t: 'Stock Count: progress bar for adjustments and repair + Location ID / rack position columns',
       d: 'Posting adjustments and repairing the posted rows now show a progress window (n of N, percentage, and the error if one stops it). The Adjustments posted tab shows the saved Location ID, store / rack, rack number, position and Qty_Bal of every row, with missing values in red.',
       pts: ['Progress window for Apply adjustment, Execute adjustment entry and 📍 Repair', 'Failed rows are counted and the first error is shown', 'Adjustments posted: Location ID · Store / rack saved · Rack Nr · Pos · Qty_Bal'] },

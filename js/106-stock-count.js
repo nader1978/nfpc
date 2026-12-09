@@ -24,7 +24,7 @@
   const prog = (step, t) => { S.step = step; say(t); const p = Q('#stcPg'); if (p) { p.style.width = Math.round(step / 4 * 100) + '%'; p.parentElement.nextElementSibling && (p.parentElement.nextElementSibling.innerHTML = stepsHtml()); } };
   const STEPS = ['Counts (' + LIST + ')', 'Rack master', 'Movement ledger (' + LEDGER + ')', 'Comparing'];
   const stepsHtml = () => STEPS.map((x, i) => `<span class="${S.step > i ? 'd' : S.step === i ? 'a' : ''}">${S.step > i ? '✔' : S.step === i ? '⏳' : '○'} ${esc(x)}</span>`).join('');
-  const loadingHtml = () => `<div class="stc-ld"><div class="stc-ld-t">📋 Stock Count — preparing the comparison</div><div class="stc-bar"><i id="stcPg" style="width:${Math.round((S.step || 0) / 4 * 100)}%"></i></div><div class="stc-steps">${stepsHtml()}</div><div id="stcPm" class="stc-ld-m">${esc(S.msg || 'Starting…')}</div><div class="stc-ld-h">The ledger is large, so the first read can take a minute. It is kept in memory afterwards — Reload only re-reads when you press it.</div></div>`;
+  const loadingHtml = () => `<div class="stc-ld"><div class="stc-ld-t">📋 Stock Count — preparing the comparison</div><div class="stc-steps">${stepsHtml()}</div><div id="stcPm" class="stc-ld-m">${esc(S.msg || 'Starting…')}</div><div class="stc-ld-h">The ledger is large, so the first read can take a minute. It is kept in memory afterwards — Reload only re-reads when you press it.</div></div>`;
 
   /* ---------- counts ---------- */
   function parse(it) {
@@ -177,7 +177,7 @@
     st.forEach((m, k) => { let b = '', n = 0; m.forEach((c, v) => { if (c > n) { n = c; b = v; } }); st.set(k, b); }); return { col, byId, st, items, cs, raw }; }
   const lidOf = (LM, sp) => { let v = ''; if (sp.src) v = LM.byId.get(String(sp.src)) || ''; if (!v && sp.store) v = LM.st.get(String(sp.store).toUpperCase()) || ''; return v; };
   /* visible progress window for the long writes (repair / adjustment) */
-  function pg(t, pct, err) { let o = Q('#stcPgo'); if (t === null) { if (o) o.remove(); return; } if (!o) { o = document.createElement('div'); o.id = 'stcPgo'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(15,23,42,.4);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(o); }
+  function pg(t, pct, err) { let o = Q('#stcPgo'); if (t === null) { if (o) o.remove(); return; } if (!err) return;   /* progress = the app's default progress pill (Saving to SharePoint …); only a stop / error window is drawn here */ if (!o) { o = document.createElement('div'); o.id = 'stcPgo'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(15,23,42,.4);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(o); }
     o.innerHTML = '<div class="stc-ld" style="width:min(560px,100%);margin:0;background:var(--card,#fff)"><div class="stc-ld-t">' + (err ? '⚠ ' : '🛠 ') + esc(t) + '</div><div class="stc-bar"><i style="width:' + (pct == null ? 100 : Math.round(pct * 100)) + '%' + (pct == null ? ';opacity:.55' : '') + '"></i></div>' + (pct == null ? '' : '<div class="stc-ld-m" style="margin-top:8px">' + Math.round(pct * 100) + '%</div>') + (err ? '<div class="btn-row" style="margin-top:10px"><button class="small" data-stcpgx="1" type="button">Close</button></div>' : '') + '</div>'; }
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-stcpgx]')) pg(null); });
   /* raw columns of the ledger rows (Location_ID, rack position …) for the Adjustments posted tab */
