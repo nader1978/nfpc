@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 664, v: 'otc-staff-period', area: 'Attendance', ic: '👤', t: 'OT compare: staff card shows the attendance of the period you clicked (A or B)',
+      d: 'From the Staff A / Staff B list (and from the source records of Period A or B), opening a staff member now shows his attendance of THAT period — before, it always showed the page dates (Period B). The card title shows the dates, and Excel / Email / Print of the card use the same period.',
+      pts: ['OT compare → double-click Staff A', 'Open a name → attendance of Period A', 'Same for Staff B'] },
     { b: 663, v: 'otc-working-drill', area: 'Attendance', ic: '🔎', t: 'OT compare: double-click Working A / B shows the source',
       d: 'Double-clicking Working A or Working B opens the source records (every attendance record of that group and period with worked hours, how the figure is calculated, and the Working h / Normal / Weekend / Public / Total OT columns with totals). The Working h column is now part of every source window and of its Excel / Email / Print, as a standard column of the OT comparison.',
       pts: ['OT compare → Comparison table', 'Double-click a Working A / B figure', 'Excel / Email / Print include the Working h column'] },
