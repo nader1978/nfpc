@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 667, v: 'stock-count-open', area: 'Warehouse', ic: '🔧', t: 'Fix: Stock Count menu item now opens the screen',
+      d: 'Clicking Stock Count in the menu did nothing in build 666 (the screen was created after the menu click handlers were bound). It now opens and loads the counts and the ledger.',
+      pts: ['Warehouse → Stock Count opens the screen and starts loading'] },
     { b: 666, v: 'stock-count', area: 'Warehouse', ic: '📋', t: 'NEW Stock Count: counted quantity vs the ledger balance, with admin adjustment',
       d: 'A new screen compares the physical stock count made on the mobile app with the balance of the movement ledger, rack by rack, SKU by SKU and batch by batch. An administrator can post the variance to the ledger.',
       pts: ['Warehouse → Stock Count → pick the count date (ledger balance as of that day, or live)', 'Status: Match / Over / Short / Not in ledger / Not counted · double-click a line for the count entries and ledger movements', 'Admin only: tick lines → Apply adjustment → reason → one ledger movement per line (dated on the count date, ref SCADJ-date-rack); the next compare shows 0 variance so nothing is posted twice', 'By SKU totals, adjustments history tab and CSV export'] },
