@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 681, v: 'adjustment-progress', area: 'Warehouse', ic: '⏳', t: 'Stock Count: progress bar for adjustments and repair + Location ID / rack position columns',
+      d: 'Posting adjustments and repairing the posted rows now show a progress window (n of N, percentage, and the error if one stops it). The Adjustments posted tab shows the saved Location ID, store / rack, rack number, position and Qty_Bal of every row, with missing values in red.',
+      pts: ['Progress window for Apply adjustment, Execute adjustment entry and 📍 Repair', 'Failed rows are counted and the first error is shown', 'Adjustments posted: Location ID · Store / rack saved · Rack Nr · Pos · Qty_Bal'] },
     { b: 680, v: 'adjustment-complete-rows', area: 'Warehouse', ic: '🧾', t: 'Stock Count adjustments are now complete rows (Qty_Bal, Location ID, rack position)',
       d: 'Compared with normal movement rows, adjustment entries were missing Qty_Bal, Location_ID and the rack position. New adjustments now fill them like any other movement, and 📍 Repair location of adjustment rows completes the rows already posted (Qty_Bal, Location ID, rack / position).',
       pts: ['Qty_Bal = received − released', 'Location_ID from the rack / store or the corrected entry', 'Rack / pallet position copied for duplicate and negative corrections'] },
