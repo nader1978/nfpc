@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 678, v: 'adjustment-location-id', area: 'Warehouse', ic: '📍', t: 'Stock Count: adjustments are now visible to the users of their location',
+      d: 'Users of one location only see ledger rows that carry their Location ID. Adjustment entries were posted without one, so the user saw the original variance while the admin saw a match. New adjustments are stamped with the Location ID (of the rack / store, or of the entry they correct) and a new admin button adds it to the rows already posted.',
+      pts: ['New: 📍 Repair location of adjustment rows (Adjustments posted tab, admin)', 'Apply adjustment / Execute adjustment entry stamp Location_ID automatically'] },
     { b: 677, v: 'adjustment-banner', area: 'Warehouse', ic: '🔧', t: 'Stock Count: duplicate / negative corrections no longer trigger the “without a rack” warning',
       d: 'Execute-adjustment entries for duplicates and negative balances are item-level (no rack) by design. The warning on the Compare tab now concerns only the rack adjustments posted from a count.',
       pts: ['Warning counts SCADJ rows only', 'ADJDUP / ADJNEG still listed in Adjustments posted'] },
