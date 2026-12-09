@@ -341,7 +341,11 @@ async function wFefo_loadBatchIndex(force = false) {
   const sampleSkipped = [];
   /* optional position columns of the batch list: Storage_Location · PLT_Rack_Nr (Rack 3D no.) · PLT_Position */
   const sKeys = new Set(); items.slice(0, 400).forEach(it => Object.keys(it.fields || {}).forEach(k => sKeys.add(k)));
-  const pickK = re => [...sKeys].find(k => re.test(k.replace(/_x0020_/gi, '').replace(/[^a-z0-9]/gi, '').toLowerCase()));
+  /* the list's own column definitions: match by internal name AND display name (the two can differ), and make sure the rack master is loaded for Rack_Code */
+  let cdefs = []; try { cdefs = await fetchColumns(siteId, listId, token); } catch (e) { }
+  try { if (typeof SRK !== 'undefined' && !SRK.ok && typeof srkLoad === 'function') await srkLoad(); } catch (e) { }
+  const nk = k => String(k || '').replace(/_x0020_/gi, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const pickK = re => { const hit = [...sKeys].find(k => re.test(nk(k))); if (hit) return hit; const c = cdefs.find(c => re.test(nk(c.name)) || re.test(nk(c.displayName))); return c ? c.name : undefined; };
   /* rack code of the position: Location_Code when it is a rack, else store + Rack 3D no. (+ position) through the rack master */
   const nzs = v => String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');
   /* Rack_Code = Store_Racks_Setup row whose Rack_3D_No equals the batch row's PLT_Rack_Nr (same store when Storage_Location is there) */

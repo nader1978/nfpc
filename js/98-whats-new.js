@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 692, v: 'fefo-pos-columns-fix', area: 'Warehouse', ic: '📍', t: 'Batch Allocation: Storage_Location, PLT_Position, Rack_Code and Location_Code now load reliably',
+      d: 'The batch index now reads the list\'s column definitions and finds Storage_Location, PLT_Rack_Nr and PLT_Position by internal OR display name (and from any row, not only the first 400). The rack master (Store_Racks_Setup_tbl) is loaded first when it was not yet, so Rack_Code, WHs and Location_Code are filled from the Rack_3D_No match. Reload the batch list (Refresh) to see them.',
+      pts: ['Columns matched by internal and display name', 'Rack master loaded automatically for Rack_Code', 'Click Refresh on the batch list once after updating'] },
     { b: 691, v: 'fefo-pos-rack-fill', area: 'Warehouse', ic: '📍', t: 'Batch Allocation: Storage_Location and PLT_Position from the movements table, Rack_Code from Store_Racks_Setup',
       d: 'Storage_Location, PLT_Rack_Nr and PLT_Position are read straight from SKUs_Movements_Batch_tbl (column names are matched loosely, and the list columns are logged in the browser console). Rack_Code is taken from Store_Racks_Setup_tbl: the row whose Rack_3D_No equals the batch row\'s PLT_Rack_Nr (same store when Storage_Location is present). WHs and Location_Code are filled from that rack when the ledger row has none. All of it shows in the results table, exports and the Consolidated Picking List.',
       pts: ['Storage_Location / PLT_Rack_Nr / PLT_Position from the movements table', 'Rack_Code = Store_Racks_Setup row with Rack_3D_No = PLT_Rack_Nr', 'Shown in the table, exports and the picking list'] },
