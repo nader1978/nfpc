@@ -548,6 +548,20 @@ async function atListCtx() {
 }
 const AT_SEL = '($select=' + AT_LCOLS.filter(c => c !== 'Source_File' && c !== 'Uploaded_By').join(',') + ')';   /* only the columns the pages use — SharePoint otherwise sends every system column of every row */
 const atListHdr = t => ({ Authorization: 'Bearer ' + t, Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' });
+let AT_FV = 0;   /* which date-filter spelling this list accepts (0 plain 'YYYY-MM-DD' · 1 ISO date-time) */
+const atFilt = (a, b) => AT_FV ? `&$filter=fields/Att_Date ge '${a}T00:00:00Z' and fields/Att_Date le '${b}T23:59:59Z'` : `&$filter=fields/Att_Date ge '${a}' and fields/Att_Date le '${b}'`;
+/* read only the days a..b (the list is read page by page; if the list refuses the date filter the whole list is read and cut here) */
+async function atListReadRange(C, say, a, b, keysOnly) {
+  const base = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items?$top=999&$expand=fields` + (keysOnly ? '($select=Title,Att_Date)' : AT_SEL);
+  for (let v = 0; v < 2; v++) { const keep = AT_FV; AT_FV = (keep + v) % 2; const out = []; let url = base + atFilt(a, b), ok = true;
+    while (url) { const r = await fetchWithRetry(url, { headers: atListHdr(C.token) }, 'read attendance list'); if (!r.ok) { ok = false; break; } const d = await r.json(); (d.value || []).forEach(x => out.push({ id: x.id, f: x.fields || {} })); url = d['@odata.nextLink']; if (say) say(out.length); }
+    if (ok) return out.filter(x => { const d = String(x.f.Att_Date || '').slice(0, 10); return d >= a && d <= b; }); AT_FV = keep; }
+  const all = await atListRead(C, say, keysOnly); return all.filter(x => { const d = String(x.f.Att_Date || '').slice(0, 10); return d >= a && d <= b; });
+}
+/* the newest day in the list (null = could not tell) */
+async function atListMaxDate(C) {
+  try { const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items?$top=1&$orderby=fields/Att_Date desc&$expand=fields($select=Att_Date)`, { headers: atListHdr(C.token) }, 'check attendance list'); if (!r.ok) return null; const d = await r.json(), v = d.value && d.value[0] && d.value[0].fields && d.value[0].fields.Att_Date; return v ? String(v).slice(0, 10) : null; } catch (e) { return null; }
+}
 async function atListRead(C, say, keysOnly) {
   const out = []; let url = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items?$top=999&$expand=fields` + (keysOnly ? '($select=Title)' : AT_SEL);
   while (url) { const r = await fetchWithRetry(url, { headers: atListHdr(C.token) }, 'read attendance list'); if (!r.ok) throw await atSpErr(r); const d = await r.json(); (d.value || []).forEach(x => out.push({ id: x.id, f: x.fields || {} })); url = d['@odata.nextLink']; if (say) say(out.length); } return out;
@@ -564,29 +578,30 @@ async function atListRemoteMod(C) {   /* '' = the list is really empty · null =
 function atMergeRows(rows) { const idx = new Map(at.rows.map((r, i) => [atLKey(r), i])); let add = 0, upd = 0;
   rows.forEach(r => { const k = atLKey(r); if (idx.has(k)) { at.rows[idx.get(k)] = r; upd++; } else { at.rows.push(r); idx.set(k, at.rows.length - 1); add++; } }); return { add, upd }; }
 async function atListBatch(C, ops, say) {
-  const fail = [], made = new Map(), root = 'https://graph.microsoft.com/v1.0/', S = C.ids.siteId, L = C.ids.listId; let done = 0;
-  for (let i = 0; i < ops.length; i += 20) {
+  const fail = [], made = new Map(), root = 'https://graph.microsoft.com/v1.0/', S = C.ids.siteId, L = C.ids.listId; let done = 0; try { if (window.orbProg) orbProg.keep(true); } catch (e) { }
+  try { for (let i = 0; i < ops.length; i += 20) {
     let todo = ops.slice(i, i + 20).map((o, j) => Object.assign({ j }, o)), tries = 0;
     while (todo.length && tries < 5) {
       const body = { requests: todo.map(o => o.id ? { id: String(o.j), method: 'PATCH', url: `/sites/${S}/lists/${L}/items/${o.id}/fields`, headers: { 'Content-Type': 'application/json' }, body: spCoerceFields(L, o.f) } : { id: String(o.j), method: 'POST', url: `/sites/${S}/lists/${L}/items`, headers: { 'Content-Type': 'application/json' }, body: { fields: spCoerceFields(L, o.f) } }) };
       const r = await fetchWithRetry(root + '$' + 'batch', { method: 'POST', headers: { Authorization: 'Bearer ' + C.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 'save attendance'); if (!r.ok) throw await atSpErr(r);
       const res = (await r.json()).responses || [], by = new Map(res.map(x => [String(x.id), x])), again = []; let wait = 0;
       todo.forEach(o => { const x = by.get(String(o.j)); if (x && x.status >= 200 && x.status < 300) { done++; if (!o.id && x.body && x.body.id) made.set(o.f.Title, x.body.id); } else if (!x || [429, 503, 504].includes(x.status)) { again.push(o); wait = Math.max(wait, +(x && x.headers && x.headers['Retry-After']) || 2 * (tries + 1)); } else fail.push((o.f.Title || '') + ': ' + ((x.body && x.body.error && x.body.error.message) || 'HTTP ' + x.status)); });
-      todo = again; tries++; if (todo.length) await new Promise(rs => setTimeout(rs, Math.min(wait, 30) * 1000));
+      todo = again; tries++; if (todo.length) { try { atSpMsg('Saving to SharePoint… ' + plF(Math.min(i + 20 - todo.length, ops.length)) + ' of ' + plF(ops.length) + ' — SharePoint is busy, continuing in ' + Math.min(wait, 30) + ' s'); } catch (e) { } await new Promise(rs => setTimeout(rs, Math.min(wait, 30) * 1000)); }
     }
     todo.forEach(o => fail.push((o.f.Title || '') + ': still throttled after 5 tries')); if (say) say(Math.min(i + 20, ops.length), ops.length);
-  }
+  } } finally { try { if (window.orbProg) orbProg.keep(false); } catch (e) { } }
   return { done, fail, made };
 }
 async function atListSave(R) {
   const C = await atListCtx(), say = (n, t) => atSpMsg(t ? `Saving to SharePoint… ${plF(n)} of ${plF(t)}` : `Reading the keys already in the list… ${plF(n)}`);
-  const ov = at._ovDates, RD = await atListRead(C, n => say(n), !(ov && ov.size)), gone = new Set(); at._ovDates = null;
+  const ov = at._ovDates, ds = R.map(r => r.date).filter(Boolean).sort(), RD = await atListReadRange(C, n => say(n), ds[0] || '0000-00-00', ds[ds.length - 1] || '9999-99-99', false), gone = new Set(); at._ovDates = null;   /* only the days being saved are read (not the whole list) */
   const dOf = v => window.UPDUP ? UPDUP.dayOf(v) : String(v || '').slice(0, 10);
   if (ov && ov.size) { const keep = new Set(R.map(atLKey)), del = RD.filter(x => ov.has(dOf(x.f.Att_Date)) && !keep.has(String(x.f.Title || ''))); let n = 0;
     for (const x of del) { try { await deleteItem(C.ids.siteId, C.ids.listId, x.id, C.token); gone.add(x.id); n++; atSpMsg(`Overwrite: removing old records of the repeated dates… ${n} / ${del.length}`); } catch (e) {} } }
-  const have = new Map(RD.filter(x => !gone.has(x.id)).map(x => [String(x.f.Title || ''), x.id])), ops = R.map(r => { const f = atRowFields(r, have.has(atLKey(r))), id = have.get(atLKey(r)); return id ? { id, f } : { f }; });
+  const cur = new Map(RD.filter(x => !gone.has(x.id)).map(x => [String(x.f.Title || ''), x])), have = new Map([...cur].map(([k, x]) => [k, x.id])), SKIP = new Set(['Title', 'Source_File', 'Uploaded_By']), nv = (k, v) => { if (v == null || v === '') return ''; if (k === 'Att_Date') return String(v).slice(0, 10); const t = String(v).trim(); return t !== '' && isFinite(+t) ? (+t === 0 ? '' : String(+t)) : t; }, same = (f, o) => Object.keys(o).every(k => SKIP.has(k) || nv(k, f[k]) === nv(k, o[k])); let unchanged = 0;
+  const ops = []; R.forEach(r => { const old = cur.get(atLKey(r)), f = atRowFields(r, !!old); if (old) { if (same(old.f, f)) { unchanged++; return; } ops.push({ id: old.id, f }); } else ops.push({ f }); }); at._unch = unchanged;   /* rows already in the list with the same values are not written again */
   const x = await atListBatch(C, ops, say); if (x.fail.length) throw new Error(plF(x.fail.length) + ' row(s) were refused, e.g. ' + x.fail.slice(0, 2).join(' · '));
-  const mod = await atListRemoteMod(C); atSpCfgSave({ mod: mod || '' }); return { n: R.length, created: x.made.size, updated: R.length - x.made.size };
+  const mod = await atListRemoteMod(C); atSpCfgSave({ mod: mod || '' }); return { n: R.length, created: x.made.size, updated: ops.length - x.made.size, unchanged };
 }
 /* read ONLY what changed since the last sync (Graph delta); the very first read walks the whole list once and keeps the delta link */
 async function atListDelta(C, url, say) {
@@ -595,21 +610,36 @@ async function atListDelta(C, url, say) {
     (d.value || []).forEach(x => { if (x.deleted) del++; else if (x.fields && x.fields.Att_Date !== undefined) items.push({ id: x.id, f: x.fields }); else nof++; }); url = d['@odata.nextLink']; if (!url) link = d['@odata.deltaLink'] || ''; if (say) say(items.length); }
   return { items, link, del, nof };
 }
-async function atListLoad(C, full) {
-  C = C || await atListCtx(); const say = n => atSpMsg('Reading the attendance list… ' + plF(n)), cfg = atSpCfg(), root = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items/delta`;
-  let items = null, link = '', how = 'full', rep = full === 'replace';   /* rep: the copy of this browser is REPLACED by the list (rows deleted in SharePoint disappear) */
-  if (!full && at.rows.length && cfg.dl && cfg.dlL === C.ids.listId) { try { atSpMsg('Reading only the changes since the last time…'); const x = await atListDelta(C, cfg.dl, say); if (x.del) rep = true; if (!x.del && !x.nof && x.link) { items = x.items; link = x.link; how = 'changes'; } } catch (e) { items = null; } }
-  if (!items) { try { const x = await atListDelta(C, root + '?$top=999&$expand=fields' + AT_SEL, say); if (x.link && !x.nof && x.items.length) { items = x.items; link = x.link; how = 'first'; }   /* a delta answer without the columns (or empty) → use the normal full read */ } catch (e) { items = null; } }
-  if (!items) { items = await atListRead(C, say); link = ''; how = 'full'; }
-  const rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow), rr = rows.map(atIndex); if (at.rows.length && !rep) atMergeRows(rr); else at.rows = rr;
-  at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '', dl: link, dlL: C.ids.listId }); at._lastHow = how; at._lastN = rows.length; a2Bump(); return how === 'changes' ? at.rows.length : rows.length;
+/* LOAD 31 DAYS AT A TIME: the page keeps a 31-day window in memory (small enough for the browser to keep — no “storage full”, no 55,000-row downloads).
+   mode: 'latest' = the newest 31 days of the list (replaces) · 'older' = the 31 days before the loaded window (adds) · 'replace' (default when data is loaded) = read the loaded window again + anything newer
+         'all' = the whole list (only when asked) */
+const AT_WIN = 31, isoAdd2 = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const atWinSpan = () => { const ds = at.rows.map(r => r.date).filter(Boolean).sort(); return ds.length ? { from: ds[0], to: ds[ds.length - 1], days: new Set(ds).size } : null; };
+async function atListLoad(C, mode) {
+  C = C || await atListCtx(); const say = n => atSpMsg('Reading the attendance list… ' + plF(n)); if (mode === true) mode = 'latest'; let rep = false, a, b, items = null, how = 'window';
+  const cur = atWinSpan(); if (!mode) mode = cur ? 'replace' : 'latest';
+  if (mode === 'all') { items = await atListRead(C, say); rep = true; how = 'full'; }
+  else { const mx = await atListMaxDate(C);
+    if (mode === 'older' && cur) { b = isoAdd2(cur.from, -1); a = isoAdd2(b, -(AT_WIN - 1)); }
+    else if (mode === 'replace' && cur) { a = cur.from; b = mx && mx > cur.to ? mx : cur.to; rep = true; }
+    else { const top = mx || new Date().toISOString().slice(0, 10); b = top; a = isoAdd2(top, -(AT_WIN - 1)); rep = true; }
+    if (mx === null && mode === 'latest') { const all = await atListRead(C, say), dd = all.map(x => String(x.f.Att_Date || '').slice(0, 10)).filter(Boolean).sort(), top = dd[dd.length - 1] || b; b = top; a = isoAdd2(top, -(AT_WIN - 1)); items = all.filter(x => { const d = String(x.f.Att_Date || '').slice(0, 10); return d >= a && d <= b; }); }   /* list would not answer the newest-day question: read once, keep only the last 31 days */
+    else items = await atListReadRange(C, say, a, b); }
+  const rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow), rr = rows.map(atIndex);
+  if (rep || !at.rows.length) { if (rep && a && b && mode === 'replace') { const keep = at.rows.filter(r => r.date < a || r.date > b); at.rows = keep.concat(rr); } else at.rows = rr; } else atMergeRows(rr);
+  at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '', dl: '', dlL: '' }); at._lastHow = how; at._lastN = rows.length; a2Bump(); return rows.length;
 }
+/* the 31-day window bar (Attendance Analytics + Attendance by Employees) */
+function atWinBar() { const w = atWinSpan(); if (!w) return ''; return `<span class="atwin" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px"><b>📅 Loaded ${plF(w.days)} day(s):</b> ${atDateLabel(w.from)} → ${atDateLabel(w.to)} · ${plF(at.rows.length)} records <button type="button" class="secondary small" data-atwin="older" title="Add the 31 days before ${atDateLabel(w.from)}">◀ Older 31 days</button><button type="button" class="secondary small" data-atwin="latest" title="Back to the newest 31 days">⏭ Latest 31 days</button></span>`; }
+document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('[data-atwin]'); if (!b || b.disabled) return; const m = b.dataset.atwin; b.disabled = true; const t0 = b.textContent; b.textContent = '⏳ Loading…';
+  try { if (!atSpOk()) { sectionToast('Connect the SharePoint site first.', 'warn'); return; } const C = await atListCtx(); const n = await atListLoad(C, m); sectionToast(n + ' record(s) loaded — ' + (m === 'older' ? 'previous 31 days added' : 'latest 31 days'), 'success'); try { atRefresh(); } catch (x) { } try { if (window.AEM && AEM.render) AEM.render(); } catch (x) { } try { document.querySelectorAll('[data-o="refresh"]').length && 0; } catch (x) { } }
+  catch (x) { sectionToast('Could not load: ' + (x.message || x), 'error'); } finally { b.disabled = false; b.textContent = t0; } });
 const _atSpAutoFile = atSpAuto, _atSpSyncFile = atSpSync;
 atSpAuto = async function (rows) {
   if (atSpCfg().mode === 'file') return _atSpAutoFile();
   const c = atSpCfg(); if (!c.on) return; if (!atSpOk()) { atSpMsg('Not saved to SharePoint — connect the site first (Settings).', 'err'); return; }
   const R = rows && rows.length ? rows : at.rows; atSpMsg('Saving to SharePoint…');
-  try { const x = await atListSave(R); atSpMsg(`✓ Saved ${plF(x.n)} record(s) to the SharePoint list ${atListName()} (${plF(x.created)} new, ${plF(x.updated)} updated).`, 'ok'); sectionToast('Attendance data saved to SharePoint.', 'success'); addActivity('upload', 'Attendance saved to SharePoint list'); }
+  try { const x = await atListSave(R); atSpMsg(`✓ ${plF(x.n)} record(s) checked — ${plF(x.created)} new, ${plF(x.updated)} changed, ${plF(x.unchanged)} already up to date (SharePoint list ${atListName()}).`, 'ok'); sectionToast('Attendance data saved to SharePoint.', 'success'); addActivity('upload', 'Attendance saved to SharePoint list'); }
   catch (e) { atSpMsg('✘ Could not save to SharePoint: ' + e.message, 'err'); }
 };
 atSpSync = async function (quiet) {
@@ -627,7 +657,7 @@ atSpSync = async function (quiet) {
 };
 async function atListLoadBtn() {
   if (!atSpOk()) { sectionToast('Connect the SharePoint site first.', 'warn'); return; } atSpMsg('Reading the list…');
-  try { const C = await atListCtx(); if (at.rows.length && !confirm('Replace the ' + plF(at.rows.length) + ' attendance record(s) in this browser with the SharePoint list?')) { atSpMsg(''); return; } const n = await atListLoad(C, true); atSpMsg(`✓ Loaded ${plF(n)} record(s) from the SharePoint list.`, 'ok'); atRefresh(); } catch (e) { atSpMsg('✘ ' + e.message, 'err'); }
+  try { const C = await atListCtx(); if (at.rows.length && !confirm('Replace the ' + plF(at.rows.length) + ' attendance record(s) in this browser with the latest 31 days of the SharePoint list?')) { atSpMsg(''); return; } const n = await atListLoad(C, 'latest'); atSpMsg(`✓ Loaded the latest 31 days — ${plF(n)} record(s) from the SharePoint list.`, 'ok'); atRefresh(); } catch (e) { atSpMsg('✘ ' + e.message, 'err'); }
 }
 function atListUi() {
   const q = PLQ, c = atSpCfg(), m = q('#atSpMode'), l = q('#atSpList'); if (!m || !l) return; m.value = c.mode === 'file' ? 'file' : 'list'; l.value = c.list || 'Attendance_Data_tbl';

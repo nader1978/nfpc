@@ -86,7 +86,8 @@
     draw(); if (!j.bad) hideT = setTimeout(() => { if (J === j) close(); }, j.min ? 1500 : 1300);
   }
   function close() { topbar(-1); if (el) el.remove(); el = null; if (J && J.fin) J = null; paused = null; }
-  function tick() { clearTimeout(idleT); if (J && !J.fin && J.live <= 0) idleT = setTimeout(() => { if (J && J.live <= 0) done(); }, IDLE_END); if (J && J.shown) draw(); }
+  let keepN = 0;   /* a long save in several requests keeps ONE popup open between the requests (no blinking) */
+  function tick() { clearTimeout(idleT); if (J && !J.fin && J.live <= 0 && !keepN) idleT = setTimeout(() => { if (J && J.live <= 0 && !keepN) done(); }, IDLE_END); if (J && J.shown) draw(); }
 
   /* ---------- drawing ---------- */
   const ring = (p, ind) => { const C = 2 * Math.PI * 52, d = ind ? C * 0.28 : C * Math.max(0, Math.min(1, p)); return `<div class="op-ring${ind ? ' ind' : ''}"><svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="progress"><circle cx="62" cy="62" r="52" fill="none" stroke="var(--gray-200,#e2e8f0)" stroke-width="11"></circle><circle class="ar" cx="62" cy="62" r="52" fill="none" stroke="${J.bad ? '#dc2626' : J.fin ? '#15803d' : 'var(--brand,#2563eb)'}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${d.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"></circle></svg>`; };
@@ -277,7 +278,7 @@
   /* list names for the titles */
   if (typeof resolveIds === 'function') { const R0 = resolveIds; window.resolveIds = async function (site, name, token) { const r = await R0.apply(this, arguments); try { if (r && r.listId) names.set(r.listId, name); } catch (x) {} return r; }; try { resolveIds = window.resolveIds; } catch (x) {} }
 
-  window.orbProg = { mode: v => { if (v) try { localStorage.setItem('ORBIT_progMode', v); } catch (e) { } return pm(); }, modes: PM.slice(),
+  window.orbProg = { keep: on => { keepN = Math.max(0, keepN + (on ? 1 : -1)); if (!keepN) { try { tick(); } catch (e) { } } }, mode: v => { if (v) try { localStorage.setItem('ORBIT_progMode', v); } catch (e) { } return pm(); }, modes: PM.slice(),
     expect(n, label) { if (J && !J.fin) { J.total = n; if (label) J.label = label; if (J.shown) draw(); } else exp = { n, label }; },
     label(t) { if (J && !J.fin) { J.label = t; if (J.shown) draw(); } else exp = Object.assign(exp || { n: null }, { label: t }); },
     show() { if (J && !J.fin) { J.user = true; J.shown = true; draw(); } },

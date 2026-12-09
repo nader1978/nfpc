@@ -51,7 +51,7 @@ function a2LkRange() {
   else if (at.tab === 'cmp') { const ds = vd(); h = `Compared: ${rng(ds)}`; if (cmCache && cmCache.covered && ds.length) { const m = ds.filter(d => !cmCache.covered.has(d)).length; h += ' · ' + (m ? warn(`${m} day(s) without a roster plan`) : good('roster plan covers all days')); } }
   else if (at.tab === 'lk') { const cd = vd(), ed = [...new Set(a2Entered().map(r => r.date).filter(Boolean))].sort(), es = new Set(ed), miss = cd.filter(d => !es.has(d)).length; h = `OT vs Mngt report: ${rng(cd)}` + (ed.length ? ` · Mngt data: ${L(ed[0])} → ${L(ed[ed.length - 1])} · ` + (miss ? warn(`${miss} day(s) without Mngt data`) : good('all days covered')) : ' · ' + warn('Mngt report data not loaded')); }
   else h = `Showing: ${rng(vd())}`;
-  const out = '📅 ' + h; if (el.dataset.h !== out) { el.dataset.h = out; el.innerHTML = out; } el.style.display = '';
+  const out = '📅 ' + h + (typeof atWinBar === 'function' ? ' · ' + atWinBar() : ''); if (el.dataset.h !== out) { el.dataset.h = out; el.innerHTML = out; } el.style.display = '';
 }
 setInterval(() => { try { if (document.querySelector('#view-att.active')) a2LkRange(); } catch (e) {} }, 700);
 function a2LkKpis() {
