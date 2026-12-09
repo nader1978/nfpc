@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 683, v: 'add-count-adjust', area: 'Warehouse', ic: '➕', t: 'Stock Count: ➕ Add / adjust — append a count line or adjust any quantity (admin)',
+      d: 'A new admin button next to Apply adjustment. Add a count line appends a counted quantity (rack, SKU, batch, qty, UoM) to the stock count of the selected date and can post the adjustment in the same step. Adjust by quantity adds or reduces any quantity in the ledger with a reason. Ticking one line first pre-fills rack, SKU and batch.',
+      pts: ['Rack and SKU are validated against the rack master and the item master', 'Entries carry the Location ID, rack, Qty_Bal like the other adjustments', 'Reason / approval reference is required'] },
     { b: 682, v: 'default-progress', area: 'Warehouse', ic: '⏳', t: 'Stock Count: the app\'s default progress pill is used (no more blinking)',
       d: 'The extra progress windows of Stock Count (loading, adjustment and repair) were redrawn many times a second on top of the default progress pill, which made the screen blink. They are removed: the default “Saving to SharePoint …” pill shows the progress, and a window appears only if the repair / posting stops with an error.',
       pts: ['Default progress pill only', 'Stop / error window kept for failures'] },
