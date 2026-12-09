@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 677, v: 'adjustment-banner', area: 'Warehouse', ic: '🔧', t: 'Stock Count: duplicate / negative corrections no longer trigger the “without a rack” warning',
+      d: 'Execute-adjustment entries for duplicates and negative balances are item-level (no rack) by design. The warning on the Compare tab now concerns only the rack adjustments posted from a count.',
+      pts: ['Warning counts SCADJ rows only', 'ADJDUP / ADJNEG still listed in Adjustments posted'] },
     { b: 676, v: 'adjustment-rack-date', area: 'Warehouse', ic: '🔧', t: 'Fix: posted stock-count adjustments now appear in the Stock Count comparison',
       d: 'Adjustment rows are saved with the store in Storage_Location and the exact rack only inside their reference (SCADJ-date-rack), and with the posting day as Trans_Date. The comparison could therefore not place them on the counted rack, or dropped them as dated after the count. It now reads the rack and the count date from the reference.',
       pts: ['Rack and count date taken from the SCADJ reference', 'Warning banner + “In this comparison?” column in Adjustments posted if any row is still left out and why'] },
