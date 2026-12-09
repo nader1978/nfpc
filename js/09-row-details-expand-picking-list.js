@@ -682,3 +682,44 @@ $('wPickPrintBtn').addEventListener('click', () => {
   }, true);
   document.addEventListener('mouseover', e => { const td = e.target.closest && e.target.closest('#wFefoResultsBody td[data-c], #wPickBody td'); if (!td) return; const c = td.dataset.c, ok = c ? (c === 'sku' || c === 'qty' || c === 'origDisplay' || c === 'qtyAllocated' || c === 'qtyRemaining') : (td.cellIndex === 5 || td.cellIndex >= 9 && td.cellIndex <= 12); td.style.cursor = ok ? 'pointer' : ''; if (ok && !td.title) td.title = (c === 'sku' || td.cellIndex === 5) ? 'Double-click: item inventory card' : 'Double-click: show the data behind this quantity'; });
 })();
+
+/* ---------- send the picking list to the mobile pickers, or deduct it from the stock ---------- */
+(function () {
+  const pad = n => String(n).padStart(2, '0'), nf = n => Number(n).toLocaleString(undefined, { maximumFractionDigits: 3 });
+  const say = (t, bad) => { try { wFefo_setStatus(t, bad ? 'error' : 'success'); } catch (e) { } };
+  const stampNow = () => { const d = new Date(), M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()]; let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${M} ${d.getDate()}, ${d.getFullYear()} ${h}:${pad(d.getMinutes())} ${ap}`; };
+  function build(unit) {
+    const T = wPick_table(unit), no = npDocNo('PL'), d = new Date(), ts = stampNow(), user = (typeof getCurrentUserValue === 'function' ? getCurrentUserValue() : '');
+    const bad = [], rows = [];
+    T.rows.forEach((e, i) => {
+      if (!(e.pcs > 0)) return;
+      const k = (typeof srkFind === 'function' && (srkFind(e.rc) || srkFind(e.loc))) || {}; const L = (wFefoState.batchIndex && wFefoState.batchIndex.get(String(e.sku).trim().toLowerCase()) || []).find(b => String(b.batchCode) === String(e.batch) && (!e.rk || b.pltRack === e.rk)) || {};
+      const code = e.rc || e.loc || k.code || '', sto = e.sl || k.loc || '', r3 = e.rk || k.r3d || '', pos = Math.round(Number(String(e.ps || '').replace(/\D/g, ''))) || 0;
+      const m = []; if (!String(code).trim()) m.push('rack code'); if (!String(sto).trim()) m.push('storage location'); if (!pos) m.push('pallet position');
+      if (m.length) { bad.push('Line ' + (i + 1) + ' · ' + e.sku + ' / ' + e.batch + ': missing ' + m.join(', ')); return; }
+      const dt = x => { if (!x) return ''; const v = new Date(x); return isNaN(v) ? '' : v; };
+      rows.push({ Trans_Date: new Date(d.getFullYear(), d.getMonth(), d.getDate()), Recevied_Trl_Nr: '', User_Name: user, Ref_Nr: no, Action_TimeStamp: ts, Move_Mode: 'Pallet',
+        SKU_Code: e.sku, SKU_Dtls: e.desc || '', Batch_Code: e.batch, Qty_Rcvd: 0, Qty_Rlsd: e.pcs, Qty_Bal: -e.pcs, Prod_Date: dt(L.prodDate), Expiry_Date: dt(e.exp),
+        Location_Code: code, Location_ID: k.locId || undefined, Storage_Location: sto, PLT_Rack_Nr: r3, PLT_Position: pos, UOM_Base: 'Pcs', UOM_Desc: 'Pcs', Trans_Type: 'SKU Release', Remarks: 'Batch Allocation picking list ' + no });
+    });
+    return { rows, bad, no };
+  }
+  async function go(toPick) {
+    const unit = ($('wPickUnit') || {}).value; let B; try { B = build(unit); } catch (e) { return say('Open the Consolidated Picking List first (' + e.message + ').', 1); }
+    if (B.bad.length) { alert(B.bad.length + ' picking line(s) have no full location — nothing was sent:\n\n' + B.bad.slice(0, 8).join('\n') + '\n\nThe stock needs a rack code, storage location and pallet position.'); return; }
+    if (!B.rows.length) return say('The picking list has no lines with a quantity.', 1);
+    const tot = B.rows.reduce((t, r) => t + r.Qty_Rlsd, 0), sig = B.rows.map(r => r.SKU_Code + '/' + r.Batch_Code + '/' + r.PLT_Rack_Nr + '/' + r.PLT_Position + '/' + r.Qty_Rlsd).join(';');
+    wFefoState.pickSent = wFefoState.pickSent || {}; if (wFefoState.pickSent[sig] && !confirm('This picking list (' + B.no + ') was already ' + wFefoState.pickSent[sig] + ' in this session. Send it again?')) return;
+    const msg = toPick ? `Send ${B.rows.length} picking line(s) (${nf(tot)} pcs) to the mobile pickers as ${B.no}?\n\nThe stock is NOT deducted now — it is released when the picker confirms.` : `DEDUCT ${B.rows.length} line(s) (${nf(tot)} pcs) from the warehouse stock now as ${B.no}?\n\nThis posts SKU Release rows to the movements table. To let the pickers confirm first, use “Send to mobile picking” instead.`;
+    if (!confirm(msg)) return;
+    const bt = $(toPick ? 'wPickMobBtn' : 'wPickDedBtn'); if (bt) bt.disabled = true; say((toPick ? 'Sending… ' : 'Deducting… ') + '0/' + B.rows.length);
+    try {
+      if (!toPick) { const c = utGet('wmv'); if (!c.list) utSet('wmv', { list: 'SKUs_Movements_Batch_tbl', map: c.map || {} }); }
+      const key = x => x.SKU_Code + '/' + x.Batch_Code + '/' + x.PLT_Position;
+      const r = toPick ? await PTR.push(B.rows, key, (n, t) => say('Sending… ' + n + '/' + t), 'Batch Allocation (FEFO)', 'PK' + B.no.replace(/\D/g, '').slice(2, 14)) : await utPush('wmv', B.rows, key, (n, t) => say('Deducting… ' + n + '/' + t));
+      if (r.fail) say('Done ' + r.ok + ', failed ' + r.fail + ': ' + ((r.errors || [])[0] || ''), 1);
+      else { wFefoState.pickSent[sig] = toPick ? 'sent to mobile picking' : 'deducted from stock'; say(toPick ? '✔ ' + r.ok + ' line(s) sent to the mobile pickers (' + (r.pid || B.no) + ') — stock is released when the picker confirms.' : '✔ ' + r.ok + ' line(s) deducted from the warehouse stock (' + B.no + ').'); try { addActivity('upload', 'Batch Allocation ' + B.no + ': ' + r.ok + ' line(s) ' + (toPick ? '→ mobile picking' : '→ stock released')); } catch (e) { } if (!toPick) { try { wFefoState.batchIndex = null; wFefoState.batchLoadedAt = 0; } catch (e) { } } }
+    } catch (e) { say('Failed: ' + e.message, 1); } finally { if (bt) bt.disabled = false; }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#wPickMobBtn, #wPickDedBtn'); if (b) go(b.id === 'wPickMobBtn'); });
+})();
