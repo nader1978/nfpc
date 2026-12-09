@@ -25,18 +25,60 @@ wDropzone.addEventListener('drop', (e) => {
   e.preventDefault();
   wDropzone.classList.remove('dragover');
   if (!hasPerm('uploader')) { w_setStatus('Permission denied.', 'error'); return; }
-  if (e.dataTransfer.files.length) w_handleFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer.files.length) w_handleFiles([...e.dataTransfer.files]);
 });
-wFileInput.addEventListener('change', (e) => { if (e.target.files.length) w_handleFile(e.target.files[0]); });
+wFileInput.addEventListener('change', (e) => { if (e.target.files.length) w_handleFiles([...e.target.files]); });
 
-async function w_handleFile(file) {
+/* ---------- MT HORECA + Winit: drop both files, they are merged in the MT HORECA layout ----------
+   Winit is a product summary (Prod Code · Prod Desc · Prv Rt · Dmd · NetIss CTN / Pcs · CON).  Every Winit product becomes order line(s) in the MT HORECA
+   format: 2nd Item Number = Prod Code, Description 1 = Prod Desc, Quantity = NetIss (cartons, UOM = CON) and, when there are loose pieces, a second line in PC.
+   The quantity column used is WINIT_QTY ('NetIss' = previous route + demand = the net issue to pick; 'Dmd' = demand only). */
+const WINIT_QTY = 'NetIss';
+async function w_readSheetAoa(file) {
+  const buf = await file.arrayBuffer(), wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+}
+function w_isWinit(aoa) { for (let i = 0; i < Math.min(aoa.length, 12); i++) { const r = (aoa[i] || []).map(v => String(v).trim().toLowerCase()); if (r.includes('prod code') && r.some(x => /^netiss\s*ctn$/.test(x))) return i; } return -1; }
+function w_winitRows(aoa, hi, base) {
+  const H = aoa[hi].map(v => String(v).trim()), ix = n => H.findIndex(h => h.toLowerCase().replace(/[\s.]/g, '') === n.toLowerCase()), c = { code: ix('ProdCode'), desc: ix('ProdDesc'), con: ix('CON'), dc: ix('DmdCTN'), dp: ix('DmdPcs'), nc: ix('NetIssCTN'), np: ix('NetIssPcs') };
+  let wh = '', dt = null; for (let i = 0; i < hi; i++) { const r = aoa[i] || []; const k = String(r[0]).trim().toLowerCase(); if (k.startsWith('warehouse')) wh = String(r[1] || '').trim(); if (k === 'date') dt = r[1]; }
+  const d = dt instanceof Date ? dt : (dt ? new Date(dt) : new Date()), pad = n => String(n).padStart(2, '0'), iso = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), ymd = iso.replace(/-/g, '');
+  /* date text in the same style as the MT HORECA rows */
+  let dtext = iso; const smp = base && base.length ? String(base[0]['Requested Date'] || '') : ''; if (smp) { const t = new Date(smp); if (!isNaN(t) && t.getFullYear() === d.getFullYear() && t.getMonth() === d.getMonth() && t.getDate() === d.getDate()) dtext = smp; else { const m = smp.match(/^(\d{1,4})([\/.-])(\d{1,2})\2(\d{1,4})$/); if (m) dtext = (m[1].length === 4 ? [m[1], pad(d.getMonth() + 1), pad(d.getDate())] : (+m[1] > 12 || +m[3] <= 12 && +m[1] === d.getDate() ? [pad(d.getDate()), pad(d.getMonth() + 1), m[4].length === 4 ? d.getFullYear() : String(d.getFullYear()).slice(-2)] : [pad(d.getMonth() + 1), pad(d.getDate()), m[4].length === 4 ? d.getFullYear() : String(d.getFullYear()).slice(-2)])).join(m[2]); } }
+  const bu = (wh.match(/\[(\d+)\]/) || [])[1] || '', hdr = base && base.length ? Object.keys(base[0]) : [], out = []; let ln = 0;
+  const num = v => { const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+  for (let i = hi + 1; i < aoa.length; i++) { const r = aoa[i] || [], code = String(r[c.code] == null ? '' : r[c.code]).trim(); if (!code) continue;
+    const cq = num(r[WINIT_QTY === 'Dmd' ? c.dc : c.nc]), pq = num(r[WINIT_QTY === 'Dmd' ? c.dp : c.np]), uom = String(r[c.con] || 'CT').trim() || 'CT';
+    [[cq, uom], [pq, 'PC']].forEach(([q, u]) => { if (!(q > 0)) return; ln++; const o = {}; hdr.forEach(k => { o[k] = ''; });
+      Object.assign(o, { 'Order Number': 'WINIT-' + ymd, 'Order Type': 'WN', 'Order Code': 10, 'Line Number': ln, 'Sold To': 'WINIT', 'Sold To Name': 'Winit route sales', 'Service By Channel': 'Winit', '2nd Item Number': code, 'Description 1': String(r[c.desc] || '').trim(), 'Quantity': q, 'UOM': u, 'Revision Number': 0, 'Secondary Quantity': q, 'Secondary UOM': u, 'Requested Date': dtext, 'Ship To': 'WINIT', 'Ship To Description': 'Winit route sales', '3rd Item Number': code, 'Order Date': dtext, 'Scheduled Pick Date': dtext, 'Business Unit': bu, 'Quantity Ordered': q, 'Quantity Shipped': 0, 'Quantity Backordered': 0, 'Quantity Canceled': 0, 'Status': 'Winit ' + (WINIT_QTY === 'Dmd' ? 'demand' : 'net issue') });
+      Object.keys(o).forEach(k => { if (!(k in o) || o[k] === undefined) o[k] = ''; }); out.push(o); }); }
+  return { rows: out, date: iso, wh };
+}
+async function w_handleFiles(files) {
+  if (!hasPerm('uploader')) { w_setStatus('Permission denied.', 'error'); return; }
+  if (files.length === 1) { try { const f = files[0]; if (!/\.csv$/i.test(f.name)) { const aoa = await w_readSheetAoa(f), hi = w_isWinit(aoa); if (hi >= 0) { const w = w_winitRows(aoa, hi, []); return w_handleFile(f, { rows: w.rows.map(o => { const q = {}; Object.keys(o).forEach(k => { q[k] = o[k] == null ? '' : String(o[k]); }); return q; }), name: f.name + ' (Winit → MT HORECA layout)' }); } } } catch (e) { console.warn('[winit]', e); } return w_handleFile(files[0]); }
+  w_setStatus('Merging ' + files.length + ' files…', ''); warehouseParseProgress.start('Merging ' + files.length + ' order files…', 0);
+  try { const winit = [], mains = [];
+    for (const f of files) { let hi = -1, aoa = null; if (!/\.csv$/i.test(f.name)) { aoa = await w_readSheetAoa(f); hi = w_isWinit(aoa); } if (hi >= 0) winit.push({ f, aoa, hi }); else mains.push(f); }
+    if (!mains.length) throw new Error('Drop the MT HORECA file together with the Winit file (the MT HORECA layout is the base of the merge).');
+    let base = []; const names = [];
+    for (const f of mains) { const r = await parseFileToRows(f); if (!r.length) continue; if (!base.length) base = r; else { const keys = Object.keys(base[0]); r.forEach(o => { const q = {}; keys.forEach(k => { q[k] = o[k] == null ? '' : o[k]; }); base.push(q); }); } names.push(f.name); }
+    if (!base.length) throw new Error('The MT HORECA file has no data rows.');
+    const keys = Object.keys(base[0]); let added = 0; const notes = [];
+    winit.forEach(w => { const x = w_winitRows(w.aoa, w.hi, base); x.rows.forEach(o => { const q = {}; keys.forEach(k => { q[k] = o[k] == null ? '' : String(o[k]); }); base.push(q); }); added += x.rows.length; names.push(w.f.name); notes.push(w.f.name + ': ' + x.rows.length + ' line(s)' + (x.date ? ' · ' + x.date : '')); });
+    warehouseParseProgress.finish('✅ Merged ' + base.length.toLocaleString() + ' rows');
+    return w_handleFile({ name: names.join(' + ') + ' (merged)', size: 0 }, { rows: base, name: names.join(' + ') + ' — merged in the MT HORECA layout (' + (base.length - added).toLocaleString() + ' MT + ' + added.toLocaleString() + ' Winit lines · Winit quantity = ' + (WINIT_QTY === 'Dmd' ? 'demand' : 'net issue') + ')' });
+  } catch (err) { warehouseParseProgress.error('✘ ' + err.message); w_setStatus('Failed to merge: ' + err.message, 'error'); }
+}
+
+async function w_handleFile(file, pre) {
   if (!hasPerm('uploader')) { w_setStatus('Permission denied.', 'error'); return; }
   w_setStatus('', '');
   warehouseParseProgress.start(`Parsing "${file.name}"...`, 0);
   try {
     warehouseParseProgress.update(1, 3, 'Reading file...');
     await new Promise(r => setTimeout(r, 0));
-    const rows = await parseFileToRows(file);
+    const rows = pre ? pre.rows : await parseFileToRows(file);
     warehouseParseProgress.update(2, 3, `${rows.length.toLocaleString()} rows parsed`);
     await new Promise(r => setTimeout(r, 0));
     if (!rows.length) {
@@ -54,7 +96,7 @@ async function w_handleFile(file) {
 
     const s = $('wFileSummary');
     s.style.display = 'block';
-    s.textContent = `✓ Loaded "${file.name}" — ${rows.length.toLocaleString()} rows, ${warehouseState.parsedHeaders.length} columns.`;
+    s.textContent = `✓ Loaded "${pre ? pre.name : file.name}" — ${rows.length.toLocaleString()} rows, ${warehouseState.parsedHeaders.length} columns.`;
 
     warehouseParseProgress.finish(`✅ Parsed ${rows.length.toLocaleString()} rows`);
     w_setStatus(`✓ File ready. ${rows.length.toLocaleString()} rows · ${warehouseState.parsedHeaders.length} columns.`, 'success');
