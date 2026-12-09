@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 665, v: 'rmpm-history-order', area: 'Warehouse', ic: '📅', t: 'RM & PM item trend: History table in date order (oldest → newest)',
+      d: 'The History table under the item trend now lists the file dates from the smallest to the largest, the same order as the charts and the Excel export.',
+      pts: ['RM & PM analysis → Trend → select an item', 'History is oldest → newest'] },
     { b: 664, v: 'otc-staff-period', area: 'Attendance', ic: '👤', t: 'OT compare: staff card shows the attendance of the period you clicked (A or B)',
       d: 'From the Staff A / Staff B list (and from the source records of Period A or B), opening a staff member now shows his attendance of THAT period — before, it always showed the page dates (Period B). The card title shows the dates, and Excel / Email / Print of the card use the same period.',
       pts: ['OT compare → double-click Staff A', 'Open a name → attendance of Period A', 'Same for Staff B'] },
