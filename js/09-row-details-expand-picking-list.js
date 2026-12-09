@@ -426,6 +426,13 @@ function wFefo_allocate(requests) {
 }
 
 /* ---------- Consolidated picking list ---------- */
+/* item description: the order file's own description column first; the UOM table's text only when it is a real description (not a unit code such as CT / PC / OT) */
+function wPick_desc(r) {
+  try {
+    const gv = r.groupValues || {}; const k = Object.keys(gv).find(x => /desc/i.test(x) && String(gv[x] || '').trim()); if (k) return String(gv[k]).trim();
+    const u = String(wUom_desc(r.sku) || '').trim(); return /^(PC|PCS|CT|CTN|CON|OT|BT|PLT|CRATE|EA)$/i.test(u) ? '' : u;
+  } catch (e) { return ''; }
+}
 function wPick_build(unit) {
   const src = wFefo_getVisibleResults().filter(r => r.batchCode && Number(r.qtyAllocated) > 0);
   const map = new Map(); let noFactor = 0;
@@ -434,7 +441,7 @@ function wPick_build(unit) {
     if (!wFefoState.resultsUomOn) { const fac = wUom_factor(r.sku, r.uom); if (fac == null) { noFactor++; continue; } pcs *= fac; }
     const key = [r.locationCode, r.rackCode, r.storageLocation, r.pltRack, r.pltPos, r.sku, r.batchCode, r.expiryDate].map(v => String(v ?? '')).join('\u0001');
     let e = map.get(key);
-    if (!e) { e = { loc: r.locationCode || '', rc: r.rackCode || '', sl: r.storageLocation || '', rk: r.pltRack || '', ps: r.pltPos || '', sku: r.sku, desc: wUom_desc(r.sku), batch: r.batchCode, exp: r.expiryDate, pcs: 0, groups: new Set() }; map.set(key, e); }
+    if (!e) { e = { loc: r.locationCode || '', rc: r.rackCode || '', sl: r.storageLocation || '', rk: r.pltRack || '', ps: r.pltPos || '', sku: r.sku, desc: wPick_desc(r), batch: r.batchCode, exp: r.expiryDate, pcs: 0, groups: new Set() }; map.set(key, e); }
     e.pcs += pcs; e.groups.add(r.groupKey);
   }
   const rows = Array.from(map.values()).sort((a, b) => String(a.loc).localeCompare(String(b.loc)) || String(a.sku).localeCompare(String(b.sku), undefined, { numeric: true }) || (new Date(a.exp) - new Date(b.exp)) || String(a.batch).localeCompare(String(b.batch)));

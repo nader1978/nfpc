@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 693, v: 'pick-list-desc-fix', area: 'Warehouse', ic: '📋', t: 'Consolidated Picking List: Item_Description column showed the unit (CT / PC) instead of the description',
+      d: 'The Item_Description column of the Consolidated Picking List took its text from the UOM file, where the matched column held the unit code (CT, PC, OT). It now uses the order file\'s own description (e.g. Description 1) and only falls back to the UOM file text when it is a real description.',
+      pts: ['Item_Description = the order file description', 'Unit codes (CT / PC / OT) are never shown as a description'] },
     { b: 692, v: 'fefo-pos-columns-fix', area: 'Warehouse', ic: '📍', t: 'Batch Allocation: Storage_Location, PLT_Position, Rack_Code and Location_Code now load reliably',
       d: 'The batch index now reads the list\'s column definitions and finds Storage_Location, PLT_Rack_Nr and PLT_Position by internal OR display name (and from any row, not only the first 400). The rack master (Store_Racks_Setup_tbl) is loaded first when it was not yet, so Rack_Code, WHs and Location_Code are filled from the Rack_3D_No match. Reload the batch list (Refresh) to see them.',
       pts: ['Columns matched by internal and display name', 'Rack master loaded automatically for Rack_Code', 'Click Refresh on the batch list once after updating'] },
