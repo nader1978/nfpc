@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 668, v: 'stock-count-v2', area: 'Warehouse', ic: '📋', t: 'Stock Count: loading panel, ledger matching fix, full-width KPIs, double-click source',
+      d: 'The Stock Count page now shows a real loading panel (steps + live message) instead of a blank page; the ledger is matched to the counted racks also when the ledger location carries a pallet suffix (e.g. -P3); the KPI cards fill the page width and filter the list when clicked; double-click a line or a SKU opens the count entries and the ledger movements behind the numbers.',
+      pts: ['Loading panel: counts → rack master → ledger → comparing', 'KPIs: click Match / Over / Short / Lines to filter', 'Double-click a rack line or a By SKU row for the source (count entries + ledger movements)', 'Shows how many ledger rows matched the counted racks'] },
     { b: 667, v: 'stock-count-open', area: 'Warehouse', ic: '🔧', t: 'Fix: Stock Count menu item now opens the screen',
       d: 'Clicking Stock Count in the menu did nothing in build 666 (the screen was created after the menu click handlers were bound). It now opens and loads the counts and the ledger.',
       pts: ['Warehouse → Stock Count opens the screen and starts loading'] },
