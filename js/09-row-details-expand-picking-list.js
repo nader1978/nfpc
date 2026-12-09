@@ -625,3 +625,60 @@ $('wPickPrintBtn').addEventListener('click', () => {
   wFefo_setStatus(`🖨 Picking list ${no} opened in a new tab — the number is uploaded with the FEFO rows (map “Document_No” when uploading).`, 'success'); w_logToActivity(`Picking list ${no}`);
 });
 
+
+/* ---------- double-click: SKU → item inventory card · quantity → the data behind it ---------- */
+(function () {
+  const esc = s => escapeHtml(String(s == null ? '' : s)), nf = n => (n === '' || n == null || isNaN(n)) ? '' : Number(n).toLocaleString(undefined, { maximumFractionDigits: 6 });
+  const same = (a, b) => !String(b || '').trim() || String(a || '').trim().toLowerCase() === String(b).trim().toLowerCase();
+  function ov(title, html) {
+    const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+    o.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:min(1250px,100%);width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)"><div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e5e7eb"><h3 style="margin:0;flex:1;font-size:15px">${title}</h3><button type="button" class="secondary small" data-x>✕ Close</button></div><div style="padding:12px 16px;overflow:auto">${html}</div></div>`;
+    o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-x]')) o.remove(); }); document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { o.remove(); document.removeEventListener('keydown', k); } }); document.body.appendChild(o);
+  }
+  const tbl = (head, rows, numCols, foot) => `<div style="overflow:auto"><table class="fefo-table" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${head.map(h => `<th style="text-align:left;padding:5px 8px;background:#f1f5f9;position:sticky;top:0">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => `<td style="padding:4px 8px;border-top:1px solid #eef2f7;${numCols.includes(i) ? 'text-align:right;font-family:monospace' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}${foot || ''}</tbody></table></div>`;
+  /* ledger rows (batch list) that make up one allocation / picking line */
+  function ledgerRows(r) {
+    const arr = (wFefoState.batchIndex && wFefoState.batchIndex.get(String(r.sku || '').trim().toLowerCase())) || [];
+    return arr.filter(b => String(b.batchCode) === String(r.batchCode) && same(b.locationCode, r.locationCode) && same(b.storageLocation, r.storageLocation) && same(b.pltRack, r.pltRack) && same(b.pltPos, r.pltPos));
+  }
+  function stockSource(r, alloc) {
+    const L = ledgerRows(r), tot = L.reduce((a, b) => a + b.qty, 0);
+    const rows = L.map(b => [b._id, String(b._date || '').slice(0, 10), b._type, b._ref, b.batchCode, b.rackCode, b.storageLocation, b.pltRack, b.pltPos, String(b.expiryDate || '').slice(0, 10), b._raw + (b._uom ? ' ' + b._uom : ''), nf(b.qty)]);
+    ov(`📚 Stock source · <b>${esc(r.sku)}</b> · batch <b>${esc(r.batchCode)}</b>`, `<div class="text-sm" style="margin-bottom:8px">${alloc != null ? `Quantity <b>${nf(alloc)}</b> pcs is taken from ` : ''}${L.length} row(s) of the batch list (SKUs_Movements_Batch_tbl) — available <b>${nf(tot)}</b> pcs.</div>` + (rows.length ? tbl(['ID', 'Trans date', 'Type', 'Ref_Nr', 'Batch_Code', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'Expiry', 'Qty_Bal (as stored)', 'Qty (pcs)'], rows, [10, 11], `<tr style="font-weight:700;background:#f1f5f9"><td colspan="11">Total</td><td style="text-align:right;font-family:monospace;padding:4px 8px">${nf(tot)}</td></tr>`) : '<div class="text-sm">No batch-list rows found for this line.</div>'));
+  }
+  function orderSource(r) {
+    let g = null; try { g = (w_computeGroups() || []).find(x => x.key === r.groupKey); } catch (e) { }
+    if (!g) { ov(`📄 Order lines · <b>${esc(r.sku)}</b>`, '<div class="text-sm">The order-file lines of this row are not available (re-run the allocation).</div>'); return; }
+    const cols = Object.keys(g.rows[0] || {}).filter(k => !k.startsWith('_'));
+    ov(`📄 Order-file lines · <b>${esc(r.sku)}</b> · ${g.rows.length} line(s) = requested ${nf(r.qty)}${r.origDisplay ? ' (' + esc(r.origDisplay) + ')' : ''}`, tbl(cols, g.rows.map(x => cols.map(c => x[c])), []));
+  }
+  function pickSource(e) {
+    const k = x => [x.locationCode, x.rackCode, x.storageLocation, x.pltRack, x.pltPos, x.sku, x.batchCode, x.expiryDate].map(v => String(v ?? '')).join('\u0001');
+    const key = [e.loc, e.rc, e.sl, e.rk, e.ps, e.sku, e.batch, e.exp].map(v => String(v ?? '')).join('\u0001');
+    const A = wFefo_getVisibleResults().filter(r => r.batchCode && Number(r.qtyAllocated) > 0 && k(r) === key);
+    const tot = A.reduce((a, r) => a + Number(r.qtyAllocated), 0);
+    const L = ledgerRows({ sku: e.sku, batchCode: e.batch, locationCode: e.loc, storageLocation: e.sl, pltRack: e.rk, pltPos: e.ps });
+    ov(`📋 Picking line source · <b>${esc(e.sku)}</b> · batch <b>${esc(e.batch)}</b>`,
+      `<div class="text-sm" style="margin:0 0 6px"><b>Order lines allocated to this pick line</b> (${A.length})</div>` +
+      tbl(['Order group', 'Requested', 'Allocated (pcs)', 'Status'], A.map(r => [r.groupDisplay, nf(r.qty) + (r.origDisplay ? ' · ' + r.origDisplay : ''), nf(r.qtyAllocated), r.status]), [1, 2], `<tr style="font-weight:700;background:#f1f5f9"><td>Total</td><td></td><td style="text-align:right;font-family:monospace;padding:4px 8px">${nf(tot)}</td><td></td></tr>`) +
+      `<div class="text-sm" style="margin:14px 0 6px"><b>Stock rows it is taken from</b> (${L.length}) — batch list SKUs_Movements_Batch_tbl</div>` +
+      (L.length ? tbl(['ID', 'Trans date', 'Type', 'Ref_Nr', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'Qty (pcs)'], L.map(b => [b._id, String(b._date || '').slice(0, 10), b._type, b._ref, b.rackCode, b.storageLocation, b.pltRack, b.pltPos, nf(b.qty)]), [8]) : '<div class="text-sm">No batch-list rows found.</div>'));
+  }
+  document.addEventListener('dblclick', e => {
+    const t = e.target; if (!t.closest || t.closest('input,button,select,textarea')) return;
+    const rt = t.closest('#wFefoResultsBody td[data-c]');
+    if (rt) {
+      const r = wFefoState.filteredResults[+rt.parentElement.dataset.ri]; if (!r) return; const c = rt.dataset.c;
+      if (c === 'sku') { e.stopPropagation(); e.preventDefault(); if (window.STC && STC.itemCard) STC.itemCard(r.sku); return; }
+      if (c === 'qty' || c === 'origDisplay') { e.stopPropagation(); e.preventDefault(); orderSource(r); return; }
+      if (c === 'qtyAllocated' || c === 'qtyRemaining') { e.stopPropagation(); e.preventDefault(); if (c === 'qtyAllocated' && r.batchCode) stockSource(r, r.qtyAllocated); else if (c === 'qtyRemaining') orderSource(r); return; }
+      return;
+    }
+    const pt = t.closest('#wPickBody td'); if (!pt || !pt.parentElement.parentElement) return;
+    const tr = pt.parentElement, idx = tr.rowIndex - 1, unit = ($('wPickUnit') || {}).value; let T; try { T = wPick_table(unit); } catch (x) { return; } const e0 = T.rows[idx]; if (!e0) return;
+    const col = pt.cellIndex;
+    if (col === 5) { e.stopPropagation(); e.preventDefault(); if (window.STC && STC.itemCard) STC.itemCard(e0.sku); return; }
+    if (col >= 9 && col <= (unit === 'pallet' ? 12 : 11)) { e.stopPropagation(); e.preventDefault(); pickSource(e0); }
+  }, true);
+  document.addEventListener('mouseover', e => { const td = e.target.closest && e.target.closest('#wFefoResultsBody td[data-c], #wPickBody td'); if (!td) return; const c = td.dataset.c, ok = c ? (c === 'sku' || c === 'qty' || c === 'origDisplay' || c === 'qtyAllocated' || c === 'qtyRemaining') : (td.cellIndex === 5 || td.cellIndex >= 9 && td.cellIndex <= 12); td.style.cursor = ok ? 'pointer' : ''; if (ok && !td.title) td.title = (c === 'sku' || td.cellIndex === 5) ? 'Double-click: item inventory card' : 'Double-click: show the data behind this quantity'; });
+})();

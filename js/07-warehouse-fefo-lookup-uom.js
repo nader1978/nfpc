@@ -353,6 +353,7 @@ async function wFefo_loadBatchIndex(force = false) {
   const rackFull = (loc, sto, rk, pos) => { try { if (typeof srkFind === 'function') { const k = loc && srkFind(loc); if (k) return { code: k.code, loc: k.loc || '' }; } if (typeof SRK === 'undefined' || !SRK.ok || !rk) return null; const a = d3(rk); if (a.length < 3) return null; let best = null; for (const r of SRK.rows) { const b = d3(r.r3d); if (b.length < 3) continue; const n = Math.min(a.length, b.length); let ok = true; for (let x = 0; x < n; x++) if (a[x] !== b[x]) { ok = false; break; } if (!ok) continue; const sameSto = !sto || nzs(r.loc) === nzs(sto); const sc = (sameSto ? 2 : 0) + (a.length === b.length ? 1 : 0); if (sto && !sameSto) continue; if (!best || sc > best.sc) best = { sc, code: r.code, loc: r.loc || '' }; } return best ? { code: best.code, loc: best.loc } : null; } catch (e) { return null; } };
   const posOf = (p) => String(p || '').replace(/\D/g, '');
   const STO_COL = pickK(/^storagelocation$/) || pickK(/^storageloc/) || pickK(/^storage/), RK_COL = pickK(/^pltracknr$|^rack3dno$|^rack3d$/) || pickK(/^pltrack/) || pickK(/^rack3d/), POS_COL = pickK(/^pltposition$|^pltpos$/) || pickK(/^pltpos/); try { console.info('[FEFO] position columns →', STO_COL, RK_COL, POS_COL, '· list columns:', [...sKeys].join(', ')); } catch (e) { }
+  const REF_COL = pickK(/^refnr$/), TT_COL = pickK(/^transtype$/), TD_COL = pickK(/^transdate$/);
   const sv0 = (f, c) => c && f[c] != null && typeof f[c] !== 'object' ? String(f[c]).trim() : (c && f[c] && typeof f[c] === 'object' ? String(f[c].LookupValue || f[c].Value || f[c].Title || '').trim() : '');
   /* per-row safety net: when the picked column is empty on this row, look for any column of THIS row that has the same normalised name */
   const RX = { sto: /^storageloc/, rk: /^pltrack|^rack3d/, pos: /^pltpos/ }, COLS = { sto: STO_COL, rk: RK_COL, pos: POS_COL };
@@ -395,6 +396,7 @@ async function wFefo_loadBatchIndex(force = false) {
       prodDate: prod || null,
       expiryDate: exp || null,
       qty: effQty,
+      _id: it.id || f.id || '', _ref: sv0(f, REF_COL), _type: sv0(f, TT_COL), _date: sv0(f, TD_COL), _raw: qty, _uom: String(uom || ''),
       _expMs: exp ? new Date(exp).getTime() : Number.POSITIVE_INFINITY,
     });
   }

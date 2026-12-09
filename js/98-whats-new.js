@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 695, v: 'fefo-dblclick-sources', area: 'Warehouse', ic: '🖱', t: 'Batch Allocation + Picking List: double-click the SKU for the item card, a quantity for the data behind it',
+      d: 'In the FEFO results table and the Consolidated Picking List, double-click an item code to open the item inventory card (stock by rack / batch, movements, counts). Double-click a quantity to see where it comes from: Qty Requested opens the order-file lines of that row; Qty Allocated and the picking quantities open the batch-list (SKUs_Movements_Batch_tbl) rows — ID, date, type, Ref_Nr, rack, storage location, position, qty — with totals, plus the order lines allocated to the picking line.',
+      pts: ['Double-click SKU → item inventory card', 'Double-click Qty Requested → order-file lines', 'Double-click Qty Allocated / pick qty → ledger rows behind it'] },
     { b: 694, v: 'fefo-pos-per-row', area: 'Warehouse', ic: '📍', t: 'Batch Allocation: position columns are now read per row',
       d: 'Storage_Location, PLT_Rack_Nr and PLT_Position are looked up on every ledger row (not from a sample of the first rows), so rows that have them are never shown blank. Lookup and person-type values are read too.',
       pts: ['Per-row column lookup', 'Refresh the batch list once after updating'] },

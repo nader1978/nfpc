@@ -458,6 +458,7 @@ function wFefo_renderResults() {
     }).join('');
     return `<tr class="${trCls}${xf ? ' exp-row-near' : ''}">${cells}</tr>`;
   }).join('');
+  try { [...body.rows].forEach((tr, i) => { tr.dataset.ri = i; [...tr.cells].forEach((td, j) => { if (cols[j]) td.dataset.c = cols[j].key; }); }); } catch (e) { }
   wrap.style.display = 'block';
 }
 
