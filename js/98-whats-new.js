@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 679, v: 'adjustment-3d', area: 'Warehouse', ic: '🧊', t: 'Stock Count adjustments now show in the 3D warehouse and the rack balances',
+      d: 'The 3D warehouse and the warehouse map place stock by the rack in each movement row. Stock-count adjustments carried only the store name, so the counted stock (for example aisle 4117-A3) was not drawn. Adjustments are now posted on the rack itself, and duplicate / negative corrections on the same rack position as the entry they correct. The 📍 Repair button fixes the rows already posted.',
+      pts: ['SCADJ rows: Storage_Location = the counted rack', 'ADJDUP / ADJNEG: same store / rack / pallet position as the source entry', '📍 Repair location of adjustment rows also repairs the rack position, then press Reload in the 3D warehouse'] },
     { b: 678, v: 'adjustment-location-id', area: 'Warehouse', ic: '📍', t: 'Stock Count: adjustments are now visible to the users of their location',
       d: 'Users of one location only see ledger rows that carry their Location ID. Adjustment entries were posted without one, so the user saw the original variance while the admin saw a match. New adjustments are stamped with the Location ID (of the rack / store, or of the entry they correct) and a new admin button adds it to the rows already posted.',
       pts: ['New: 📍 Repair location of adjustment rows (Adjustments posted tab, admin)', 'Apply adjustment / Execute adjustment entry stamp Location_ID automatically'] },
