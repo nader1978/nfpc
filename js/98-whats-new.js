@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 684, v: 'stc-all-columns', area: 'Warehouse', ic: '🧊', t: 'Stock Count: all the columns of the count table + Rack 3D number and pallet position in the ledger',
+      d: 'The Compare table now shows the Rack 3D no., Warehouse, Area, Plt Pos, Prod date, Expiry, Counted at and Remarks of the stock-count lines (also in the CSV). New adjustments are saved to SKUs_Movements_Batch_tbl like normal movement rows: Storage_Location = the store, PLT_Rack_Nr = the Rack 3D number and PLT_Position = the pallet position of the count (else 1, 2, 3 per rack). 📍 Repair writes the same into the adjustment rows already posted.',
+      pts: ['Compare table + CSV: all count-table columns', 'Ledger rows: Rack 3D no. and Plt Pos filled', 'Run 📍 Repair once for the rows already posted'] },
     { b: 683, v: 'add-count-adjust', area: 'Warehouse', ic: '➕', t: 'Stock Count: ➕ Add / adjust — append a count line or adjust any quantity (admin)',
       d: 'A new admin button next to Apply adjustment. Add a count line appends a counted quantity (rack, SKU, batch, qty, UoM) to the stock count of the selected date and can post the adjustment in the same step. Adjust by quantity adds or reduces any quantity in the ledger with a reason. Ticking one line first pre-fills rack, SKU and batch.',
       pts: ['Rack and SKU are validated against the rack master and the item master', 'Entries carry the Location ID, rack, Qty_Bal like the other adjustments', 'Reason / approval reference is required'] },
