@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 694, v: 'fefo-pos-per-row', area: 'Warehouse', ic: '📍', t: 'Batch Allocation: position columns are now read per row',
+      d: 'Storage_Location, PLT_Rack_Nr and PLT_Position are looked up on every ledger row (not from a sample of the first rows), so rows that have them are never shown blank. Lookup and person-type values are read too.',
+      pts: ['Per-row column lookup', 'Refresh the batch list once after updating'] },
     { b: 693, v: 'pick-list-desc-fix', area: 'Warehouse', ic: '📋', t: 'Consolidated Picking List: Item_Description column showed the unit (CT / PC) instead of the description',
       d: 'The Item_Description column of the Consolidated Picking List took its text from the UOM file, where the matched column held the unit code (CT, PC, OT). It now uses the order file\'s own description (e.g. Description 1) and only falls back to the UOM file text when it is a real description.',
       pts: ['Item_Description = the order file description', 'Unit codes (CT / PC / OT) are never shown as a description'] },

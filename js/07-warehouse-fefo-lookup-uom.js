@@ -353,7 +353,10 @@ async function wFefo_loadBatchIndex(force = false) {
   const rackFull = (loc, sto, rk, pos) => { try { if (typeof srkFind === 'function') { const k = loc && srkFind(loc); if (k) return { code: k.code, loc: k.loc || '' }; } if (typeof SRK === 'undefined' || !SRK.ok || !rk) return null; const a = d3(rk); if (a.length < 3) return null; let best = null; for (const r of SRK.rows) { const b = d3(r.r3d); if (b.length < 3) continue; const n = Math.min(a.length, b.length); let ok = true; for (let x = 0; x < n; x++) if (a[x] !== b[x]) { ok = false; break; } if (!ok) continue; const sameSto = !sto || nzs(r.loc) === nzs(sto); const sc = (sameSto ? 2 : 0) + (a.length === b.length ? 1 : 0); if (sto && !sameSto) continue; if (!best || sc > best.sc) best = { sc, code: r.code, loc: r.loc || '' }; } return best ? { code: best.code, loc: best.loc } : null; } catch (e) { return null; } };
   const posOf = (p) => String(p || '').replace(/\D/g, '');
   const STO_COL = pickK(/^storagelocation$/) || pickK(/^storageloc/) || pickK(/^storage/), RK_COL = pickK(/^pltracknr$|^rack3dno$|^rack3d$/) || pickK(/^pltrack/) || pickK(/^rack3d/), POS_COL = pickK(/^pltposition$|^pltpos$/) || pickK(/^pltpos/); try { console.info('[FEFO] position columns →', STO_COL, RK_COL, POS_COL, '· list columns:', [...sKeys].join(', ')); } catch (e) { }
-  const sv = (f, c) => c && f[c] != null ? String(f[c]).trim() : '';
+  const sv0 = (f, c) => c && f[c] != null && typeof f[c] !== 'object' ? String(f[c]).trim() : (c && f[c] && typeof f[c] === 'object' ? String(f[c].LookupValue || f[c].Value || f[c].Title || '').trim() : '');
+  /* per-row safety net: when the picked column is empty on this row, look for any column of THIS row that has the same normalised name */
+  const RX = { sto: /^storageloc/, rk: /^pltrack|^rack3d/, pos: /^pltpos/ }, COLS = { sto: STO_COL, rk: RK_COL, pos: POS_COL };
+  const sv = (f, c) => { let v = sv0(f, c); if (v) return v; const t = c === STO_COL ? 'sto' : c === RK_COL ? 'rk' : c === POS_COL ? 'pos' : ''; if (!t) return v; const k = Object.keys(f).find(k => RX[t].test(nk(k)) && k !== c && sv0(f, k)); return k ? sv0(f, k) : ''; };
   for (const it of items) {
     const f = it.fields || {};
     const sku  = f[SKU_COL];
