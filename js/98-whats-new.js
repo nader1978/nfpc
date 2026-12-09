@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 673, v: 'item-card-style-fix', area: 'Warehouse', ic: '🔧', t: 'Fix: item card window opened without its design (huge logo, plain table)',
+      d: 'The Inventory items card opened from Stock Count (double-click on a SKU) appeared unstyled because the window design was only loaded when Master data was opened from its own menu. The window now loads its design itself, wherever it is opened from.',
+      pts: ['Item card opened from Stock Count / other screens now looks the same as from Master data'] },
     { b: 672, v: 'item-card-history', area: 'Warehouse', ic: '📜', t: 'Item card: Movements history and Count history tabs',
       d: 'The Inventory items card (Master data, and the double-click from Stock Count → Negative stock) now has three tabs: Details, 📜 Movements history (every ledger movement of the item with the running balance) and 📋 Count history (every stock count line of the last 400 days with the ledger balance of the same rack / batch and the variance).',
       pts: ['Movements history: date, type, reference, rack, batch, in / out, running balance, user', 'Count history: count date, rack, batch, counted qty, ledger balance on that day, variance, counted by', 'Respects the user\'s location scope'] },

@@ -62,6 +62,7 @@
 
   /* ---------- the pop-up window ---------- */
   function open(k, opt) {
+    if (!ready) { ready = true; init(); }   /* the window styles are added once — also when the window is opened from another screen (Stock Count item card …) */
     opt = opt || {}; const e = ENT.find(x => x.k === k); if (!e) return; if (!canOpen(k)) return sectionToast('“' + e.t + '” is not enabled for your user — ask the administrator (Admin Console → Module access).', 'warn');
     const W = { e, cols: [], items: [], q: opt.q || '', sort: null, show: 300, st: 'act', sel: null, prefill: opt.prefill || null, id: 'md' + (++zc) }, z = 2147482900 + zc * 4;
     const ov = document.createElement('div'); ov.className = 'md-ov'; ov.dataset.nohc = '1'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:18px'; ov.style.setProperty('z-index', z, 'important');
