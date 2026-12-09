@@ -350,6 +350,7 @@ const VIEW_META = {
   fla: { title: 'Forklift Activity', sub: 'Start / end activities of the forklift operators — by unit, by operator, units × dates and idle units' },
   tt: { title: 'Team Tasks', sub: 'Assign, monitor and update team tasks from the Power App — on-time delivery KPIs' },
   opa: { title: 'Oasis Production Daily', sub: 'Daily analysis of the Oasis AUH Daily Report — efficiency, production, rejection, stoppages, trends and repeating issues' },
+  stc: { title: 'Stock Count', sub: 'Physical stock count compared with the ledger balance — variance per rack / SKU / batch, with admin-only adjustment' },
   fle: { title: 'Forklift Energy', sub: 'Fuel, LPG and battery consumption of the forklifts — by forklift, by month, records and exceptions (FLO_LGV_Usage_tbl)' },
   flr: { title: 'Forklift Receiving', sub: 'Units received / parked in the mobile app — condition reported by the users and what changed since the previous inspection' },
   rkst: { title: 'Rack Setup', sub: 'Create lanes, add / edit / delete racks of the warehouse locations (administrator)' },

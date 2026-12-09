@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 666, v: 'stock-count', area: 'Warehouse', ic: '📋', t: 'NEW Stock Count: counted quantity vs the ledger balance, with admin adjustment',
+      d: 'A new screen compares the physical stock count made on the mobile app with the balance of the movement ledger, rack by rack, SKU by SKU and batch by batch. An administrator can post the variance to the ledger.',
+      pts: ['Warehouse → Stock Count → pick the count date (ledger balance as of that day, or live)', 'Status: Match / Over / Short / Not in ledger / Not counted · double-click a line for the count entries and ledger movements', 'Admin only: tick lines → Apply adjustment → reason → one ledger movement per line (dated on the count date, ref SCADJ-date-rack); the next compare shows 0 variance so nothing is posted twice', 'By SKU totals, adjustments history tab and CSV export'] },
     { b: 665, v: 'rmpm-history-order', area: 'Warehouse', ic: '📅', t: 'RM & PM item trend: History table in date order (oldest → newest)',
       d: 'The History table under the item trend now lists the file dates from the smallest to the largest, the same order as the charts and the Excel export.',
       pts: ['RM & PM analysis → Trend → select an item', 'History is oldest → newest'] },
