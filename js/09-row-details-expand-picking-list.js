@@ -432,9 +432,9 @@ function wPick_build(unit) {
   for (const r of src) {
     let pcs = Number(r.qtyAllocated);
     if (!wFefoState.resultsUomOn) { const fac = wUom_factor(r.sku, r.uom); if (fac == null) { noFactor++; continue; } pcs *= fac; }
-    const key = [r.locationCode, r.sku, r.batchCode, r.expiryDate].map(v => String(v ?? '')).join('\u0001');
+    const key = [r.locationCode, r.rackCode, r.storageLocation, r.pltRack, r.pltPos, r.sku, r.batchCode, r.expiryDate].map(v => String(v ?? '')).join('\u0001');
     let e = map.get(key);
-    if (!e) { e = { loc: r.locationCode || '', sku: r.sku, desc: wUom_desc(r.sku), batch: r.batchCode, exp: r.expiryDate, pcs: 0, groups: new Set() }; map.set(key, e); }
+    if (!e) { e = { loc: r.locationCode || '', rc: r.rackCode || '', sl: r.storageLocation || '', rk: r.pltRack || '', ps: r.pltPos || '', sku: r.sku, desc: wUom_desc(r.sku), batch: r.batchCode, exp: r.expiryDate, pcs: 0, groups: new Set() }; map.set(key, e); }
     e.pcs += pcs; e.groups.add(r.groupKey);
   }
   const rows = Array.from(map.values()).sort((a, b) => String(a.loc).localeCompare(String(b.loc)) || String(a.sku).localeCompare(String(b.sku), undefined, { numeric: true }) || (new Date(a.exp) - new Date(b.exp)) || String(a.batch).localeCompare(String(b.batch)));
@@ -450,10 +450,10 @@ function wPick_build(unit) {
 function wPick_table(unit) {
   const { rows, noFactor } = wPick_build(unit), pal = unit === 'pallet';
   const fmtDate = d => { if (!d) return ''; const dt = new Date(d); return isNaN(dt.getTime()) ? String(d) : dt.toISOString().slice(0, 10); };
-  const headers = ['Location_Code', 'SKU', 'Item_Description', 'Batch_Code', 'Expiry_Date', 'Total Pcs', ...(pal ? ['Pallets'] : []), 'Cartons', 'Loose Pcs', 'Pcs / Carton', ...(pal ? ['Pcs / Pallet'] : []), 'Order Groups', 'Note'];
-  const data = rows.map(e => [e.loc, e.sku, e.desc || '', e.batch, fmtDate(e.exp), e.pcs, ...(pal ? [e.pallets] : []), e.cartons, e.loose, e.cartonPcs ?? '', ...(pal ? [e.palletPcs ?? ''] : []), e.groupCount, e.note.join(', ')]);
+  const headers = ['Location_Code', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'SKU', 'Item_Description', 'Batch_Code', 'Expiry_Date', 'Total Pcs', ...(pal ? ['Pallets'] : []), 'Cartons', 'Loose Pcs', 'Pcs / Carton', ...(pal ? ['Pcs / Pallet'] : []), 'Order Groups', 'Note'];
+  const data = rows.map(e => [e.loc, e.rc, e.sl, e.rk, e.ps, e.sku, e.desc || '', e.batch, fmtDate(e.exp), e.pcs, ...(pal ? [e.pallets] : []), e.cartons, e.loose, e.cartonPcs ?? '', ...(pal ? [e.palletPcs ?? ''] : []), e.groupCount, e.note.join(', ')]);
   const sum = i => data.reduce((t, r) => t + (Number(r[i]) || 0), 0);
-  const totals = ['TOTAL', '', '', '', '', sum(5), ...(pal ? [sum(6)] : []), sum(pal ? 7 : 6), sum(pal ? 8 : 7), '', ...(pal ? [''] : []), '', ''];
+  const totals = ['TOTAL', '', '', '', '', '', '', '', '', sum(9), ...(pal ? [sum(10)] : []), sum(pal ? 11 : 10), sum(pal ? 12 : 11), '', ...(pal ? [''] : []), '', ''];
   return { headers, data, totals, noFactor, rows };
 }
 function wPick_render() {
@@ -462,7 +462,7 @@ function wPick_render() {
   const fmt = v => (typeof v === 'number') ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : escapeHtml(String(v ?? ''));
   $('wPickHead').innerHTML = '<tr>' + t.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '</tr>';
   let nearN = 0;
-  $('wPickBody').innerHTML = t.data.map((r, ri) => { const xf = wExp_flag(t.rows[ri] && t.rows[ri].exp); if (xf) nearN++; return `<tr class="${xf ? 'exp-row-near' : ''}">${r.map((v, i) => { const xc = xf && (i === 1 || i === 4) ? (xf.expired ? 'exp-expired' : 'exp-near') : ''; const tag = xf && i === 4 ? `<span class="exp-tag ${xf.expired ? 'exp' : ''}">${escapeHtml(xf.label)}</span>` : ''; return `<td class="${typeof v === 'number' ? 'fefo-num' : ''} ${xc}">${fmt(v)}${tag}</td>`; }).join('')}</tr>`; }).join('') +
+  $('wPickBody').innerHTML = t.data.map((r, ri) => { const xf = wExp_flag(t.rows[ri] && t.rows[ri].exp); if (xf) nearN++; return `<tr class="${xf ? 'exp-row-near' : ''}">${r.map((v, i) => { const xc = xf && (i === 5 || i === 8) ? (xf.expired ? 'exp-expired' : 'exp-near') : ''; const tag = xf && i === 8 ? `<span class="exp-tag ${xf.expired ? 'exp' : ''}">${escapeHtml(xf.label)}</span>` : ''; return `<td class="${typeof v === 'number' ? 'fefo-num' : ''} ${xc}">${fmt(v)}${tag}</td>`; }).join('')}</tr>`; }).join('') +
     (t.data.length ? `<tr style="font-weight:700;background:var(--gray-100);">${t.totals.map(v => `<td class="${typeof v === 'number' ? 'fefo-num' : ''}">${fmt(v)}</td>`).join('')}</tr>` : '');
   const scope = wFefo_getFilterSummary() ? ' (visible/filtered rows only)' : '';
   $('wPickInfo').textContent = `${t.data.length} picking line(s) consolidated by Location + SKU + Batch across all order groups${scope}.` + (nearN ? ` ⏳ ${nearN} line(s) expire within ${wExp_limit()} days (highlighted).` : '') + (t.noFactor ? ` ⚠ ${t.noFactor} allocation row(s) skipped: no UOM factor.` : '');

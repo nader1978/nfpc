@@ -81,7 +81,7 @@ function wFefo_buildTableData() {
   const headers = [
     ...groupCols,
     'SKU', 'UOM', ...(wFefoState.resultsUomOn ? ['Ordered (Original UOM)'] : []), ...(wFefoState.results.some(r => r.grPcs) ? ['Good Return Pcs'] : []), 'Qty Requested',
-    'Batch_Code', 'WHs_Code', 'Location_Code', 'Prod_Date', 'Expiry_Date',
+    'Batch_Code', 'WHs_Code', 'Location_Code', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'Prod_Date', 'Expiry_Date',
     'Qty Allocated', 'Qty Remaining', 'Status',
   ];
   const fmtDate = (d) => { if (!d) return ''; const dt = new Date(d); return isNaN(dt.getTime()) ? String(d) : dt.toISOString().slice(0, 10); };
@@ -90,7 +90,7 @@ function wFefo_buildTableData() {
   const rows = src.map(r => [
     ...groupCols.map(c => r.groupValues[c] ?? ''),
     r.sku ?? '', r.uom ?? '', ...(wFefoState.resultsUomOn ? [r.origDisplay ?? ''] : []), ...(wFefoState.results.some(r2 => r2.grPcs) ? [r.grPcs ?? 0] : []), r.qty ?? '',
-    r.batchCode ?? '', rkWhs(r.locationCode), r.locationCode ?? '', fmtDate(r.prodDate), fmtDate(r.expiryDate),
+    r.batchCode ?? '', rkWhs(r.locationCode), r.locationCode ?? '', r.rackCode ?? '', r.storageLocation ?? '', r.pltRack ?? '', r.pltPos ?? '', fmtDate(r.prodDate), fmtDate(r.expiryDate),
     r.qtyAllocated ?? '', r.qtyRemaining ?? 0, r.status ?? '',
   ]);
   return { headers, rows };
@@ -178,6 +178,10 @@ function wFefo_getOutputFields() {
     { key: 'batchCode', label: 'Batch_Code', alias: 'Batch_Code' },
     { key: 'whsCode', label: 'WHs_Code', alias: 'WHs_Code' },
     { key: 'locationCode', label: 'Location_Code', alias: 'Location_Code' },
+    { key: 'rackCode', label: 'Rack_Code', alias: 'Rack_Code' },
+    { key: 'storageLocation', label: 'Storage_Location', alias: 'Storage_Location' },
+    { key: 'pltRack', label: 'PLT_Rack_Nr (Rack 3D no.)', alias: ['PLT_Rack_Nr', 'Rack_3D_No'] },
+    { key: 'pltPos', label: 'PLT_Position', alias: 'PLT_Position' },
     { key: 'prodDate', label: 'Prod_Date', alias: 'Prod_Date' },
     { key: 'expiryDate', label: 'Expiry_Date', alias: 'Expiry_Date' },
     { key: 'qtyAllocated', label: 'Qty Allocated', alias: 'Qty_Allocated' },

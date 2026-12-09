@@ -339,6 +339,13 @@ async function wFefo_loadBatchIndex(force = false) {
   let skipped = 0;
   let skippedNoSku = 0, skippedNoUom = 0, skippedNoBatch = 0, skippedNoQty = 0;
   const sampleSkipped = [];
+  /* optional position columns of the batch list: Storage_Location · PLT_Rack_Nr (Rack 3D no.) · PLT_Position */
+  const sKeys = new Set(); items.slice(0, 400).forEach(it => Object.keys(it.fields || {}).forEach(k => sKeys.add(k)));
+  const pickK = re => [...sKeys].find(k => re.test(k.replace(/_x0020_/gi, '').replace(/[^a-z0-9]/gi, '').toLowerCase()));
+  /* rack code of the position: Location_Code when it is a rack, else store + Rack 3D no. (+ position) through the rack master */
+  const nzs = v => String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const rackOf = (loc, sto, rk, pos) => { try { if (typeof srkFind === 'function') { const k = loc && srkFind(loc); if (k) return k.code; } if (typeof SRK === 'undefined' || !SRK.ok || !sto || !rk) return ''; const m = String(rk).match(/(\d+)\D+(\d+)\D+(\d+)/); if (!m) return ''; const key = [m[1], m[2], m[3]].map(Number).join('-'); let hit = ''; for (const r of SRK.rows) { if (nzs(r.loc) !== nzs(sto)) continue; const q = String(r.r3d || '').match(/(\d+)\D+(\d+)\D+(\d+)(?:\D+(\d+))?/); if (!q || [q[1], q[2], q[3]].map(Number).join('-') !== key) continue; if (+r.cap > 1 || q[4] == null) return r.code; if (+q[4] === +pos) hit = r.code; } return hit; } catch (e) { return ''; } };
+  const STO_COL = pickK(/^storagelocation$/), RK_COL = pickK(/^pltracknr$|^rack3dno$|^rack3d$/), POS_COL = pickK(/^pltposition$|^pltpos$/), sv = (f, c) => c && f[c] != null ? String(f[c]).trim() : '';
   for (const it of items) {
     const f = it.fields || {};
     const sku  = f[SKU_COL];
@@ -372,6 +379,7 @@ async function wFefo_loadBatchIndex(force = false) {
     idx.get(key).push({
       batchCode: String(bc),
       locationCode: loc ? String(loc).trim() : '',
+      storageLocation: sv(f, STO_COL), pltRack: sv(f, RK_COL), pltPos: sv(f, POS_COL), rackCode: rackOf(loc ? String(loc).trim() : '', sv(f, STO_COL), sv(f, RK_COL), sv(f, POS_COL)),
       prodDate: prod || null,
       expiryDate: exp || null,
       qty: effQty,

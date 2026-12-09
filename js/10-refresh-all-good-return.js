@@ -464,6 +464,7 @@ function wFefo_allocateCore(requests) {
       allocations.push({
         batchCode: b.batchCode,
         locationCode: b.locationCode || '',
+        storageLocation: b.storageLocation || '', pltRack: b.pltRack || '', pltPos: b.pltPos || '', rackCode: b.rackCode || '',
         prodDate: b.prodDate,
         expiryDate: b.expiryDate,
         qtyAllocated: take,
@@ -497,6 +498,7 @@ function wFefo_allocateCore(requests) {
         splitIndex: i + 1,
         splitTotal: allocations.length,
         batchCode: a.batchCode,
+        storageLocation: a.storageLocation, pltRack: a.pltRack, pltPos: a.pltPos, rackCode: a.rackCode,
         prodDate: a.prodDate,
         expiryDate: a.expiryDate,
         qtyAllocated: a.qtyAllocated,
