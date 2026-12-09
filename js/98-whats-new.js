@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 674, v: 'adjustment-entry', area: 'Warehouse', ic: '⚙', t: 'Duplicates & negatives: Execute adjustment entry (no delete) · item card with stock + history · balance in the negative-stock list',
+      d: 'The Delete option is replaced by Execute adjustment entry: for every ticked finding an offsetting movement is posted to the ledger, so the effect of a duplicated entry is waived out (reversed) and a negative balance is lifted to zero, while the original rows stay in the history. Double-click a SKU in the Negative stock list now opens an item card (stock by rack / batch, movements history, count history), and the list shows the stock balance of each SKU.',
+      pts: ['🧹 Duplicates & negatives → tick → ⚙ Execute adjustment entry (reason required) — nothing is deleted', 'Duplicate: the extra entry is reversed (ref ADJDUP-id); already-adjusted duplicates are not listed again', 'Negative: a receipt lifts the lowest balance to zero (ref ADJNEG-id)', '⛔ Negative stock list: Stock balance column + “Negative balance only” filter', 'Item card (double-click a SKU): 📦 Stock by rack / batch · 📜 Movements history · 📋 Count history'] },
     { b: 673, v: 'item-card-style-fix', area: 'Warehouse', ic: '🔧', t: 'Fix: item card window opened without its design (huge logo, plain table)',
       d: 'The Inventory items card opened from Stock Count (double-click on a SKU) appeared unstyled because the window design was only loaded when Master data was opened from its own menu. The window now loads its design itself, wherever it is opened from.',
       pts: ['Item card opened from Stock Count / other screens now looks the same as from Master data'] },
