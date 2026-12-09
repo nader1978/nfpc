@@ -168,8 +168,7 @@
       for (const x of specs) { const k = typeof srkFind === 'function' ? srkFind(x.rack) : null;
         const F = { Trans_Date: x.date, SKU_Code: x.sku, SKU_Dtls: x.desc, Batch_Code: x.batch, Qty_Rcvd: x.inn ? x.q : 0, Qty_Rlsd: x.inn ? 0 : x.q, Prod_Date: x.prod || undefined, Expiry_Date: x.exp || undefined, UOM_Desc: 'PC', UOM_Base: '1', User_Name: me, Ref_Nr: x.ref, Action_TimeStamp: ts, Trans_Type: ADJ, Recevied_Trl_Nr: 'Adjustment entry',
           Location_Code: k ? k.code : x.rack, Storage_Location: k ? k.loc || '' : '', Move_Mode: 'Bulk', Remarks: 'Adjustment entry · ' + x.note + ' · ' + reason };
-        Object.keys(F).forEach(y => { if (F[y] === undefined || F[y] === '' && y !== 'Batch_Code' && !/^Qty_/.test(y)) delete F[y]; if (T && y in F && !T[y]) delete F[y]; });
-        prog('Posting ' + (ok + 1) + ' of ' + specs.length + ' — ' + x.sku + ' · ' + x.rack); await createItem(ids.siteId, ids.listId, F, token); ok++; } return { ok }; }
+        prog('Posting ' + (ok + 1) + ' of ' + specs.length + ' — ' + x.sku + ' · ' + x.rack); await createItem(ids.siteId, ids.listId, await fitFields(ids.listId, F), token); ok++; } return { ok }; }
     catch (e) { return { ok, err: e.message }; } }
   async function dupAdjust() { const L = (DP.rows || []).filter(x => DP.sel.has(x.id)); if (!L.length) return; if (!(typeof isAdmin === 'function' && isAdmin())) return toast0('Only administrators can execute adjustment entries.');
     const sp = L.map(adjSpec), net = sp.reduce((a, x) => a + (x.inn ? x.q : -x.q), 0);
@@ -195,6 +194,11 @@
       <h4>Count entries (${dmy(S.f.date)})</h4><div class="stc-w"><table class="stc-t"><thead><tr><th>Date</th><th>Rack</th><th>Batch</th><th class="n">Qty</th><th>Remarks</th><th>By</th><th>Time stamp</th></tr></thead><tbody>${c}</tbody></table></div>
       <h4>Ledger movements ${S.f.live ? '(all)' : '(up to the count date)'}</h4><div class="stc-w"><table class="stc-t"><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th class="n">Qty (pcs)</th><th class="n">Running</th><th>User</th></tr></thead><tbody>${lt}</tbody></table></div>`); }
 
+  /* the ledger's real column names: the screens read / write SKUs_Movements_Batch_tbl through the column mapping of Upload Destinations (utEffMap) — the adjustment rows must use the SAME columns,
+     otherwise a column that is named differently is dropped and the row is saved without its quantity (the balance would not change) */
+  async function fitFields(listId, F) { const T = (window.SP_COLT || {})[listId] || null; let map = {}; try { map = await utEffMap('wmv'); } catch (e) {} const out = {}, lost = [];
+    Object.keys(F).forEach(k => { let v = F[k]; if (v === undefined) return; if (v === '' && k !== 'Batch_Code' && !/^Qty_/.test(k)) return; let col = k; if (T && !T[k]) { const m = map[k] && map[k] !== SKIP_VALUE ? map[k] : ''; if (m && T[m]) col = m; else { if (/^(SKU_Code|Qty_Rcvd|Qty_Rlsd|Trans_Date)$/.test(k)) lost.push(k); return; } } else if (!T && map[k] && map[k] !== SKIP_VALUE) col = map[k]; out[col] = v; });
+    if (lost.length) throw new Error('the ledger list has no column for ' + lost.join(', ') + ' — set the column mapping of “WHs Movements” in Upload Destinations; nothing was posted'); return out; }
   /* ---------- adjustment (admin) ---------- */
   function adjDlg() {
     if (!(typeof isAdmin === 'function' && isAdmin())) return toast0('Only administrators can apply a stock adjustment.');
@@ -208,15 +212,16 @@
       <div id="stcAm" style="font-size:12px;min-height:16px"></div><div class="btn-row"><button class="success" type="button" id="stcGo">✅ Post ${L.length} adjustment(s)</button><button class="ghost" type="button" data-stcx="1">Cancel</button></div>`);
     m.querySelector('#stcGo').onclick = async ev => { const rs = m.querySelector('#stcRs').value.trim(), pd = m.querySelector('#stcPd').value, am = m.querySelector('#stcAm'); if (!rs) { am.textContent = '⚠ Write the reason / approval reference first.'; am.style.color = '#b45309'; return; } if (!pd) { am.textContent = '⚠ Choose the posting date.'; am.style.color = '#b45309'; return; }
       ev.target.disabled = true; const done = await post(L, rs, pd, t => { am.textContent = t; am.style.color = ''; }); if (done.err) { am.textContent = '⚠ ' + done.err + ' · posted ' + done.ok + ' of ' + L.length; am.style.color = '#b45309'; ev.target.disabled = false; return; }
-      am.textContent = '✔ ' + done.ok + ' adjustment(s) posted — reloading the ledger…'; S.sel.clear(); await load(true); setTimeout(() => m.remove(), 900); }; }
+      const keys = L.map(r => r.key); am.textContent = '✔ ' + done.ok + ' adjustment(s) posted — reloading the ledger…'; S.sel.clear(); await load(true); const bad = S.rows.filter(r => keys.includes(r.key) && r.st !== 'ok');
+      if (bad.length) { am.innerHTML = '⚠ ' + done.ok + ' posted, but <b>' + bad.length + '</b> line(s) still show a variance after the reload (e.g. ' + esc(bad[0].rk + ' · ' + bad[0].sku) + ': ' + fmt(bad[0].var) + '). Open the “Adjustments posted” tab: a row with 0 quantity means the ledger column mapping is wrong.'; am.style.color = '#b45309'; S.tab = 'log'; render(); return; }
+      am.textContent = '✔ ' + done.ok + ' adjustment(s) posted and verified — every adjusted line now matches the ledger.'; setTimeout(() => m.remove(), 1200); }; }
   const toast0 = t => { if (typeof toast === 'function') toast(t, 'warn'); else alert(t); };
   async function post(L, reason, pd, prog) {
     let ok = 0; try { const token = getGlobalAccessToken(), site = getGlobalSiteUrl(), ids = await resolveIds(site, LEDGER, token); try { await fetchColumns(ids.siteId, ids.listId, token); } catch (e) {} const T = (window.SP_COLT || {})[ids.listId] || null, me = typeof getCurrentUserValue === 'function' ? getCurrentUserValue() : '', ts = new Date().toLocaleString('en-GB');
       for (const r of L) { const k = typeof srkFind === 'function' ? srkFind(r.rk) : null, q = Math.abs(r.var), inn = r.var > 0;
         const F = { Trans_Date: pd, SKU_Code: r.sku, SKU_Dtls: r.desc, Batch_Code: r.batch, Qty_Rcvd: inn ? q : 0, Qty_Rlsd: inn ? 0 : q, Prod_Date: r.prod || undefined, Expiry_Date: r.exp || undefined, UOM_Desc: 'PC', UOM_Base: '1', User_Name: me, Ref_Nr: 'SCADJ-' + S.f.date + '-' + r.rk, Action_TimeStamp: ts, Trans_Type: ADJ, Recevied_Trl_Nr: 'Stock count ' + S.f.date,
           Location_Code: k ? k.code : r.rk, Storage_Location: k ? k.loc || '' : r.loc, Move_Mode: 'Bulk', Remarks: 'Stock count adjustment · counted ' + S.f.date + ' · ledger ' + fmt(r.led) + ' → counted ' + fmt(r.cpc) + ' · ' + reason };
-        Object.keys(F).forEach(x => { if (F[x] === undefined || F[x] === '' && x !== 'Batch_Code' && !/^Qty_/.test(x)) delete F[x]; if (T && x in F && !T[x]) delete F[x]; });
-        prog('Posting ' + (ok + 1) + ' of ' + L.length + ' — ' + r.rk + ' · ' + r.sku); await createItem(ids.siteId, ids.listId, F, token); ok++; } return { ok }; }
+        prog('Posting ' + (ok + 1) + ' of ' + L.length + ' — ' + r.rk + ' · ' + r.sku); await createItem(ids.siteId, ids.listId, await fitFields(ids.listId, F), token); ok++; } return { ok }; }
     catch (e) { return { ok, err: e.message }; } }
 
   /* ---------- export ---------- */
