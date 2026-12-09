@@ -7,6 +7,12 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 672, v: 'item-card-history', area: 'Warehouse', ic: '📜', t: 'Item card: Movements history and Count history tabs',
+      d: 'The Inventory items card (Master data, and the double-click from Stock Count → Negative stock) now has three tabs: Details, 📜 Movements history (every ledger movement of the item with the running balance) and 📋 Count history (every stock count line of the last 400 days with the ledger balance of the same rack / batch and the variance).',
+      pts: ['Movements history: date, type, reference, rack, batch, in / out, running balance, user', 'Count history: count date, rack, batch, counted qty, ledger balance on that day, variance, counted by', 'Respects the user\'s location scope'] },
+    { b: 671, v: 'stock-count-items', area: 'Warehouse', ic: '⛔', t: 'Negative stock list: item names from the Inventory list + double-click opens the item card',
+      d: 'The ⛔ Negative stock tab now shows the item name, UoM and category from Inventory_Item_List (using the field mapping of the item master) and a double-click on a SKU opens its item card.',
+      pts: ['Description / UoM / Category columns filled from the Inventory item list', 'Double-click a SKU → Inventory items card (search = the SKU code)'] },
     { b: 670, v: 'stock-count-scope', area: 'Warehouse', ic: '📍', t: 'Stock Count: each user sees his own location, admin sees all',
       d: 'The Stock Count page now shows only the racks / stores of the signed-in user\'s Location ID (counts, ledger balance, count dates, SKU totals). Administrators and users with Location ID ALL / 0 see every location. A line under the title shows which scope is active.',
       pts: ['Non-admin: only the counted racks of his Location ID, and only the ledger balance of those racks', 'Admin: all locations', 'Scope line on the page: 📍 Location N — only your location is shown / 📍 All locations (administrator)'] },
