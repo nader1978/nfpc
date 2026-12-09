@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 680, v: 'adjustment-complete-rows', area: 'Warehouse', ic: '🧾', t: 'Stock Count adjustments are now complete rows (Qty_Bal, Location ID, rack position)',
+      d: 'Compared with normal movement rows, adjustment entries were missing Qty_Bal, Location_ID and the rack position. New adjustments now fill them like any other movement, and 📍 Repair location of adjustment rows completes the rows already posted (Qty_Bal, Location ID, rack / position).',
+      pts: ['Qty_Bal = received − released', 'Location_ID from the rack / store or the corrected entry', 'Rack / pallet position copied for duplicate and negative corrections'] },
     { b: 679, v: 'adjustment-3d', area: 'Warehouse', ic: '🧊', t: 'Stock Count adjustments now show in the 3D warehouse and the rack balances',
       d: 'The 3D warehouse and the warehouse map place stock by the rack in each movement row. Stock-count adjustments carried only the store name, so the counted stock (for example aisle 4117-A3) was not drawn. Adjustments are now posted on the rack itself, and duplicate / negative corrections on the same rack position as the entry they correct. The 📍 Repair button fixes the rows already posted.',
       pts: ['SCADJ rows: Storage_Location = the counted rack', 'ADJDUP / ADJNEG: same store / rack / pallet position as the source entry', '📍 Repair location of adjustment rows also repairs the rack position, then press Reload in the 3D warehouse'] },
