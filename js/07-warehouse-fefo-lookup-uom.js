@@ -344,9 +344,12 @@ async function wFefo_loadBatchIndex(force = false) {
   const pickK = re => [...sKeys].find(k => re.test(k.replace(/_x0020_/gi, '').replace(/[^a-z0-9]/gi, '').toLowerCase()));
   /* rack code of the position: Location_Code when it is a rack, else store + Rack 3D no. (+ position) through the rack master */
   const nzs = v => String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const rackFull = (loc, sto, rk, pos) => { try { if (typeof srkFind === 'function') { const k = loc && srkFind(loc); if (k) return { code: k.code, loc: k.loc || '' }; } if (typeof SRK === 'undefined' || !SRK.ok || !rk) return null; const m = String(rk).match(/(\d+)\D+(\d+)\D+(\d+)/); if (!m) return null; const key = [m[1], m[2], m[3]].map(Number).join('-'); const c = []; for (const r of SRK.rows) { if (sto && nzs(r.loc) !== nzs(sto)) continue; const q = String(r.r3d || '').match(/(\d+)\D+(\d+)\D+(\d+)(?:\D+(\d+))?/); if (!q || [q[1], q[2], q[3]].map(Number).join('-') !== key) continue; if (+r.cap > 1 || q[4] == null || (pos !== '' && +q[4] === +pos)) c.push(r); } if (!c.length) return null; const pick = c.find(r => String(r.r3d || '').match(/(\d+)\D+(\d+)\D+(\d+)\D+(\d+)/) && pos !== '' && +String(r.r3d).match(/(\d+)\D+(\d+)\D+(\d+)\D+(\d+)/)[4] === +pos) || c[0]; return { code: pick.code, loc: pick.loc || '' }; } catch (e) { return null; } };
-  const posOf = (p, rk) => { p = String(p || '').replace(/\D/g, ''); if (p) return p; const m = String(rk || '').match(/^\D*\d+\D+\d+\D+\d+\D+(\d+)/); return m ? m[1] : ''; };
-  const STO_COL = pickK(/^storagelocation$/), RK_COL = pickK(/^pltracknr$|^rack3dno$|^rack3d$/), POS_COL = pickK(/^pltposition$|^pltpos$/), sv = (f, c) => c && f[c] != null ? String(f[c]).trim() : '';
+  /* Rack_Code = Store_Racks_Setup row whose Rack_3D_No equals the batch row's PLT_Rack_Nr (same store when Storage_Location is there) */
+  const d3 = v => (String(v == null ? '' : v).match(/\d+/g) || []).map(Number);
+  const rackFull = (loc, sto, rk, pos) => { try { if (typeof srkFind === 'function') { const k = loc && srkFind(loc); if (k) return { code: k.code, loc: k.loc || '' }; } if (typeof SRK === 'undefined' || !SRK.ok || !rk) return null; const a = d3(rk); if (a.length < 3) return null; let best = null; for (const r of SRK.rows) { const b = d3(r.r3d); if (b.length < 3) continue; const n = Math.min(a.length, b.length); let ok = true; for (let x = 0; x < n; x++) if (a[x] !== b[x]) { ok = false; break; } if (!ok) continue; const sameSto = !sto || nzs(r.loc) === nzs(sto); const sc = (sameSto ? 2 : 0) + (a.length === b.length ? 1 : 0); if (sto && !sameSto) continue; if (!best || sc > best.sc) best = { sc, code: r.code, loc: r.loc || '' }; } return best ? { code: best.code, loc: best.loc } : null; } catch (e) { return null; } };
+  const posOf = (p) => String(p || '').replace(/\D/g, '');
+  const STO_COL = pickK(/^storagelocation$/) || pickK(/^storageloc/) || pickK(/^storage/), RK_COL = pickK(/^pltracknr$|^rack3dno$|^rack3d$/) || pickK(/^pltrack/) || pickK(/^rack3d/), POS_COL = pickK(/^pltposition$|^pltpos$/) || pickK(/^pltpos/); try { console.info('[FEFO] position columns →', STO_COL, RK_COL, POS_COL, '· list columns:', [...sKeys].join(', ')); } catch (e) { }
+  const sv = (f, c) => c && f[c] != null ? String(f[c]).trim() : '';
   for (const it of items) {
     const f = it.fields || {};
     const sku  = f[SKU_COL];
@@ -377,11 +380,11 @@ async function wFefo_loadBatchIndex(force = false) {
       effQty = qty * fac;
     }
     if (!idx.has(key)) idx.set(key, []);
-    const rk0 = rackFull(loc ? String(loc).trim() : '', sv(f, STO_COL), sv(f, RK_COL), posOf(sv(f, POS_COL), sv(f, RK_COL)));
+    const rk0 = rackFull(loc ? String(loc).trim() : '', sv(f, STO_COL), sv(f, RK_COL), posOf(sv(f, POS_COL)));
     idx.get(key).push({
       batchCode: String(bc),
       locationCode: loc ? String(loc).trim() : (rk0 ? rk0.code : ''),
-      storageLocation: sv(f, STO_COL) || (rk0 && rk0.loc) || '', pltRack: sv(f, RK_COL), pltPos: posOf(sv(f, POS_COL), sv(f, RK_COL)), rackCode: rk0 ? rk0.code : '',
+      storageLocation: sv(f, STO_COL) || (rk0 && rk0.loc) || '', pltRack: sv(f, RK_COL), pltPos: posOf(sv(f, POS_COL)), rackCode: rk0 ? rk0.code : '',
       prodDate: prod || null,
       expiryDate: exp || null,
       qty: effQty,
