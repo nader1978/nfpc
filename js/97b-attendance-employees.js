@@ -14,9 +14,9 @@
 
   /* ---------------- Employees_tbl ---------------- */
   function sv(v) { if (v == null) return ''; if (Array.isArray(v)) return v.map(sv).filter(Boolean).join(', '); if (typeof v === 'object') return String(v.LookupValue || v.Title || v.DisplayName || v.Email || v.Value || ''); return String(v).trim(); }
-  async function loadEmp() {
+  async function loadEmp(force) {
     const token = getGlobalAccessToken(), site = getGlobalSiteUrl(); if (!token || !site) throw new Error('connect the SharePoint site first');
-    const ids = await resolveIds(site, 'Employees_tbl', token); E.ids = ids; let meta = {}; try { (await fetchColumns(ids.siteId, ids.listId, token)).forEach(c => { meta[c.name] = c; }); } catch (e) { }
+    const ids = await resolveIds(site, 'Employees_tbl', token); E.ids = ids; if (force) { try { if (typeof LC !== 'undefined' && LC.drop) await LC.drop(ids.listId); } catch (e) { } } let meta = {}; try { (await fetchColumns(ids.siteId, ids.listId, token)).forEach(c => { meta[c.name] = c; }); } catch (e) { }
     const items = await fetchAllItems(ids.siteId, ids.listId, token), names = new Set();
     items.forEach(it => Object.keys(it.fields || {}).forEach(k => { if (!SKIPC.has(k) && !/^(@|odata|_|OData)/i.test(k) && !/^(.+)(LookupId|Id)$/.test(k)) names.add(k); }));
     const cols = [...names].map(k => ({ name: k, label: (meta[k] && meta[k].displayName) || k.replace(/_x0020_/g, ' ').replace(/_/g, ' '), type: (meta[k] && meta[k].type) || 'text' }));
@@ -44,7 +44,7 @@
     try {
       const cfg = typeof atSpCfg === 'function' ? atSpCfg() : { mode: 'list' };
       if (cfg.mode === 'file') { if (typeof atSpSync === 'function') await atSpSync(true); }
-      else { const C = await atListCtx(); if (force && have()) { const mod = await atListRemoteMod(C); if (mod && mod !== cfg.mod) { status('⏳ Loading the latest attendance…'); await atListLoad(C); } } else if (!have()) await atListLoad(C); }
+      else { const C = await atListCtx(); if (force) { status('⏳ Loading the latest attendance from SharePoint…'); await atListLoad(C, 'replace'); } else if (!have()) await atListLoad(C); }
     } catch (e) { if (!have()) E.atErr = 'Could not read the attendance from SharePoint: ' + (e.message || e); }
     /* another loader (the app's own start-up sync) may still be reading the list — wait for it instead of reporting "no data" */
     for (let i = 0; i < 240 && !have() && typeof atSpSync === 'function' && atSpSync.busy; i++) { status('⏳ Waiting for the attendance list to finish loading…'); await new Promise(r => setTimeout(r, 500)); }
@@ -60,7 +60,7 @@
   async function load(force) {
     if (E.loading) return; E.loading = true; E.err = ''; status('⏳ Reading Employees_tbl and the attendance…');
     try {
-      if (force || !E.emp.length) await loadEmp();
+      if (force || !E.emp.length) await loadEmp(force);
       if (!(typeof at !== 'undefined' && at.rows.length)) { try { if (typeof atLoad === 'function') atLoad(); } catch (e) { } }
       E.atErr = ''; await loadAtt(force);
       E.loaded = true; E.grace = (typeof at !== 'undefined' && at.grace) || 15; if (!E.f.from && at.rows.length) { const ds = at.rows.map(r => r.date).sort(); [E.f.from, E.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); }
@@ -309,7 +309,7 @@
     const D = otcData(S, P), g = D.g, cs = otpCols(), others = E.sel.filter(c => !cs.includes(c)), A = D.all.A, B = D.all.B, m = OTC.m, rows = otcRows(D);
     const opt = (v, l) => `<option value="${esc(v)}"${v === g ? ' selected' : ''}>${esc(l)}</option>`, so = (k, a) => a.map(([v, l]) => `<option value="${v}"${String(OTC[k]) === v ? ' selected' : ''}>${l}</option>`).join(''), di = (k, v, dis) => `<input type="date" data-otc="${k}" value="${v}"${dis ? ' disabled' : ''}>`;
     const sel = `<div class="aem-f" style="align-items:flex-end"><div class="aem-c" style="padding:8px 12px;border-left:4px solid ${CA}"><b style="color:${CA}">Period A</b> <span class="text-sm">(${P.la} days)</span><div class="aem-f" style="margin:4px 0 0"><label>Compare against<select data-otc="pre">${so('pre', [['prev', 'Previous period (same length)'], ['pm', 'Previous month'], ['yoy', 'Same period last year'], ['custom', 'Custom dates']])}</select></label><label>From ${di('a1', P.a1)}</label><label>To ${di('a2', P.a2)}</label></div></div>
-      <div class="aem-c" style="padding:8px 12px;border-left:4px solid ${CB}"><b style="color:${CB}">Period B</b> <span class="text-sm">(${P.lb} days${OTC.b1 ? '' : ' · = the page From/To'})</span><div class="aem-f" style="margin:4px 0 0"><label>From ${di('b1', P.b1)}</label><label>To ${di('b2', P.b2)}</label><button class="secondary small" type="button" data-o="otc:swap" title="Swap A and B">⇄ Swap</button><button class="secondary small" type="button" data-o="otc:page" title="Use the page From/To dates for B">↺ Page dates</button></div></div></div>
+      <div class="aem-c" style="padding:8px 12px;border-left:4px solid ${CB}"><b style="color:${CB}">Period B</b> <span class="text-sm">(${P.lb} days${OTC.b1 ? '' : ' · = the page From/To'})</span><div class="aem-f" style="margin:4px 0 0"><label>From ${di('b1', P.b1)}</label><label>To ${di('b2', P.b2)}</label><button class="secondary small" type="button" data-o="otc:swap" title="Swap A and B">⇄ Swap</button><button class="secondary small" type="button" data-o="otc:page" title="Use the page From/To dates for B">↺ Page dates</button><button class="small" type="button" data-o="refresh" title="Read Employees_tbl and the attendance list again from SharePoint — records deleted or changed there are updated here">🔄 Refresh data</button><span class="text-sm" style="opacity:.7">Data read: ${esc((typeof at !== 'undefined' && at.loaded) || '—')} · ${(typeof at !== 'undefined' && at.rows.length) || 0} records</span></div></div></div>
       <div class="aem-f"><label>Group by <select data-otc="g">${cs.map(c => opt(c, (E.cols.find(x => x.name === c) || {}).label || c)).join('')}${others.length ? '<optgroup label="Other fields">' + others.map(c => opt(c, (E.cols.find(x => x.name === c) || {}).label || c)).join('') + '</optgroup>' : ''}${opt('', 'All staff (no grouping)')}</select></label>
       ${g ? `<label>${esc((E.cols.find(c => c.name === g) || {}).label || g)} <select data-otc="gv"><option value="">All</option>${gvals(S, g).map(v => `<option value="${esc(v)}"${v === OTC.gv ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>` : ''}
       <label>Chart measure <select data-otc="m">${so('m', [['tot', 'Total OT'], ['nor', 'Normal OT'], ['wk', 'Weekend OT'], ['pub', 'Public holiday OT']])}</select></label><label>Overlay <select data-otc="cum">${so('cum', [['0', 'Daily'], ['1', 'Cumulative']])}</select></label>

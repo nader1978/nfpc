@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 660, v: 'att-refresh-replace', area: 'Attendance', ic: '🔄', t: 'Attendance by Employees: 🔄 Refresh data — deleted / changed records are updated',
+      d: 'Data you delete or change in SharePoint (Attendance_Data_tbl / Employees_tbl) kept showing because this browser keeps a local copy and only ADDED new records. The new “🔄 Refresh data” button (OT compare period bar, and the page Refresh button) reads both lists again and REPLACES the local copy, so deleted months disappear. The automatic “changes only” update now also does a full replace whenever it detects deleted records. The period bar shows when the data was read and how many records.',
+      pts: ['Attendance by Employees → OT compare', 'Click 🔄 Refresh data', 'Check “Data read: date · records”'] },
     { b: 659, v: 'dbl-no-row-viewer', area: 'General', ic: '🖱', t: 'Double-click: only the data-source window opens',
       d: 'On pages and tables that open their own data-source window on double-click (OT compare, OT by period, dashboards, trips, demand plan, …) the generic “Row n of N” viewer no longer pops up first. Tables without their own window still show the row viewer.',
       pts: ['Double-click a figure in any report', 'Only the source records window opens'] },

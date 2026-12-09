@@ -597,11 +597,11 @@ async function atListDelta(C, url, say) {
 }
 async function atListLoad(C, full) {
   C = C || await atListCtx(); const say = n => atSpMsg('Reading the attendance list… ' + plF(n)), cfg = atSpCfg(), root = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items/delta`;
-  let items = null, link = '', how = 'full';
-  if (!full && at.rows.length && cfg.dl && cfg.dlL === C.ids.listId) { try { atSpMsg('Reading only the changes since the last time…'); const x = await atListDelta(C, cfg.dl, say); if (!x.del && !x.nof && x.link) { items = x.items; link = x.link; how = 'changes'; } } catch (e) { items = null; } }
+  let items = null, link = '', how = 'full', rep = full === 'replace';   /* rep: the copy of this browser is REPLACED by the list (rows deleted in SharePoint disappear) */
+  if (!full && at.rows.length && cfg.dl && cfg.dlL === C.ids.listId) { try { atSpMsg('Reading only the changes since the last time…'); const x = await atListDelta(C, cfg.dl, say); if (x.del) rep = true; if (!x.del && !x.nof && x.link) { items = x.items; link = x.link; how = 'changes'; } } catch (e) { items = null; } }
   if (!items) { try { const x = await atListDelta(C, root + '?$top=999&$expand=fields' + AT_SEL, say); if (x.link && !x.nof && x.items.length) { items = x.items; link = x.link; how = 'first'; }   /* a delta answer without the columns (or empty) → use the normal full read */ } catch (e) { items = null; } }
   if (!items) { items = await atListRead(C, say); link = ''; how = 'full'; }
-  const rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow), rr = rows.map(atIndex); if (at.rows.length) atMergeRows(rr); else at.rows = rr;
+  const rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow), rr = rows.map(atIndex); if (at.rows.length && !rep) atMergeRows(rr); else at.rows = rr;
   at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '', dl: link, dlL: C.ids.listId }); at._lastHow = how; at._lastN = rows.length; a2Bump(); return how === 'changes' ? at.rows.length : rows.length;
 }
 const _atSpAutoFile = atSpAuto, _atSpSyncFile = atSpSync;
