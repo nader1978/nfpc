@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 685, v: 'adjustment-line-by-line', area: 'Warehouse', ic: '🧊', t: 'Stock Count adjustments are posted line by line with the pallet position as a digit',
+      d: 'The pallet position is now taken from each stock-count line (Pallet_Pos) and saved as a number only (P3 → 3). An over / not-in-ledger line is posted as one ledger row per count line instead of one total row, each with its own PLT_Position. The Plt Pos column of the Compare table shows digits only.',
+      pts: ['One ledger row per counted pallet position', 'Digits only: P1 → 1, P5 → 5', 'A short stays one row (the missing pallet is unknown)', '📍 Repair uses the position of the count line for rows already posted'] },
     { b: 684, v: 'stc-all-columns', area: 'Warehouse', ic: '🧊', t: 'Stock Count: all the columns of the count table + Rack 3D number and pallet position in the ledger',
       d: 'The Compare table now shows the Rack 3D no., Warehouse, Area, Plt Pos, Prod date, Expiry, Counted at and Remarks of the stock-count lines (also in the CSV). New adjustments are saved to SKUs_Movements_Batch_tbl like normal movement rows: Storage_Location = the store, PLT_Rack_Nr = the Rack 3D number and PLT_Position = the pallet position of the count (else 1, 2, 3 per rack). 📍 Repair writes the same into the adjustment rows already posted.',
       pts: ['Compare table + CSV: all count-table columns', 'Ledger rows: Rack 3D no. and Plt Pos filled', 'Run 📍 Repair once for the rows already posted'] },
