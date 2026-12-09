@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 676, v: 'adjustment-rack-date', area: 'Warehouse', ic: '🔧', t: 'Fix: posted stock-count adjustments now appear in the Stock Count comparison',
+      d: 'Adjustment rows are saved with the store in Storage_Location and the exact rack only inside their reference (SCADJ-date-rack), and with the posting day as Trans_Date. The comparison could therefore not place them on the counted rack, or dropped them as dated after the count. It now reads the rack and the count date from the reference.',
+      pts: ['Rack and count date taken from the SCADJ reference', 'Warning banner + “In this comparison?” column in Adjustments posted if any row is still left out and why'] },
     { b: 675, v: 'adjustment-columns', area: 'Warehouse', ic: '🔧', t: 'Fix: stock-count / adjustment entries now use the ledger\'s real column names + verification',
       d: 'The adjustment rows posted from Stock Count (Apply adjustment and Execute adjustment entry) used the default column names. When the movement list names its quantity columns differently (column mapping of WHs Movements in Upload Destinations) the quantity was dropped and the balance did not change. The rows now use the same mapped columns as the movement screens, refuse to post when a required column is missing, and after posting the ledger is reloaded and every adjusted line is checked.',
       pts: ['Adjustment rows follow the Upload Destinations column mapping', 'After posting: ✔ verified, or a warning with the lines that still differ and the Adjustments posted tab opens', 'Missing SKU / quantity / date column → nothing is posted and the message names the column'] },
