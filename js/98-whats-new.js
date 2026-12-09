@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 687, v: 'add-stock-count-lines', area: 'Warehouse', ic: '➕', t: 'Stock Count: ➕ Add stock = the counted lines as a positive adjustment (with rack 3D no., pallet position and count row ID)',
+      d: 'The Add stock button no longer asks for a rack. It takes the ticked stock-count lines (or all “Not in ledger” lines when nothing is ticked) and adds them to SKUs_Movements_Batch_tbl exactly as counted: one positive movement per count line, with Qty_Rcvd, Storage_Location, PLT_Rack_Nr (Rack 3D no.), PLT_Position (digit only), Location ID, Qty_Bal, production / expiry date and the ID of the stock-count row (Title = SCROW-id, and in the transfer / remarks text).',
+      pts: ['No rack to select — the lines come from the stock count', 'Count row ID saved on every movement', 'Adjustments posted tab: new Count row column'] },
     { b: 686, v: 'add-stock-simple', area: 'Warehouse', ic: '➕', t: 'Stock Count: simple ➕ Add stock',
       d: 'The Add / adjust window is replaced by one simple form: Rack, SKU, Batch, Quantity (pcs), Plt Pos and optional remarks. Press Add stock and the quantity is added to the ledger on that rack with its Rack 3D number and pallet position.',
       pts: ['Ticking one line pre-fills rack, SKU and batch', 'No reason required — remarks are optional'] },
