@@ -454,8 +454,10 @@ function wPick_build(unit) {
   });
   return { rows, noFactor };
 }
-function wPick_table(unit) {
-  const { rows, noFactor } = wPick_build(unit), pal = unit === 'pallet';
+function wPick_q() { return String((document.getElementById('wPickSearch') || {}).value || '').trim().toLowerCase().split(/\s+/).filter(Boolean); }
+function wPick_table(unit, all) {
+  const B0 = wPick_build(unit), noFactor = B0.noFactor, pal = unit === 'pallet', q = all ? [] : wPick_q();
+  const rows = !q.length ? B0.rows : B0.rows.filter(e => { const hay = [e.loc, e.rc, e.sl, e.rk, e.ps, e.sku, e.desc, e.batch, e.exp, (e.note || []).join(' ')].join(' ').toLowerCase(); return q.every(t => hay.includes(t)); });
   const fmtDate = d => { if (!d) return ''; const dt = new Date(d); return isNaN(dt.getTime()) ? String(d) : dt.toISOString().slice(0, 10); };
   const headers = ['Location_Code', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'SKU', 'Item_Description', 'Batch_Code', 'Expiry_Date', 'Total Pcs', ...(pal ? ['Pallets'] : []), 'Cartons', 'Loose Pcs', 'Pcs / Carton', ...(pal ? ['Pcs / Pallet'] : []), 'Order Groups', 'Note'];
   const data = rows.map(e => [e.loc, e.rc, e.sl, e.rk, e.ps, e.sku, e.desc || '', e.batch, fmtDate(e.exp), e.pcs, ...(pal ? [e.pallets] : []), e.cartons, e.loose, e.cartonPcs ?? '', ...(pal ? [e.palletPcs ?? ''] : []), e.groupCount, e.note.join(', ')]);
@@ -471,11 +473,12 @@ function wPick_render() {
   let nearN = 0;
   $('wPickBody').innerHTML = t.data.map((r, ri) => { const xf = wExp_flag(t.rows[ri] && t.rows[ri].exp); if (xf) nearN++; return `<tr class="${xf ? 'exp-row-near' : ''}">${r.map((v, i) => { const xc = xf && (i === 5 || i === 8) ? (xf.expired ? 'exp-expired' : 'exp-near') : ''; const tag = xf && i === 8 ? `<span class="exp-tag ${xf.expired ? 'exp' : ''}">${escapeHtml(xf.label)}</span>` : ''; return `<td class="${typeof v === 'number' ? 'fefo-num' : ''} ${xc}">${fmt(v)}${tag}</td>`; }).join('')}</tr>`; }).join('') +
     (t.data.length ? `<tr style="font-weight:700;background:var(--gray-100);">${t.totals.map(v => `<td class="${typeof v === 'number' ? 'fefo-num' : ''}">${fmt(v)}</td>`).join('')}</tr>` : '');
-  const scope = wFefo_getFilterSummary() ? ' (visible/filtered rows only)' : '';
+  const scope = (wFefo_getFilterSummary() ? ' (visible/filtered rows only)' : '') + (wPick_q().length ? ' · search active' : '');
   $('wPickInfo').textContent = `${t.data.length} picking line(s) consolidated by Location + SKU + Batch across all order groups${scope}.` + (nearN ? ` ⏳ ${nearN} line(s) expire within ${wExp_limit()} days (highlighted).` : '') + (t.noFactor ? ` ⚠ ${t.noFactor} allocation row(s) skipped: no UOM factor.` : '');
 }
 $('wFefoPickBtn').addEventListener('click', () => { if (!wFefoState.results.length) return; $('wPickCard').style.display = 'block'; wPick_render(); $('wPickCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 $('wPickUnit').addEventListener('change', wPick_render);
+{ const sb = $('wPickSearch'); if (sb) sb.addEventListener('input', wPick_render); }
 $('wPickCloseBtn').addEventListener('click', () => { $('wPickCard').style.display = 'none'; });
 /* ---------- Share FEFO list / Picking list by email ---------- */
 const wMail = { src: 'fefo' };
@@ -664,23 +667,23 @@ $('wPickPrintBtn').addEventListener('click', () => {
       `<div class="text-sm" style="margin:14px 0 6px"><b>Stock rows it is taken from</b> (${L.length}) — batch list SKUs_Movements_Batch_tbl</div>` +
       (L.length ? tbl(['ID', 'Trans date', 'Type', 'Ref_Nr', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'Qty (pcs)'], L.map(b => [b._id, String(b._date || '').slice(0, 10), b._type, b._ref, b.rackCode, b.storageLocation, b.pltRack, b.pltPos, nf(b.qty)]), [8]) : '<div class="text-sm">No batch-list rows found.</div>'));
   }
+  const hd = td => { try { const th = td.closest('table').tHead.rows[0].cells[td.cellIndex]; return String(th ? th.textContent : '').trim().toLowerCase(); } catch (e) { return ''; } };
+  const kindR = h => h === 'sku' ? 'sku' : /requested|ordered/.test(h) ? 'req' : /allocated/.test(h) ? 'alloc' : /remaining/.test(h) ? 'rem' : '';
+  const kindP = h => h === 'sku' ? 'sku' : /^(total pcs|pallets|cartons|loose pcs)$/.test(h) ? 'qty' : '';
   document.addEventListener('dblclick', e => {
     const t = e.target; if (!t.closest || t.closest('input,button,select,textarea')) return;
-    const rt = t.closest('#wFefoResultsBody td[data-c]');
-    if (rt) {
-      const r = wFefoState.filteredResults[+rt.parentElement.dataset.ri]; if (!r) return; const c = rt.dataset.c;
-      if (c === 'sku') { e.stopPropagation(); e.preventDefault(); if (window.STC && STC.itemCard) STC.itemCard(r.sku); return; }
-      if (c === 'qty' || c === 'origDisplay') { e.stopPropagation(); e.preventDefault(); orderSource(r); return; }
-      if (c === 'qtyAllocated' || c === 'qtyRemaining') { e.stopPropagation(); e.preventDefault(); if (c === 'qtyAllocated' && r.batchCode) stockSource(r, r.qtyAllocated); else if (c === 'qtyRemaining') orderSource(r); return; }
+    const rt = t.closest('#wFefoResultsBody td');
+    if (rt && rt.parentElement.dataset.ri != null) {
+      const r = wFefoState.filteredResults[+rt.parentElement.dataset.ri], c = kindR(hd(rt)); if (!r || !c) return; e.stopPropagation(); e.preventDefault(); try { window.getSelection().removeAllRanges(); } catch (x) { }
+      if (c === 'sku') { if (window.STC && STC.itemCard) STC.itemCard(r.sku); } else if (c === 'req' || c === 'rem') orderSource(r); else if (r.batchCode) stockSource(r, r.qtyAllocated);
       return;
     }
     const pt = t.closest('#wPickBody td'); if (!pt || !pt.parentElement.parentElement) return;
     const tr = pt.parentElement, idx = tr.rowIndex - 1, unit = ($('wPickUnit') || {}).value; let T; try { T = wPick_table(unit); } catch (x) { return; } const e0 = T.rows[idx]; if (!e0) return;
-    const col = pt.cellIndex;
-    if (col === 5) { e.stopPropagation(); e.preventDefault(); if (window.STC && STC.itemCard) STC.itemCard(e0.sku); return; }
-    if (col >= 9 && col <= (unit === 'pallet' ? 12 : 11)) { e.stopPropagation(); e.preventDefault(); pickSource(e0); }
+    const c = kindP(hd(pt)); if (!c) return; e.stopPropagation(); e.preventDefault(); try { window.getSelection().removeAllRanges(); } catch (x) { }
+    if (c === 'sku') { if (window.STC && STC.itemCard) STC.itemCard(e0.sku); } else pickSource(e0);
   }, true);
-  document.addEventListener('mouseover', e => { const td = e.target.closest && e.target.closest('#wFefoResultsBody td[data-c], #wPickBody td'); if (!td) return; const c = td.dataset.c, ok = c ? (c === 'sku' || c === 'qty' || c === 'origDisplay' || c === 'qtyAllocated' || c === 'qtyRemaining') : (td.cellIndex === 5 || td.cellIndex >= 9 && td.cellIndex <= 12); td.style.cursor = ok ? 'pointer' : ''; if (ok && !td.title) td.title = (c === 'sku' || td.cellIndex === 5) ? 'Double-click: item inventory card' : 'Double-click: show the data behind this quantity'; });
+  document.addEventListener('mouseover', e => { const td = e.target.closest && e.target.closest('#wFefoResultsBody td, #wPickBody td'); if (!td) return; const inR = !!td.closest('#wFefoResultsBody'), k = inR ? kindR(hd(td)) : kindP(hd(td)); td.style.cursor = k ? 'pointer' : ''; if (k && !td.title) td.title = k === 'sku' ? 'Double-click: item inventory card' : 'Double-click: show the data behind this quantity'; });
 })();
 
 /* ---------- send the picking list to the mobile pickers, or deduct it from the stock ---------- */
@@ -689,7 +692,7 @@ $('wPickPrintBtn').addEventListener('click', () => {
   const say = (t, bad) => { try { wFefo_setStatus(t, bad ? 'error' : 'success'); } catch (e) { } };
   const stampNow = () => { const d = new Date(), M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()]; let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${M} ${d.getDate()}, ${d.getFullYear()} ${h}:${pad(d.getMinutes())} ${ap}`; };
   function build(unit) {
-    const T = wPick_table(unit), no = npDocNo('PL'), d = new Date(), ts = stampNow(), user = (typeof getCurrentUserValue === 'function' ? getCurrentUserValue() : '');
+    const T = wPick_table(unit, true), no = npDocNo('PL'), d = new Date(), ts = stampNow(), user = (typeof getCurrentUserValue === 'function' ? getCurrentUserValue() : '');
     const bad = [], rows = [];
     T.rows.forEach((e, i) => {
       if (!(e.pcs > 0)) return;
@@ -740,4 +743,32 @@ $('wPickPrintBtn').addEventListener('click', () => {
     } catch (e) { say('Failed: ' + e.message, 1); } finally { if (bt) bt.disabled = false; }
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#wPickMobBtn, #wPickDedBtn'); if (b) go(b.id === 'wPickMobBtn'); });
+})();
+
+/* ---------- print the picking list together with the SKUs that have no batch / are short ---------- */
+(function () {
+  const E = escapeHtml, nf = n => Number(n).toLocaleString(undefined, { maximumFractionDigits: 6 });
+  function noBatch() {
+    const m = new Map();
+    (wFefoState.results || []).forEach(r => {
+      const nb = !r.batchCode, short = Number(r.qtyRemaining) > 1e-9; if (!nb && !short) return;
+      const k = String(r.sku || ''), gv = r.groupValues || {}, dk = Object.keys(gv).find(x => /desc/i.test(x)), o = m.get(k) || { sku: r.sku, desc: (dk && gv[dk]) || (typeof wUom_desc === 'function' ? wUom_desc(r.sku) : '') || '', req: 0, got: 0, short: 0, orig: [], st: new Set(), n: 0 };
+      o.req += Number(r.qty) || 0; o.got += Number(r.qtyAllocated) || 0; o.short += nb ? (Number(r.qty) || 0) : (Number(r.qtyRemaining) || 0); if (r.origDisplay) o.orig.push(r.origDisplay); o.st.add(nb ? 'NO BATCH' : (r.status || 'INSUFFICIENT')); o.n++; m.set(k, o);
+    });
+    return [...m.values()];
+  }
+  function extra(list, no) {
+    if (!list.length) return '';
+    const th = 'style="text-align:left;padding:5px 7px;border:1px solid #999;background:#fee2e2"', td = 'style="padding:4px 7px;border:1px solid #bbb"', tn = 'style="padding:4px 7px;border:1px solid #bbb;text-align:right"';
+    return `<div style="margin:22px 0 6px;font:700 14px Arial;color:#991b1b">⚠ Not available — No batch / short (${list.length} SKU) · ${E(no)}</div><table style="border-collapse:collapse;width:100%;font:12px Arial"><thead><tr>${['#', 'SKU', 'Item description', 'Ordered', 'Requested (pcs)', 'Allocated (pcs)', 'Short (pcs)', 'Status'].map(h => `<th ${th}>${h}</th>`).join('')}</tr></thead><tbody>${list.map((o, i) => `<tr><td ${td}>${i + 1}</td><td ${td}><b>${E(o.sku)}</b></td><td ${td}>${E(o.desc)}</td><td ${td}>${E(o.orig.join(' + '))}</td><td ${tn}>${nf(o.req)}</td><td ${tn}>${nf(o.got)}</td><td ${tn}><b>${nf(o.short)}</b></td><td ${td}>${E([...o.st].join(', '))}</td></tr>`).join('')}</tbody></table>`;
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest || !e.target.closest('#wPickPrintNbBtn')) return;
+    if (!wUomState.table.size) return; const unit = $('wPickUnit').value, t = wPick_table(unit, true), list = noBatch();
+    if (!t.data.length && !list.length) return;
+    const no = npDocNo('PL'); wFefoState.docNo = no; let html = plPfApply(wPick_doc(unit, t.data.length ? t : { headers: t.headers, data: [], totals: [] }, no), 'wpick');
+    const ex = extra(list, no); if (ex) html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, ex + '</body>') : html + ex;
+    npOpenPrint(html, 'Picking list ' + no + ' + no batch');
+    wFefo_setStatus(`🖨 Picking list ${no} opened with ${list.length} No-batch / short SKU(s) listed below the table.`, 'success'); w_logToActivity(`Picking list ${no} (+ ${list.length} no batch)`);
+  });
 })();
