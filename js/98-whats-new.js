@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 686, v: 'add-stock-simple', area: 'Warehouse', ic: '➕', t: 'Stock Count: simple ➕ Add stock',
+      d: 'The Add / adjust window is replaced by one simple form: Rack, SKU, Batch, Quantity (pcs), Plt Pos and optional remarks. Press Add stock and the quantity is added to the ledger on that rack with its Rack 3D number and pallet position.',
+      pts: ['Ticking one line pre-fills rack, SKU and batch', 'No reason required — remarks are optional'] },
     { b: 685, v: 'adjustment-line-by-line', area: 'Warehouse', ic: '🧊', t: 'Stock Count adjustments are posted line by line with the pallet position as a digit',
       d: 'The pallet position is now taken from each stock-count line (Pallet_Pos) and saved as a number only (P3 → 3). An over / not-in-ledger line is posted as one ledger row per count line instead of one total row, each with its own PLT_Position. The Plt Pos column of the Compare table shows digits only.',
       pts: ['One ledger row per counted pallet position', 'Digits only: P1 → 1, P5 → 5', 'A short stays one row (the missing pallet is unknown)', '📍 Repair uses the position of the count line for rows already posted'] },
