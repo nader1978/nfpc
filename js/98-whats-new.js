@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 662, v: 'otc-working-hours', area: 'Attendance', ic: '🕒', t: 'OT compare: normal working hours column',
+      d: 'The comparison table (and its Excel / Email / Print) now shows Working A / Working B = regular working hours (hours worked − OT counted) next to the OT columns. The OT columns are renamed “Normal OT”, “Weekend”, “Public”, so working hours and OT are not mixed up.',
+      pts: ['Attendance by Employees → OT compare → Comparison table', 'Read Working A / B beside Normal OT'] },
     { b: 661, v: 'att-31day-window', area: 'Attendance', ic: '🧱', t: 'Attendance: loads 31 days at a time, no more blinking / stuck saves / “browser storage full”',
       d: 'Root cause of the repeated problems: the page held the WHOLE list (55,000+ rows, 334 days) — too big for the browser to keep (“storage full”), a slow 55,000-row download counter, and every upload re-wrote all rows 20 at a time while the progress card closed/re-opened between batches (blinking) and looked stuck on “20” when SharePoint throttled. Now: (1) the attendance loads the NEWEST 31 DAYS only; “◀ Older 31 days” adds the previous window, “⏭ Latest 31 days” goes back (bar on Attendance Analytics and Attendance by Employees). (2) Uploading / saving reads only the days in the file and writes ONLY new or changed rows — rows already in SharePoint with the same values are skipped. (3) One steady progress card during a long save (no blinking) and a clear “SharePoint is busy, continuing in N s” message instead of looking stuck. (4) 🔄 Refresh re-reads the loaded window.',
       pts: ['Attendance Analytics / Attendance by Employees → see “📅 Loaded N days”', 'Click ◀ Older 31 days to go back one more month', 'Upload an Excel: only new / changed rows are saved'] },
