@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 663, v: 'otc-working-drill', area: 'Attendance', ic: '🔎', t: 'OT compare: double-click Working A / B shows the source',
+      d: 'Double-clicking Working A or Working B opens the source records (every attendance record of that group and period with worked hours, how the figure is calculated, and the Working h / Normal / Weekend / Public / Total OT columns with totals). The Working h column is now part of every source window and of its Excel / Email / Print, as a standard column of the OT comparison.',
+      pts: ['OT compare → Comparison table', 'Double-click a Working A / B figure', 'Excel / Email / Print include the Working h column'] },
     { b: 662, v: 'otc-working-hours', area: 'Attendance', ic: '🕒', t: 'OT compare: normal working hours column',
       d: 'The comparison table (and its Excel / Email / Print) now shows Working A / Working B = regular working hours (hours worked − OT counted) next to the OT columns. The OT columns are renamed “Normal OT”, “Weekend”, “Public”, so working hours and OT are not mixed up.',
       pts: ['Attendance by Employees → OT compare → Comparison table', 'Read Working A / B beside Normal OT'] },
