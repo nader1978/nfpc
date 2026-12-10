@@ -654,9 +654,17 @@ $('wPickPrintBtn').addEventListener('click', () => {
       else if (k === 'share') { const wb = wbk(S), buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), f = new File([buf], file() + '.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: title() }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
         const tsv = S.map(x => x.name + '\n' + [x.headers, ...x.rows].map(r => r.join('\t')).join('\n')).join('\n\n'); try { await navigator.clipboard.writeText(title() + '\n\n' + tsv); sectionToast('Copied — paste it into Teams, WhatsApp or e-mail.', 'success'); } catch (e) { sectionToast('Sharing is not available in this browser — use Excel or Email.', 'warn'); } } };
-    const w = document.createElement('span'); w.dataset.pt = '1'; w.style.cssText = 'display:inline-flex;gap:6px'; w.innerHTML = [['email', '✉ Email'], ['excel', '📊 Excel'], ['print', '🖨 Print'], ['share', '⤴ Share']].map(([k, t]) => `<button type="button" class="secondary small" data-ptk="${k}">${t}</button>`).join('');
-    w.addEventListener('click', e => { const b = e.target.closest('[data-ptk]'); if (b) { e.stopPropagation(); act(b.dataset.ptk); } }); cx.parentNode.insertBefore(w, cx);
+    /* one ⚙ Actions button in a row under the title bar, right-aligned (under ✕ Close); Print setup is added beside Print by the print-setup scanner */
+    const bar = document.createElement('div'); bar.dataset.pt = '1'; bar.style.cssText = 'display:flex;justify-content:flex-end;padding:8px 16px 0;position:relative;z-index:5';
+    bar.innerHTML = `<div style="position:relative"><button type="button" class="secondary small" data-pta="1" aria-haspopup="true">⚙ Actions ▾</button><div data-ptm="1" style="display:none;position:absolute;right:0;top:100%;margin-top:4px;min-width:170px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 10px 28px rgba(15,23,42,.25);padding:4px;flex-direction:column;gap:2px;z-index:20">${[['email', '✉ Email'], ['excel', '📊 Excel'], ['print', '🖨 Print'], ['share', '⤴ Share']].map(([k, t]) => `<button type="button" class="ghost small" data-ptk="${k}" style="text-align:left;justify-content:flex-start;width:100%">${t}</button>`).join('')}</div></div>`;
+    const menu = bar.querySelector('[data-ptm]'), openM = v => { menu.style.display = v ? 'flex' : 'none'; };
+    bar.querySelector('[data-pta]').addEventListener('click', e => { e.stopPropagation(); openM(menu.style.display === 'none'); });
+    menu.addEventListener('pointerup', () => setTimeout(() => openM(false), 200));
+    o.addEventListener('pointerdown', e => { if (!e.target.closest('[data-pt]')) openM(false); });
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-ptk]'); if (b) { e.stopPropagation(); act(b.dataset.ptk); } });
+    const hd = h.closest('.mdl-bar') || h.parentElement; hd.parentNode.insertBefore(bar, hd.nextSibling);
   }
+  window.popTools = popTools;
   const tbl = (head, rows, numCols, foot) => `<div style="overflow:auto"><table class="fefo-table" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${head.map(h => `<th style="text-align:left;padding:5px 8px;background:#f1f5f9;position:sticky;top:0">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => `<td style="padding:4px 8px;border-top:1px solid #eef2f7;${numCols.includes(i) ? 'text-align:right;font-family:monospace' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}${foot || ''}</tbody></table></div>`;
   /* ledger rows (batch list) that make up one allocation / picking line */
   function ledgerRows(r) {
@@ -792,6 +800,7 @@ $('wPickPrintBtn').addEventListener('click', () => {
     const draw = () => { const R = sel(); body.querySelector('#spPlCnt').textContent = R.length + ' of ' + rows.length + ' line(s)'; const sh = R.slice(0, 1500);
       body.querySelector('#spPlT').innerHTML = rows.length ? `<table class="fefo-table" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${cols.map(c => `<th style="text-align:left;padding:5px 8px;background:#f1f5f9;position:sticky;top:0;white-space:nowrap">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${sh.map(r => `<tr>${cols.map(c => `<td style="padding:4px 8px;border-top:1px solid #eef2f7;white-space:nowrap">${esc(r[c.k])}</td>`).join('')}</tr>`).join('')}</tbody></table>${R.length > sh.length ? `<div class="text-sm" style="padding:6px">Showing the first ${sh.length} — narrow the filter or use Excel.</div>` : ''}` : '<div style="padding:16px;color:#64748b">The list is empty — no plan has been saved yet. (If you expected rows, check the list name / mapping in Upload destinations.)</div>'; };
     body.addEventListener('input', draw); body.addEventListener('change', draw); draw();
+    try { window.popTools(o); } catch (e) { }
     body.querySelector('#spPlXl').onclick = () => { const R = sel(); if (typeof a2Export === 'function') a2Export({ title: 'Saved picking plans', sheet: 'Plans', note: list, headers: cols.map(c => c.l), rows: R.map(r => cols.map(c => r[c.k])) }); };
   }
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#wPickPlansBtn')) viewPlans(); });
