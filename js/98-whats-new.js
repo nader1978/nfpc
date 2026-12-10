@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 717, v: 'popup-resize-fix', area: 'General', ic: '↔️', t: 'Pop-up windows can now be resized from any edge or corner, and moved by their title bar',
+      d: 'The resize edges were present but could not be grabbed while several windows were open (for example Picking line source with Order plan lines on top). They work now, with a small grip in the bottom-right corner.',
+      pts: ['Drag any edge or corner of a pop-up to resize it', 'Drag the title bar to move it', 'Works with several pop-ups open at once'] },
     { b: 716, v: 'pick-source-plan-lines', area: 'Warehouse', ic: '📄', t: 'Picking line source: double-click an Order group line to open the uploaded plan lines behind its quantity',
       d: 'In the Picking line source pop-up (double-click a quantity of the Consolidated Picking List) the Order group lines are now clickable: double-click a line to open the rows of the uploaded Excel plan that make up the requirement — with the row number in the file, every column of the plan, the quantity in pcs of each line and the total (e.g. 2 lines = 36 pcs), together with the quantity allocated to this pick line.',
       pts: ['Double-click an Order group line', 'Shows the source rows of the uploaded plan', 'Row number in the file + pcs per line + total'] },
