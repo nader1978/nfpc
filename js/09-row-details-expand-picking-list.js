@@ -753,6 +753,30 @@ $('wPickPrintBtn').addEventListener('click', () => {
     } catch (e) { say('Failed: ' + e.message, 1); } finally { if (bt) bt.disabled = false; }
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#wPickMobBtn, #wPickDedBtn'); if (b) go(b.id === 'wPickMobBtn'); });
+  /* 📋 Saved plans — reads the saved plan lines back from WH_Pick_Plan_tbl so they can be checked */
+  const esc = x => escapeHtml(String(x == null ? '' : x));
+  function ov(title, html) {
+    const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+    o.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:min(1400px,100%);width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)"><div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e5e7eb"><h3 style="margin:0;flex:1;font-size:15px">${title}</h3><button type="button" class="secondary small" data-x>✕ Close</button></div><div style="padding:12px 16px;overflow:auto">${html}</div></div>`;
+    o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-x]')) o.remove(); }); document.body.appendChild(o); return o;
+  }
+  async function viewPlans() {
+    const cfg = utGet(PLAN), list = cfg.list || PLAN_LIST, token = getGlobalAccessToken(), site = getGlobalSiteUrl();
+    if (!token || !site) return say('Sign in / set the Site URL first (Settings → Global connection).', 1);
+    const o = ov('📋 Saved picking plans · <span style="font-weight:400;color:#64748b">' + esc(list) + '</span>', '<div id="spPlLoad" style="padding:20px;color:#64748b">Reading ' + esc(list) + '…</div>');
+    let items; try { const ids = await resolveIds(site, list, token); items = await fetchAllItemsRaw(ids.siteId, ids.listId, token); } catch (e) { o.querySelector('#spPlLoad').innerHTML = '<span style="color:#b91c1c">Could not read ' + esc(list) + ': ' + esc(e.message) + '</span>'; return; }
+    const map = cfg.map || {}, cols = PF.map(x => ({ k: x[0], l: x[1].split(' (')[0], c: (map[x[0]] && map[x[0]] !== SKIP_VALUE) ? map[x[0]] : x[0] }));
+    const rows = items.map(it => { const f = it.fields || {}, r = { _id: +it.id || 0 }; cols.forEach(c => { let v = f[c.c]; if (v == null && f[c.c + 'Value'] != null) v = f[c.c + 'Value']; r[c.k] = v == null ? '' : (/date/i.test(c.k) && /^\d{4}-\d\d-\d\d/.test(String(v)) ? String(v).slice(0, 10) : v); }); return r; });
+    rows.sort((a, b) => String(b.Plan_No).localeCompare(String(a.Plan_No)) || (+a.Line_No || 0) - (+b.Line_No || 0));
+    const plans = [...new Set(rows.map(r => r.Plan_No))], body = o.firstElementChild.lastElementChild;
+    body.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><select id="spPlNo" style="padding:5px 8px"><option value="">All plans (${plans.length})</option>${plans.map(n => `<option>${esc(n)}</option>`).join('')}</select><input id="spPlQ" placeholder="Search SKU / batch / order…" style="padding:5px 8px;min-width:220px"><span id="spPlCnt" class="text-sm" style="color:#64748b"></span><span style="flex:1"></span><button type="button" class="secondary small" id="spPlXl">⬇ Excel</button></div><div id="spPlT" style="max-height:62vh;overflow:auto"></div>`;
+    const sel = () => { const n = body.querySelector('#spPlNo').value, q = body.querySelector('#spPlQ').value.trim().toLowerCase(); return rows.filter(r => (!n || r.Plan_No === n) && (!q || cols.some(c => String(r[c.k]).toLowerCase().includes(q)))); };
+    const draw = () => { const R = sel(); body.querySelector('#spPlCnt').textContent = R.length + ' of ' + rows.length + ' line(s)'; const sh = R.slice(0, 1500);
+      body.querySelector('#spPlT').innerHTML = rows.length ? `<table class="fefo-table" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${cols.map(c => `<th style="text-align:left;padding:5px 8px;background:#f1f5f9;position:sticky;top:0;white-space:nowrap">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${sh.map(r => `<tr>${cols.map(c => `<td style="padding:4px 8px;border-top:1px solid #eef2f7;white-space:nowrap">${esc(r[c.k])}</td>`).join('')}</tr>`).join('')}</tbody></table>${R.length > sh.length ? `<div class="text-sm" style="padding:6px">Showing the first ${sh.length} — narrow the filter or use Excel.</div>` : ''}` : '<div style="padding:16px;color:#64748b">The list is empty — no plan has been saved yet. (If you expected rows, check the list name / mapping in Upload destinations.)</div>'; };
+    body.addEventListener('input', draw); body.addEventListener('change', draw); draw();
+    body.querySelector('#spPlXl').onclick = () => { const R = sel(); if (typeof a2Export === 'function') a2Export({ title: 'Saved picking plans', sheet: 'Plans', note: list, headers: cols.map(c => c.l), rows: R.map(r => cols.map(c => r[c.k])) }); };
+  }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#wPickPlansBtn')) viewPlans(); });
 })();
 
 /* ---------- print the picking list together with the SKUs that have no batch / are short ---------- */

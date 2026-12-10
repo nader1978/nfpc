@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 718, v: 'saved-plans-view', area: 'Warehouse', ic: '📋', t: 'Picking list: "Saved plans" button shows the plan lines saved in WH_Pick_Plan_tbl',
+      d: 'After sending to mobile picking or deducting, open 📋 Saved plans to read the saved lines back from SharePoint, filter by plan number, search and export to Excel.',
+      pts: ['Next to the Send to mobile picking button', 'Filter by plan no., search SKU / batch / order', 'Excel export of what is saved'] },
     { b: 717, v: 'popup-resize-fix', area: 'General', ic: '↔️', t: 'Pop-up windows can now be resized from any edge or corner, and moved by their title bar',
       d: 'The resize edges were present but could not be grabbed while several windows were open (for example Picking line source with Order plan lines on top). They work now, with a small grip in the bottom-right corner.',
       pts: ['Drag any edge or corner of a pop-up to resize it', 'Drag the title bar to move it', 'Works with several pop-ups open at once'] },
