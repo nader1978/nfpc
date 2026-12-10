@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 712, v: 'g5-empties-summary', area: 'Plant', ic: '📦', t: '5 Gallon › Racks & Bottles: new section "Empties for packing & disposal" (Excel table) with Email',
+      d: 'New table under Racks and Bottles that rebuilds the plant Excel table: Description / No. of Racks / No. of Bottles with the source and the deduction note. Leak Bottles for Draining = Leaked stock, Production Rejected Bottles for Packing = Production reject stock, Other Company Bottles for Packing = OCS stock, Empty Racks = Empty racks (all areas, reference day; racks = bottles ÷ 32). The two lines without a source — Dirty Bottles for Washing and Packed Empty Bottles for Solid Green — are typed by hand (racks or bottles, the other follows) and are deducted: Dirty from Production Rejected, Packed Empty from Production Rejected first and then Other Company. Buttons: Email (the table in the mail body and the Excel attached), Excel, Print, Clear typed. The page Excel / Print of Racks & Bottles also carries this table.',
+      pts: ['Same lines as the Excel table', 'Two typed lines, deducted automatically', 'Email: table in body + Excel attachment'] },
     { b: 711, v: 'wo-expiry-list-all-stores-resize', area: 'Warehouse', ic: '↔', t: 'Expiry list: all stores of the location + resizable',
       d: 'The expiry list beside the warehouse map now reads the same stores as the map, so a location that groups several stores (e.g. MAQ Lacnor) shows all of its stock instead of "Nothing in this selection". The list is resizable: drag the thin bar on its edge — sideways in the maximized view, up / down in the normal pop-up. The size is remembered.',
       pts: ['List covers every store drawn on the map', 'Drag the bar to make the list bigger / smaller', 'Size remembered'] },
