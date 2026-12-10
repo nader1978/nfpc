@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 702, v: 'wmv-pick-list-loc', area: 'Warehouse', ic: '📍', t: 'WHs pick list (print / Excel / screen): Storage location, Rack code, Rack 3D no. and Pallet position as their own columns',
+      d: 'The FEFO pick list of WHs Movements used to show one "Location" column ("4117-A3-B02-L1 P1"). It now has separate columns: Storage location (from the rack master), Rack code, Rack 3D no. (print / Excel) and Pallet position (number), sorted by storage location, rack and position — on screen, in the print and in the Excel export.',
+      pts: ['Storage location + Rack code + Pallet position columns', 'Rack 3D no. in print / Excel', 'Sorted by location for the picker'] },
     { b: 701, v: 'pick-one-confirm', area: 'Warehouse', ic: '✅', t: 'Send to mobile picking / Deduct from stock ask ONE confirmation',
       d: 'The confirmation for 📱 Send to mobile picking and ➖ Deduct from stock appeared again and again, each time with a new picking-list number (PL-…): the app\'s confirm box answered Yes by clicking the button again, which built a new list and asked again. The question is now asked once, with the one picking-list number, and the answer is used straight away.',
       pts: ['One confirmation for the whole list', 'One picking-list number per send'] },
