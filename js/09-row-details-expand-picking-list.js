@@ -722,19 +722,21 @@ $('wPickPrintBtn').addEventListener('click', () => {
     const rows = planRows(no, toPick); if (!rows.length) return { ok: 0, fail: 0 };
     return await utPush(PLAN, rows, x => x.Plan_No + '/' + x.Line_No, say2);
   }
+  /* the app's own confirm dialog (js/69) — awaited, so ONE question is asked and the answer is used right here (window.confirm would re-click the button and ask again) */
+  const ask = (text, danger) => { const L = String(text).split('\n'), first = L[0] || 'Please confirm', rest = L.slice(1).filter(x => x.trim() !== ''); return window.orbAsk ? window.orbAsk({ title: first.length > 90 ? 'Please confirm' : first, label: 'Please confirm', html: (first.length > 90 ? [first].concat(rest) : rest).map(x => escapeHtml(x)).join('<br>'), yes: 'Yes, continue', kind: danger ? 'del' : undefined, icon: 'up' }) : Promise.resolve(window.confirm(text)); };
   async function go(toPick) {
     const unit = ($('wPickUnit') || {}).value; let B; try { B = build(unit); } catch (e) { return say('Open the Consolidated Picking List first (' + e.message + ').', 1); }
     if (B.bad.length) { alert(B.bad.length + ' picking line(s) have no full location — nothing was sent:\n\n' + B.bad.slice(0, 8).join('\n') + '\n\nThe stock needs a rack code, storage location and pallet position.'); return; }
     if (!B.rows.length) return say('The picking list has no lines with a quantity.', 1);
     const tot = B.rows.reduce((t, r) => t + r.Qty_Rlsd, 0), sig = B.rows.map(r => r.SKU_Code + '/' + r.Batch_Code + '/' + r.PLT_Rack_Nr + '/' + r.PLT_Position + '/' + r.Qty_Rlsd).join(';');
-    wFefoState.pickSent = wFefoState.pickSent || {}; if (wFefoState.pickSent[sig] && !confirm('This picking list (' + B.no + ') was already ' + wFefoState.pickSent[sig] + ' in this session. Send it again?')) return;
+    wFefoState.pickSent = wFefoState.pickSent || {}; if (wFefoState.pickSent[sig] && !(await ask('This picking list (' + B.no + ') was already ' + wFefoState.pickSent[sig] + ' in this session. Send it again?'))) return;
     const msg = toPick ? `Send ${B.rows.length} picking line(s) (${nf(tot)} pcs) to the mobile pickers as ${B.no}?\n\nThe stock is NOT deducted now — it is released when the picker confirms.\n\nThe whole uploaded plan (also the No batch / insufficient lines) is saved first.` : `DEDUCT ${B.rows.length} line(s) (${nf(tot)} pcs) from the warehouse stock now as ${B.no}?\n\nThis posts SKU Release rows to the movements table. To let the pickers confirm first, use “Send to mobile picking” instead.`;
-    if (!confirm(msg)) return;
+    if (!(await ask(msg))) return;
     const bt = $(toPick ? 'wPickMobBtn' : 'wPickDedBtn'); if (bt) bt.disabled = true; say((toPick ? 'Sending… ' : 'Deducting… ') + '0/' + B.rows.length);
     try {
       say('Saving the plan (' + (wFefoState.results || []).length + ' line(s), incl. No batch)…');
-      try { const pr = await savePlan(B.no, toPick, (n, t) => say('Saving the plan… ' + n + '/' + t)); if (pr.fail && !confirm('The plan could not be saved completely (' + pr.fail + ' line(s) failed: ' + ((pr.errors || [])[0] || '') + ').\n\nContinue and ' + (toPick ? 'send to mobile picking' : 'deduct the stock') + ' anyway?')) { say('Stopped — the plan was not saved completely.', 1); return; } }
-      catch (e) { if (!confirm('The plan could not be saved to the list "' + PLAN_LIST + '": ' + e.message + '\n\nCreate that list (columns: ' + PF.map(x => x[0]).join(', ') + ') or set it in Upload destinations.\n\nContinue and ' + (toPick ? 'send to mobile picking' : 'deduct the stock') + ' anyway?')) { say('Stopped — the plan was not saved.', 1); return; } }
+      try { const pr = await savePlan(B.no, toPick, (n, t) => say('Saving the plan… ' + n + '/' + t)); if (pr.fail && !(await ask('The plan could not be saved completely (' + pr.fail + ' line(s) failed: ' + ((pr.errors || [])[0] || '') + ').\n\nContinue and ' + (toPick ? 'send to mobile picking' : 'deduct the stock') + ' anyway?'))) { say('Stopped — the plan was not saved completely.', 1); return; } }
+      catch (e) { if (!(await ask('The plan could not be saved to the list "' + PLAN_LIST + '": ' + e.message + '\n\nCreate that list (columns: ' + PF.map(x => x[0]).join(', ') + ') or set it in Upload destinations.\n\nContinue and ' + (toPick ? 'send to mobile picking' : 'deduct the stock') + ' anyway?'))) { say('Stopped — the plan was not saved.', 1); return; } }
       if (!toPick) { const c = utGet('wmv'); if (!c.list) utSet('wmv', { list: 'SKUs_Movements_Batch_tbl', map: c.map || {} }); }
       const key = x => x.SKU_Code + '/' + x.Batch_Code + '/' + x.PLT_Position;
       const r = toPick ? await PTR.push(B.rows, key, (n, t) => say('Sending… ' + n + '/' + t), 'Batch Allocation (FEFO)', 'PK' + B.no.replace(/\D/g, '').slice(2, 14)) : await utPush('wmv', B.rows, key, (n, t) => say('Deducting… ' + n + '/' + t));

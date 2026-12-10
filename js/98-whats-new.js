@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 701, v: 'pick-one-confirm', area: 'Warehouse', ic: '✅', t: 'Send to mobile picking / Deduct from stock ask ONE confirmation',
+      d: 'The confirmation for 📱 Send to mobile picking and ➖ Deduct from stock appeared again and again, each time with a new picking-list number (PL-…): the app\'s confirm box answered Yes by clicking the button again, which built a new list and asked again. The question is now asked once, with the one picking-list number, and the answer is used straight away.',
+      pts: ['One confirmation for the whole list', 'One picking-list number per send'] },
     { b: 700, v: 'wmv-release-pdf', area: 'Warehouse', ic: '📄', t: 'Import release file now accepts the PDF "Movement Details" load sheet (e.g. U-06 2nd Trip)',
       d: 'In WHs Movements → Outbound → Import release file you can now pick the PDF load sheet of a route. The PDF has no real text (it is drawn as shapes), so ORBIT draws each page, finds the table grid and reads every cell with OCR (the readers are loaded from the internet the first time). The result goes through the same column preview as an Excel file — check the quantities there. Each line keeps the sheet\'s own unit: the quantity in the secondary UOM (CT / PK / OT) × the conversion, plus loose primary pieces; the movement code becomes the reference no. and route + salesman the destination.',
       pts: ['Pick the PDF in Import release file', 'Qty = secondary qty × conversion + primary qty, kept in the sheet\'s UOM (CT / PK / OT)', 'Reference = movement code · destination = route · salesman', 'Check the preview — OCR reads digits, always verify the quantities'] },
