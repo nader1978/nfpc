@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 703, v: 'wmv-pick-uom', area: 'Warehouse', ic: '📦', t: 'WHs pick list in the UOM of the imported list (CT / PK / OT …)',
+      d: 'The release pick list (screen, print and Excel) now shows the quantity in the unit each SKU was requested in — the secondary UOM of the PDF load sheet, the UoM column of an Excel release file (CON / CTN are read as CT) or the unit chosen on the line — e.g. "5 CT" + loose pcs, next to the total pcs. SKUs requested in pallets still show "n PLT". The release import now also reads a UoM column from Excel: when the unit is not PC and the item has that unit in the UOM list, the quantity is taken in that unit.',
+      pts: ['Pick list: Qty in UOM (e.g. 5 CT) + loose pcs + total pcs', 'Excel release import reads the UoM column', 'PDF load sheet keeps its secondary UOM through to the pick list'] },
     { b: 702, v: 'wmv-pick-list-loc', area: 'Warehouse', ic: '📍', t: 'WHs pick list (print / Excel / screen): Storage location, Rack code, Rack 3D no. and Pallet position as their own columns',
       d: 'The FEFO pick list of WHs Movements used to show one "Location" column ("4117-A3-B02-L1 P1"). It now has separate columns: Storage location (from the rack master), Rack code, Rack 3D no. (print / Excel) and Pallet position (number), sorted by storage location, rack and position — on screen, in the print and in the Excel export.',
       pts: ['Storage location + Rack code + Pallet position columns', 'Rack 3D no. in print / Excel', 'Sorted by location for the picker'] },
