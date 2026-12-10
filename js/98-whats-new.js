@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 711, v: 'wo-expiry-list-all-stores-resize', area: 'Warehouse', ic: '↔', t: 'Expiry list: all stores of the location + resizable',
+      d: 'The expiry list beside the warehouse map now reads the same stores as the map, so a location that groups several stores (e.g. MAQ Lacnor) shows all of its stock instead of "Nothing in this selection". The list is resizable: drag the thin bar on its edge — sideways in the maximized view, up / down in the normal pop-up. The size is remembered.',
+      pts: ['List covers every store drawn on the map', 'Drag the bar to make the list bigger / smaller', 'Size remembered'] },
     { b: 710, v: 'wo-max-expiry-list', area: 'Warehouse', ic: '⛶', t: 'Warehouses Overview map: Maximize button + attached expiry list',
       d: 'The warehouse map pop-up (MAQ > MAQ_Oasis …) has a ⛶ Maximize button: full screen with the map on the left and the expiry list beside it (🗗 Restore goes back). The expiry list is attached to the map in both sizes: every pallet position / batch of that warehouse sorted by days left (Expired, ≤ 7, ≤ 30, ≤ 60, ≤ 90 days or all stock), with a search box and Excel / Print. It follows the Row / Column / Level pickers and the item selection, so choosing a row on the map narrows the list.',
       pts: ['⛶ Maximize / 🗗 Restore', 'Expiry list beside the map', 'Follows the row / column / level pickers', 'Excel and Print'] },
