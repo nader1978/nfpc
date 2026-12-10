@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 699, v: 'wmv-entry-uom', area: 'Warehouse', ic: '📦', t: 'WHs Movements: choose the unit the quantity is entered in (PLT, OT, CT …)',
+      d: 'In the Movement entry grid (Pallets mode) every line now has a UOM drop-down in front of the quantity. It lists PLT and every other unit of that item from the UOM list (OT, CT, BT …). Choosing a unit fills "Units / UOM" from the UOM list, so Qty × Units / UOM + Loose units = total units. The pallet positions / volume % of inbound lines are still worked out from the item\'s units per pallet, whatever unit you type the quantity in.',
+      pts: ['UOM drop-down per line: PLT, OT, CT …', 'Units / UOM filled from the UOM list', 'Pallet positions still planned from units per pallet'] },
     { b: 698, v: 'pick-search-print-nb', area: 'Warehouse', ic: '🔍', t: 'Picking list: search box (item code / name…), 🖨 Print + No batch, double-click works with any column order',
       d: 'The Consolidated Picking List has a search box (item code, item name, batch, rack, position… several words = all must match). 🖨 Print + No batch prints the picking list and, below it, the SKUs that have no batch or are short (ordered, allocated, short, status). Double-click on the SKU (item inventory card) or a quantity (data behind it) now finds the column by its heading, so it also works after you reorder the columns, in both the FEFO results table and the picking list. Send to mobile picking / Deduct from stock always use the whole list, never only the searched rows.',
       pts: ['Search box on the picking list (incl. item name)', '🖨 Print + No batch', 'Double-click follows the column headings'] },
