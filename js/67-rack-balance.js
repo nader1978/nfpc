@@ -32,8 +32,8 @@
 
   /* ---------- hint under the location field ---------- */
   const css = document.createElement('style'); css.textContent = `
-.rbal{font-size:11.5px;line-height:1.35;margin-top:4px;padding:4px 7px;border-radius:7px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;max-width:340px;white-space:normal}
-.rbal.w{background:#fffbeb;color:#92400e;border-color:#fde68a}.rbal.r{background:#fef2f2;color:#991b1b;border-color:#fecaca}.rbal b{font-weight:700}
+.rbal{font-size:11px;line-height:1.35;margin-top:3px;padding:0;background:none;color:var(--gray-600,#64748b);border:0;max-width:340px;white-space:normal}.rbal b{color:var(--gray-800,#334155)}
+.rbal.w,.rbal.r{padding:3px 7px;border:1px solid;border-radius:7px}.rbal.w{background:#fffbeb;color:#92400e;border-color:#fde68a}.rbal.r{background:#fef2f2;color:#991b1b;border-color:#fecaca}.rbal b{font-weight:700}
 #plBox{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:2147482800;background:transparent;pointer-events:none;display:flex;align-items:flex-start;justify-content:center;padding:44px 16px 16px;box-sizing:border-box}#plBox .pl-c{pointer-events:auto;border:1px solid var(--border,#cbd5e1)}
 #plBox .pl-c{background:var(--card,#fff);color:var(--text,#111827);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.3);width:min(1200px,100%);height:calc(100vh - 70px);min-width:560px;min-height:300px;max-width:99vw;max-height:98vh;resize:both;display:flex;flex-direction:column;overflow:hidden}#plBox .pl-b{flex:1;min-height:0}#plBox .pl-f{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 14px 8px;border-bottom:1px solid var(--border,#e5e7eb)}#plBox .pl-f input,#plBox .pl-f select{width:auto;margin:0;min-width:120px}#plBox .pl-f .pl-t{font-size:11.5px;color:var(--gray-600,#4b5563)}#plBox tbody tr[data-sku]:hover td{background:rgba(30,58,138,.07)}
 #plBox .pl-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--border,#e5e7eb)}
@@ -76,6 +76,7 @@
         + (B.extra ? `<br>after this entry (${B.extra} pallet${B.extra > 1 ? 's' : ''}): <b>${Math.max(0, aL)}</b> free${aL < 0 ? ' — ' + (-aL) + ' spill to the next lanes' : ''}` : '')
         + (B.row.loc ? `<br>row ${esc(B.row.loc)} (${B.row.lanes} lane${B.row.lanes > 1 ? 's' : ''}): <b>${B.extra ? Math.max(0, aR) : B.row.free}</b> of ${B.row.cap} free${B.extra ? ' after this entry' : ''}${aR < 0 ? ' ⚠ not enough room' : ''}` : '');
     }
+    { const rl = tr.querySelector('[data-f="rlsd"]'), isOut = (rl && !rl.disabled) || (inp.closest('#wmvLines') && window.WMVX && WMVX.S && WMVX.S.type === 'out'); if (isOut && !cls) { if (h) h.remove(); return; } }   /* a release does not need the free-position note */
     if (!h) { h = document.createElement('div'); h.className = 'rbal'; td.appendChild(h); }
     if (h.innerHTML !== html) h.innerHTML = html; h.className = 'rbal' + (cls ? ' ' + cls : '');
   }

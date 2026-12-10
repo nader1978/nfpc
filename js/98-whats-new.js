@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 707, v: 'rack-note-elegant', area: 'Warehouse', ic: '🎨', t: 'Cleaner entry lines: the green free-position box is gone on releases and quiet on receipts',
+      d: 'The big green box under the Location code (positions free, after this entry, row free) no longer appears on SKU Release lines, where it is not needed, and on receipts it is now a small grey note without colour or frame. Only real problems (rack not in the setup, not enough room) keep a coloured warning.',
+      pts: ['No green box on releases', 'Receipts: quiet grey note', 'Warnings stay coloured'] },
     { b: 706, v: 'smv-rack-batch-poslist-nodim', area: 'Warehouse', ic: '📦', t: 'Release: picking a rack sets the batch that is in it; Position list no longer dims the page',
       d: 'On a SKU Release line, when the typed batch has no stock the Location drop-down now lists the racks that hold the item in any batch (with batch, position and quantity), and picking a rack switches the line to the batch that is in that rack. The Position list pop-up no longer darkens the page with a shadow that could sit offset over the screen: it is a plain pop-up at the top of the window, closed with Close or Esc.',
       pts: ['Rack pick sets the batch in it', 'Racks listed even when the typed batch is empty', 'No dark shadow behind the Position list'] },
