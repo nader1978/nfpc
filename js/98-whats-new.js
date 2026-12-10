@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 719, v: 'pick-send-explained', area: 'Warehouse', ic: '📱', t: 'Picking list: the Actions menu now says where the plan goes when you send to mobile picking',
+      d: 'Send to mobile picking / Deduct from stock / Saved plans now explain their steps (plan saved in WH_Pick_Plan_tbl, pick lines in WH_Pick_Transit_tbl) and the result message names the lists.',
+      pts: ['Actions → Send to mobile picking shows what happens step by step', 'After sending, the status line shows where the plan and the pick lines were saved'] },
     { b: 718, v: 'saved-plans-view', area: 'Warehouse', ic: '📋', t: 'Picking list: "Saved plans" button shows the plan lines saved in WH_Pick_Plan_tbl',
       d: 'After sending to mobile picking or deducting, open 📋 Saved plans to read the saved lines back from SharePoint, filter by plan number, search and export to Excel.',
       pts: ['Next to the Send to mobile picking button', 'Filter by plan no., search SKU / batch / order', 'Excel export of what is saved'] },
