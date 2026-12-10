@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 704, v: 'smv-uom-plts-split-dup', area: 'Warehouse', ic: '📦', t: 'Stock Movement Entry: UOM from the item\'s UOM list, Plts + ⇄ split over pallet positions, ⎘ duplicate line',
+      d: 'UoM drop-down now lists the units of the typed item from the UOM list (PC, PLT, OT, CT …) and Base is filled with the pieces in that unit when you pick one (an item that is new to the movements list is also recognised). SKU Release lines have a Plts field: type the number of pallets and Qty released = plts × units per pallet; the ⇄ button splits the line over the pallet positions that hold that batch (starting at the typed rack and continuing along the row), one line per position, using what is really there; a shortage is reported. ⎘ duplicates any line (release and receive).',
+      pts: ['UoM options + Base from the UOM list', 'Plts → Qty, ⇄ split over the available pallet positions', '⎘ duplicate line'] },
     { b: 703, v: 'wmv-pick-uom', area: 'Warehouse', ic: '📦', t: 'WHs pick list in the UOM of the imported list (CT / PK / OT …)',
       d: 'The release pick list (screen, print and Excel) now shows the quantity in the unit each SKU was requested in — the secondary UOM of the PDF load sheet, the UoM column of an Excel release file (CON / CTN are read as CT) or the unit chosen on the line — e.g. "5 CT" + loose pcs, next to the total pcs. SKUs requested in pallets still show "n PLT". The release import now also reads a UoM column from Excel: when the unit is not PC and the item has that unit in the UOM list, the quantity is taken in that unit.',
       pts: ['Pick list: Qty in UOM (e.g. 5 CT) + loose pcs + total pcs', 'Excel release import reads the UoM column', 'PDF load sheet keeps its secondary UOM through to the pick list'] },
