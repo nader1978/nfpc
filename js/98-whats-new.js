@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 723, v: 'popup-share-tools', area: 'Warehouse', ic: '📤', t: 'Pop-up lists: Email, Excel, Print and Share',
+      d: 'Picking line source, Order plan lines, Stock source and the other list pop-ups of the picking list now have Email, Excel, Print and Share buttons in their header.',
+      pts: ['Every table in the pop-up is included, each under its own heading (Excel gets one sheet per table).', 'Email attaches the Excel file and shows the tables in the body; Print opens the print view.', 'Share sends the Excel file through the device share sheet; where that is not available the list is copied so you can paste it in Teams, WhatsApp or e-mail.'] },
     { b: 722, v: 'division-header-home', area: 'All pages', ic: '🏠', t: 'Division pages: Home button in place of "Dashboard", and the project box moved below the header',
       d: 'In every division window (Manpower, Projects, Attendance and the others) the back button is now a home icon, and the project / selection box sits in its own bar under the title bar.',
       pts: ['Home icon returns to the dashboard', 'Project box is below the header, more room for the title and Actions'] },
