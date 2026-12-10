@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 710, v: 'wo-max-expiry-list', area: 'Warehouse', ic: '⛶', t: 'Warehouses Overview map: Maximize button + attached expiry list',
+      d: 'The warehouse map pop-up (MAQ > MAQ_Oasis …) has a ⛶ Maximize button: full screen with the map on the left and the expiry list beside it (🗗 Restore goes back). The expiry list is attached to the map in both sizes: every pallet position / batch of that warehouse sorted by days left (Expired, ≤ 7, ≤ 30, ≤ 60, ≤ 90 days or all stock), with a search box and Excel / Print. It follows the Row / Column / Level pickers and the item selection, so choosing a row on the map narrows the list.',
+      pts: ['⛶ Maximize / 🗗 Restore', 'Expiry list beside the map', 'Follows the row / column / level pickers', 'Excel and Print'] },
     { b: 709, v: 'smv-destination', area: 'Warehouse', ic: '🚚', t: 'Stock Movement Entry (SKU Release): Destination — where the stock is dispatched to',
       d: 'New Destination box in the header of a SKU Release (hidden on receipts). Type or pick (previous destinations are remembered) where the stock is dispatched to; it is saved on every released line in Remarks as "Dispatch to: …" (no new SharePoint column needed), kept in your draft and shown in the print / Excel header. Also in this build: the light green rack note is back as one slim line under the Location code.',
       pts: ['Destination in the release header', 'Saved in Remarks as Dispatch to', 'Rack note: one light-green line'] },
