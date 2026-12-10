@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 725, v: 'popup-actions-standard', area: 'Warehouse', ic: '☰', t: 'Pop-up lists: the standard Actions menu',
+      d: 'The Actions button of the list pop-ups now opens the same menu as the other pages — grouped Print / Share & Export, with an explanation of each action on the right and a Run button.',
+      pts: ['Print, Print setup, Export to Excel, Email and Share are listed in the left column.', 'Pointing at an item shows what it does and that it changes no data; Run (or double-click) starts it.'] },
     { b: 724, v: 'popup-actions-menu', area: 'Warehouse', ic: '⚙', t: 'Pop-up lists: one Actions button',
       d: 'Email, Excel, Print, Print setup and Share are now gathered under a single ⚙ Actions button, placed under the title bar on the right (under Close), in every list pop-up.',
       pts: ['Applies to Picking line source, Order plan lines, Stock source and the Saved picking plans list.', 'Open Actions and choose what you need; the menu closes after your choice.'] },
