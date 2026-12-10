@@ -7,6 +7,12 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 709, v: 'smv-destination', area: 'Warehouse', ic: '🚚', t: 'Stock Movement Entry (SKU Release): Destination — where the stock is dispatched to',
+      d: 'New Destination box in the header of a SKU Release (hidden on receipts). Type or pick (previous destinations are remembered) where the stock is dispatched to; it is saved on every released line in Remarks as "Dispatch to: …" (no new SharePoint column needed), kept in your draft and shown in the print / Excel header. Also in this build: the light green rack note is back as one slim line under the Location code.',
+      pts: ['Destination in the release header', 'Saved in Remarks as Dispatch to', 'Rack note: one light-green line'] },
+    { b: 708, v: 'rack-note-line', area: 'Warehouse', ic: '🎨', t: 'Rack note back as a light green one-line pill under the Location code',
+      d: 'The light green rack note is back on every line (receipts and releases) but as one slim line under the Location code with the same information: positions free (P1–P5), free after this entry, and free in the row (hover for the rack code and full text). Orange / red keep marking a rack that is short of room or not in the setup. The full text shows when you hover it.',
+      pts: ['Light green, one line', 'Same data: free / after entry / row', 'Wider Location column'] },
     { b: 707, v: 'rack-note-elegant', area: 'Warehouse', ic: '🎨', t: 'Cleaner entry lines: the green free-position box is gone on releases and quiet on receipts',
       d: 'The big green box under the Location code (positions free, after this entry, row free) no longer appears on SKU Release lines, where it is not needed, and on receipts it is now a small grey note without colour or frame. Only real problems (rack not in the setup, not enough room) keep a coloured warning.',
       pts: ['No green box on releases', 'Receipts: quiet grey note', 'Warnings stay coloured'] },

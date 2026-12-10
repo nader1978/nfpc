@@ -229,6 +229,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
             <div class="form-group" style="margin:0"><label>Transaction date *</label><input type="date" id="smvDate"></div>
             <div class="form-group" style="margin:0"><label>Reference no. * <span class="hint">PL no. / delivery note</span></label><input type="text" id="smvRef" placeholder="e.g. 35687 or PL-20261026-110644" style="min-width:250px"></div>
             <div class="form-group" style="margin:0"><label>Received trailer no. / source <span class="hint">e.g. left over</span></label><input type="text" id="smvTrl" placeholder="e.g. 35587" style="min-width:190px"></div>
+            <div class="form-group" id="smvDestWrap" style="margin:0"><label>Destination <span class="hint">where the stock is dispatched to</span></label><input type="text" id="smvDest" list="smvDestDl" placeholder="e.g. Dubai DC / customer / store" style="min-width:230px" autocomplete="off"><datalist id="smvDestDl"></datalist></div>
           </div>
           <div id="smvRoot"></div>
           <div class="btn-row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-a="add">➕ Add line</button><button type="button" class="ghost" data-a="add5">➕ Add 5 lines</button><button type="button" class="ghost" data-a="paste">📋 Paste from Excel</button><button type="button" class="secondary" data-a="rcvimp" title="Import a receiving file (trailer / PO / JDE export): items and quantities go into the table, you complete batch, dates and rack, then post">📥 Import receiving file</button><button type="button" class="ghost" data-a="file">📂 Open Excel file</button><input type="file" id="smvFile" accept=".xlsx,.xls,.csv" hidden><button type="button" class="ghost" data-a="clear">🧹 Clear</button><button type="button" class="ghost ct-open" data-ct-for="#smvRoot" title="Show / hide, re-arrange and resize the columns of the lines">▦ Columns</button><button type="button" class="secondary" data-a="reloc" title="Move pallets from one rack position to another">🔁 Relocate pallets</button><span style="flex:1"></span><button type="button" class="secondary" id="smvFefo" data-a="fefo" style="display:none" title="For every line with a SKU and a Qty released but no batch: suggest the batches, rack positions and quantities by FEFO">⚡ Suggest by FEFO</button><button type="button" class="secondary" id="smvPick" data-a="topick" style="display:none" title="Send to the picking list (WH_Pick_Transit_tbl). Nothing is released until the picker confirms in WHs Movements → Pick transit.">📋 Push to picking list</button><button type="button" class="success" id="smvSave" data-a="save" title="Save the lines to the stock ledger (SharePoint)">✅ Post to Inventory</button></div>
@@ -3144,7 +3145,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/39-mod-tab-hide.js?v=375"></script>
 <script src="js/40-mod-activity-archive.js?v=375"></script>
 <script src="js/40b-create-popup.js?v=375"></script>
-<script src="js/41-mod-stock-movement-entry.js?v=706"></script>
+<script src="js/41-mod-stock-movement-entry.js?v=709"></script>
 <script src="js/42-mod-relogin-button.js?v=375"></script>
 <script src="js/43-mod-project-progress.js?v=648"></script>
 <script src="js/44-mod-fleet-management.js?v=375"></script>
@@ -3175,7 +3176,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/59e-wh-overview.js?v=491"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=707"></script>
+<script src="js/60-update-check.js?v=709"></script>
 <script src="js/56-mod-equipment-workshop.js?v=375"></script>
 <script src="js/61-col-tools.js?v=375"></script>
 <script src="js/62-mod-rack-condition.js?v=612"></script>
@@ -3184,7 +3185,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/64-smv-mobile.js?v=375"></script>
 <script src="js/65-select-search.js?v=490"></script>
 <script src="js/66-orbit-brand.js?v=468"></script>
-<script src="js/67-rack-balance.js?v=707"></script>
+<script src="js/67-rack-balance.js?v=709"></script>
 <script src="js/68-movement-report.js?v=375"></script>
 <script src="js/68-whs-utilization.js?v=375"></script>
 <script src="js/68b-whs-daily-temp-dashboards.js?v=583"></script>
@@ -3233,7 +3234,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/97d-rmpm-analysis.js?v=665"></script>
 <script src="js/105-nav-looks.js?v=629"></script>
 <script src="js/106-stock-count.js?v=687"></script>
-<script src="js/98-whats-new.js?v=707"></script>
+<script src="js/98-whats-new.js?v=709"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>
 <script src="js/98h-hover-contrast.js?v=583"></script>
 <script src="js/86-upload-duplicates.js?v=375"></script>
