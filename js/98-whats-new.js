@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 720, v: 'modern-theme', area: 'All pages', ic: '🎨', t: 'New colour theme "Modern": rounded cards, white sidebar, soft blue-grey page, with light and dark',
+      d: 'Pick it in Settings → colour theme (it is added next to the existing themes, nothing is replaced). It follows the light / dark switch at the top.',
+      pts: ['Settings → colour theme → Modern', 'Use the moon button for the dark version', 'Switch back to any old theme at any time'] },
     { b: 719, v: 'pick-send-explained', area: 'Warehouse', ic: '📱', t: 'Picking list: the Actions menu now says where the plan goes when you send to mobile picking',
       d: 'Send to mobile picking / Deduct from stock / Saved plans now explain their steps (plan saved in WH_Pick_Plan_tbl, pick lines in WH_Pick_Transit_tbl) and the result message names the lists.',
       pts: ['Actions → Send to mobile picking shows what happens step by step', 'After sending, the status line shows where the plan and the pick lines were saved'] },
