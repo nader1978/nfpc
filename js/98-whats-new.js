@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 715, v: 'g5-status-by-location', area: 'Plant', ic: '📍', t: '5G Bottles & Racks Status: one column pair per Plant / DC location and the Total as the last columns',
+      d: 'The table now shows every location of the Plant and the DC\'s (AL AIN, TARIFF, MAQTA, KIZAD …) side by side, each with Racks and Bottles, and the Total (racks, bottles) as the last columns, plus the Total row at the bottom. The two typed lines (Dirty Bottles for Washing, Packed Empty Bottles for Solid Green) are typed per location and deducted from the stock of the same location. The e-mail body, the Excel and the print carry the same layout (Description, then Racks / Bottles of every location, then Total).',
+      pts: ['Columns per location', 'Total = last columns', 'Typed lines per location, deducted inside the location'] },
     { b: 714, v: 'g5-status-title-total', area: 'Plant', ic: '📧', t: 'Empties table: title "5G Bottles & Racks Status - dd-mm-yyyy" and a Total row',
       d: 'The table now has the title 5G Bottles & Racks Status - 10-12-2026 (same text as the e-mail subject, the heading in the mail body, the Excel title and the print), and a Total row below it (racks and bottles) on the screen, in the e-mail, the Excel and the print. All figures of the table are rounded down (e.g. 485.94 racks → 485) and the Total adds the rounded lines.',
       pts: ['Title: 5G Bottles & Racks Status - date', 'Total row below the table', 'Figures rounded down'] },
