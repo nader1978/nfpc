@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 713, v: 'g5-empties-mail-slim', area: 'Plant', ic: '📧', t: 'Empties for packing & disposal: email, Excel and print carry only Description, No. of Racks and No. of Bottles',
+      d: 'The Source and Deduction / note columns are removed from the email body table, the Excel attachment and the print of the Empties for packing & disposal table (like the plant Excel). They stay on the screen so you can still see how each line is calculated.',
+      pts: ['3 columns in email / Excel / print', 'Source and note stay on screen'] },
     { b: 712, v: 'g5-empties-summary', area: 'Plant', ic: '📦', t: '5 Gallon › Racks & Bottles: new section "Empties for packing & disposal" (Excel table) with Email',
       d: 'New table under Racks and Bottles that rebuilds the plant Excel table: Description / No. of Racks / No. of Bottles with the source and the deduction note. Leak Bottles for Draining = Leaked stock, Production Rejected Bottles for Packing = Production reject stock, Other Company Bottles for Packing = OCS stock, Empty Racks = Empty racks (all areas, reference day; racks = bottles ÷ 32). The two lines without a source — Dirty Bottles for Washing and Packed Empty Bottles for Solid Green — are typed by hand (racks or bottles, the other follows) and are deducted: Dirty from Production Rejected, Packed Empty from Production Rejected first and then Other Company. Buttons: Email (the table in the mail body and the Excel attached), Excel, Print, Clear typed. The page Excel / Print of Racks & Bottles also carries this table.',
       pts: ['Same lines as the Excel table', 'Two typed lines, deducted automatically', 'Email: table in body + Excel attachment'] },
