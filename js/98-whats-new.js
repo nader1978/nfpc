@@ -7,6 +7,7 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 721, v: 'modern-theme-admin', area: 'All pages', ic: '🎨', t: 'Modern colour theme: the administrator can now pick it even when a theme is forced for everyone', d: 'Settings → Personal Settings → Colour theme now lists Modern. The administrator can try it locally and then press Publish as the default for all users.', pts: ['Settings → Personal Settings → Colour theme', 'Administrator: pick Modern, then Publish as the default for all users'] },
     { b: 720, v: 'modern-theme', area: 'All pages', ic: '🎨', t: 'New colour theme "Modern": rounded cards, white sidebar, soft blue-grey page, with light and dark',
       d: 'Pick it in Settings → colour theme (it is added next to the existing themes, nothing is replaced). It follows the light / dark switch at the top.',
       pts: ['Settings → colour theme → Modern', 'Use the moon button for the dark version', 'Switch back to any old theme at any time'] },
