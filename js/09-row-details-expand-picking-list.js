@@ -588,7 +588,8 @@ function wMail_open(src) {
   let title = src === 'pick' ? 'Consolidated Picking List' : src === 'loc' ? 'Stock Availability by Location' : src === 'grb' ? 'Good Return Balance' : 'FEFO Batch Allocation';
   if (src === 'te' || src === 'ext') { try { title = wMail_data().title; } catch (e) { title = 'List'; } }
   $('wMailTitle').textContent = '📧 Share ' + title + ' by email';
-  $('wMailSubject').value = `${title} — ${new Date().toISOString().slice(0, 10)}`;
+  let subj = `${title} — ${new Date().toISOString().slice(0, 10)}`; if (src === 'ext') { try { const x = window.extMailData && window.extMailData(); if (x && x.subject) subj = x.subject; } catch (e) { } }
+  $('wMailSubject').value = subj;
   wMail_set('', 'info'); m.style.display = 'flex';
 }
 $('wFefoEmailBtn').addEventListener('click', () => { if (!wFefoState.results.length) { wFefo_setStatus('Run Lookup Batch (FEFO) first, then share the list.', 'warn'); return; } wMail_open('fefo'); });

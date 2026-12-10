@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 714, v: 'g5-status-title-total', area: 'Plant', ic: '📧', t: 'Empties table: title "5G Bottles & Racks Status - dd-mm-yyyy" and a Total row',
+      d: 'The table now has the title 5G Bottles & Racks Status - 10-12-2026 (same text as the e-mail subject, the heading in the mail body, the Excel title and the print), and a Total row below it (racks and bottles) on the screen, in the e-mail, the Excel and the print. All figures of the table are rounded down (e.g. 485.94 racks → 485) and the Total adds the rounded lines.',
+      pts: ['Title: 5G Bottles & Racks Status - date', 'Total row below the table', 'Figures rounded down'] },
     { b: 713, v: 'g5-empties-mail-slim', area: 'Plant', ic: '📧', t: 'Empties for packing & disposal: email, Excel and print carry only Description, No. of Racks and No. of Bottles',
       d: 'The Source and Deduction / note columns are removed from the email body table, the Excel attachment and the print of the Empties for packing & disposal table (like the plant Excel). They stay on the screen so you can still see how each line is calculated.',
       pts: ['3 columns in email / Excel / print', 'Source and note stay on screen'] },
