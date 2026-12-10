@@ -30,12 +30,55 @@
     for (let i = 0; i < Math.min(25, A.length); i++) { const r = A[i] || []; if (r.filter(txt).length >= 2 && !r.some(v => v instanceof Date)) {
       const cols = []; r.forEach((v, c) => { if (!txt(v)) return; const smp = A.slice(i + 1).map(x => (x || [])[c]).map(str).filter(Boolean).slice(0, 3); cols.push({ c, name: String(v).trim(), smp }); }); return { h: i, cols }; } }
     return null; }
-  function pick(file) { return new Promise(res => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.xlsx,.xls,.xlsm,.csv'; f.style.display = 'none'; document.body.appendChild(f);
+  function pick(file) { return new Promise(res => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.xlsx,.xls,.xlsm,.csv,.pdf'; f.style.display = 'none'; document.body.appendChild(f);
     f.addEventListener('change', () => { const x = f.files && f.files[0]; f.remove(); res(x || null); }); f.click(); }); }
+
+  /* ---------- 📄 PDF load / movement sheet (e.g. "Movement Details" printed by the van-sales system): the text of such PDFs is drawn
+     as shapes, so the page is rendered, the table grid is found and every cell is read with OCR (pdf.js + tesseract.js, loaded once).
+     The result goes through the same column mapping / preview as an Excel file — check the quantities there. ---------- */
+  const PDFX = (function () {
+    const CDN = { pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', pdfw: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js', tess: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js' };
+    const lib = (src, test) => new Promise((res, rej) => { if (test()) return res(); const sc = document.createElement('script'); sc.src = src; sc.onload = () => res(); sc.onerror = () => rej(new Error('could not load ' + src.split('/').slice(-1)[0] + ' — check the internet connection')); document.head.appendChild(sc); });
+    const prog = (t) => { let b = document.getElementById('pdfxBox'); if (!b) { b = document.createElement('div'); b.id = 'pdfxBox'; b.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:100090;background:#1e3a8a;color:#fff;padding:10px 20px;border-radius:12px;font:600 13px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.35)'; document.body.appendChild(b); } if (t == null) b.remove(); else b.textContent = t; };
+    const grp = a => { const g = []; a.forEach(v => { if (g.length && v - g[g.length - 1][g[g.length - 1].length - 1] <= 2) g[g.length - 1].push(v); else g.push([v]); }); return g.map(x => Math.round(x.reduce((p, c) => p + c, 0) / x.length)); };
+    function crop(cv, x0, y0, x1, y1, pad) { const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), c = document.createElement('canvas'); c.width = w + pad * 2; c.height = h + pad * 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(cv, x0, y0, w, h, pad, pad, w, h); return c; }
+    async function toWb(file) {
+      try {
+        prog('📄 Loading the PDF reader…'); await lib(CDN.pdf, () => window.pdfjsLib); pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfw; await lib(CDN.tess, () => window.Tesseract);
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+        prog('📄 Starting the text reader…'); const wD = await Tesseract.createWorker('eng'), wT = await Tesseract.createWorker('eng');
+        await wD.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
+        const ocr = async (w, cv, psm) => { if (psm) await w.setParameters({ tessedit_pageseg_mode: String(psm) }); const r = await w.recognize(cv); return String(r.data.text || '').replace(/\s+/g, ' ').trim(); };
+        const rows = [], H = { ref: '', route: '', sman: '', date: '' };
+        for (let p = 1; p <= pdf.numPages; p++) {
+          prog(`📄 Page ${p}/${pdf.numPages}: drawing…`); const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 300 / 72 }), cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: cx, viewport: vp }).promise;
+          const W = cv.width, Hh = cv.height, d = cx.getImageData(0, 0, W, Hh).data, dark = (x, y) => d[(y * W + x) * 4] < 140;
+          const hy = []; for (let y = 0; y < Hh; y++) { let n = 0; for (let x = 0; x < W; x += 2) if (dark(x, y)) n++; if (n * 2 > W * 0.6) hy.push(y); }
+          const ys = grp(hy); if (ys.length < 3) continue; const top = ys[0], bot = ys[ys.length - 1], vx = []; for (let x = 0; x < W; x++) { let n = 0; for (let y = top; y < bot; y += 2) if (dark(x, y)) n++; if (n * 2 > (bot - top) * 0.7) vx.push(x); }
+          const xs = grp(vx); if (xs.length < 9) continue;
+          if (!H.ref) { const t = await ocr(wT, crop(cv, 0, Math.round(Hh * 0.08), W, top - 2, 10), 6), m = (re) => { const r = t.match(re); return r ? r[1].trim() : ''; }; H.ref = m(/Movement\s*Code\s*:?\s*([A-Za-z0-9]+)/i); H.route = m(/Route\s*:?\s*\[?([A-Za-z0-9-]+)\]?/i); H.sman = m(/Salesman\s*:?\s*\[?\d*\]?\s*([A-Za-z .'-]+?)(?:\s+Movement|\s*$)/i); H.date = m(/Movement\s*Date\s*:?\s*([0-9\/.-]+)/i); }
+          for (let r = 1; r < ys.length - 1; r++) {
+            prog(`📄 Page ${p}/${pdf.numPages}: reading row ${r}/${ys.length - 2}…`); const cell = (c, w, psm) => ocr(w, crop(cv, xs[c] + 5, ys[r] + 5, xs[c + 1] - 4, ys[r + 1] - 4, 20), psm);
+            const item = await cell(0, wT, 6), m = item.match(/[\[\(\{|]\s*([A-Za-z0-9]{3,8})\s*[\]\)\}|]\s*(.*)$/) || item.match(/^\W*([A-Z]\d{3,5}[A-Z]?)\s*(.*)$/); if (!m) continue;
+            const pu = (await cell(1, wT, 7)).toUpperCase().replace(/[^A-Z]/g, ''), su = (await cell(2, wT, 7)).toUpperCase().replace(/[^A-Z]/g, '').replace(/^0T$/, 'OT'), n = [];
+            for (let c = 3; c < Math.min(9, xs.length - 1); c++) n.push(Number(await cell(c, wD, 7)) || 0);
+            rows.push({ sku: m[1].toUpperCase(), dtls: m[2].trim(), pu, su, conv: n[0], ppr: n[1], spr: n[2], pq: n[3], sq: n[4], smp: n[5] });
+          }
+        }
+        await wD.terminate(); await wT.terminate(); prog(null);
+        if (!rows.length) throw new Error('no table rows were found in this PDF');
+        const trk = [H.route && 'Route ' + H.route, H.sman].filter(Boolean).join(' · ');
+        window.__pdfLoad = { ref: H.ref, route: H.route, sman: H.sman, date: H.date, file: file.name, by: new Map(rows.map(r => [r.sku, r])) };
+        const A = [['SKU', 'Description', 'Quantity', 'UoM', 'Secondary qty', 'Secondary UoM', 'Conversion', 'Primary qty', 'Order Number', 'Truck / route']].concat(rows.map(r => [r.sku, r.dtls, r.pq + r.sq * r.conv, 'PC', r.sq, r.su, r.conv, r.pq, H.ref, trk]));
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(A), 'PDF'); return wb;
+      } catch (e) { prog(null); throw e; }
+    }
+    return { toWb };
+  })();
   /* cfg: { key, page, use:[field keys the page fills], note, apply(rows, H, mode) → message } */
   async function open(cfg) {
     if (typeof XLSX === 'undefined') return sectionToast('The Excel library is not loaded.', 'error');
-    const file = await pick(); if (!file) return; let wb; try { wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true }); } catch (e) { return sectionToast('The file could not be read: ' + e.message, 'error'); }
+    const file = await pick(); if (!file) return; let wb; try { wb = /\.pdf$/i.test(file.name) ? await PDFX.toWb(file) : XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true }); } catch (e) { return sectionToast('The file could not be read: ' + e.message, 'error'); }
     const SH = wb.SheetNames.map(n => { const A = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }), k = headerOf(A); return k ? Object.assign({ name: n, A }, k) : null; }).filter(Boolean);
     if (!SH.length) return sectionToast('No header row found in this file.', 'warn');
     let si = Math.max(0, SH.findIndex(s => s.A.length - s.h > 1)); const F = FLD.filter(f => cfg.use.includes(f[0]));
@@ -105,5 +148,5 @@
     items.forEach((it, k) => { let L; if (k === 0) L = lines[pos]; else { pos++; if (pos < lines.length && empty(lines[pos])) L = lines[pos]; else { L = mk(); lines.splice(pos, 0, L); } } set(L, it); out.push(L); }); return out; }
   /* description of an item code from what ORBIT knows (stock history of WHs Movements, UOM list) */
   function descOf(code) { try { const w = window.WMVX; if (w) { const m = w.master && w.master(code); if (m && m.dtls) return m.dtls; const u = w.uomUpp && w.uomUpp(code); if (u && u.desc) return u.desc; } } catch (e) {} return ''; }
-  window.RCVIMP = { open, mark, onPaste, place, descOf, BTN: '📥 Import receiving file', POST: '✅ Post to Inventory' };
+  window.RCVIMP = { pdf: PDFX, open, mark, onPaste, place, descOf, BTN: '📥 Import receiving file', POST: '✅ Post to Inventory' };
 })();

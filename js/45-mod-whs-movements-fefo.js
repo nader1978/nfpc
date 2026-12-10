@@ -387,6 +387,8 @@ body.dark #view-wmv .wm-pill{background:#374151;color:#e5e7eb}body.dark #view-wm
       apply: (rows, H, how) => { const out = [];
         rows.forEach(r => { const Ln = blank(); Ln.sku = r.sku; fill(Ln); if (!Ln.dtls) Ln.dtls = r.dtls || ''; const u = num(Ln.upp);
           if (S.mode === 'pallet') { if (u > 0) { const p = Math.floor(r.qty / u + 1e-9), ls = Math.round((r.qty - p * u) * 1000) / 1000; Ln.pal = p ? String(p) : ''; Ln.loose = ls ? String(ls) : ''; } else { Ln.pal = ''; Ln.loose = String(r.qty); } } else Ln.units = String(r.qty);
+          { const P = window.__pdfLoad && window.__pdfLoad.file === H.file && window.__pdfLoad.by.get(String(r.sku).toUpperCase()); /* PDF load sheet: keep its own unit — qty in the secondary UOM × conversion + loose primary pieces */
+            if (P && S.mode === 'pallet' && P.su && P.conv > 0) { Ln.eu = P.su; Ln.pal = P.sq ? String(P.sq) : ''; Ln.upp = String(P.conv); Ln.uppMan = 0; Ln.loose = P.pq ? String(P.pq) : ''; } }
           out.push(Ln); });
         const keep = how === 'add' ? S.lines.filter(x => String(x.sku).trim() || total(x) > 0) : []; S.type = 'out'; S.tab = 'entry'; S.alloc = null; S.lines = keep.concat(out);
         const rf = Q('#wmvRef'), tl = Q('#wmvTrl'); if (rf && !rf.value.trim()) rf.value = String(H.ref || H.file.replace(/\.[^.]+$/, '')).slice(0, 60); if (tl && !tl.value.trim() && H.trl) tl.value = String(H.trl).slice(0, 60);
