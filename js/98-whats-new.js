@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 716, v: 'pick-source-plan-lines', area: 'Warehouse', ic: '📄', t: 'Picking line source: double-click an Order group line to open the uploaded plan lines behind its quantity',
+      d: 'In the Picking line source pop-up (double-click a quantity of the Consolidated Picking List) the Order group lines are now clickable: double-click a line to open the rows of the uploaded Excel plan that make up the requirement — with the row number in the file, every column of the plan, the quantity in pcs of each line and the total (e.g. 2 lines = 36 pcs), together with the quantity allocated to this pick line.',
+      pts: ['Double-click an Order group line', 'Shows the source rows of the uploaded plan', 'Row number in the file + pcs per line + total'] },
     { b: 715, v: 'g5-status-by-location', area: 'Plant', ic: '📍', t: '5G Bottles & Racks Status: one column pair per Plant / DC location and the Total as the last columns',
       d: 'The table now shows every location of the Plant and the DC\'s (AL AIN, TARIFF, MAQTA, KIZAD …) side by side, each with Racks and Bottles, and the Total (racks, bottles) as the last columns, plus the Total row at the bottom. The two typed lines (Dirty Bottles for Washing, Packed Empty Bottles for Solid Green) are typed per location and deducted from the stock of the same location. The e-mail body, the Excel and the print carry the same layout (Description, then Racks / Bottles of every location, then Total).',
       pts: ['Columns per location', 'Total = last columns', 'Typed lines per location, deducted inside the location'] },

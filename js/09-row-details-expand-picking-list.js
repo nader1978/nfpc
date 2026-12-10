@@ -637,7 +637,7 @@ $('wPickPrintBtn').addEventListener('click', () => {
   function ov(title, html) {
     const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px';
     o.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:min(1250px,100%);width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)"><div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e5e7eb"><h3 style="margin:0;flex:1;font-size:15px">${title}</h3><button type="button" class="secondary small" data-x>✕ Close</button></div><div style="padding:12px 16px;overflow:auto">${html}</div></div>`;
-    o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-x]')) o.remove(); }); document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { o.remove(); document.removeEventListener('keydown', k); } }); document.body.appendChild(o);
+    o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-x]')) o.remove(); }); document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { o.remove(); document.removeEventListener('keydown', k); } }); document.body.appendChild(o); return o;
   }
   const tbl = (head, rows, numCols, foot) => `<div style="overflow:auto"><table class="fefo-table" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${head.map(h => `<th style="text-align:left;padding:5px 8px;background:#f1f5f9;position:sticky;top:0">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => `<td style="padding:4px 8px;border-top:1px solid #eef2f7;${numCols.includes(i) ? 'text-align:right;font-family:monospace' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}${foot || ''}</tbody></table></div>`;
   /* ledger rows (batch list) that make up one allocation / picking line */
@@ -651,10 +651,16 @@ $('wPickPrintBtn').addEventListener('click', () => {
     ov(`📚 Stock source · <b>${esc(r.sku)}</b> · batch <b>${esc(r.batchCode)}</b>`, `<div class="text-sm" style="margin-bottom:8px">${alloc != null ? `Quantity <b>${nf(alloc)}</b> pcs is taken from ` : ''}${L.length} row(s) of the batch list (SKUs_Movements_Batch_tbl) — available <b>${nf(tot)}</b> pcs.</div>` + (rows.length ? tbl(['ID', 'Trans date', 'Type', 'Ref_Nr', 'Batch_Code', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'Expiry', 'Qty_Bal (as stored)', 'Qty (pcs)'], rows, [10, 11], `<tr style="font-weight:700;background:#f1f5f9"><td colspan="11">Total</td><td style="text-align:right;font-family:monospace;padding:4px 8px">${nf(tot)}</td></tr>`) : '<div class="text-sm">No batch-list rows found for this line.</div>'));
   }
   function orderSource(r) {
-    let g = null; try { g = (w_computeGroups() || []).find(x => x.key === r.groupKey); } catch (e) { }
-    if (!g) { ov(`📄 Order lines · <b>${esc(r.sku)}</b>`, '<div class="text-sm">The order-file lines of this row are not available (re-run the allocation).</div>'); return; }
-    const cols = Object.keys(g.rows[0] || {}).filter(k => !k.startsWith('_'));
-    ov(`📄 Order-file lines · <b>${esc(r.sku)}</b> · ${g.rows.length} line(s) = requested ${nf(r.qty)}${r.origDisplay ? ' (' + esc(r.origDisplay) + ')' : ''}`, tbl(cols, g.rows.map(x => cols.map(c => x[c])), []));
+    const M = wFefoState.fileMapping || {}, SK = M.sku, QC = M.qty, UC = M.uom; let src = null, idxOf = new Map(); try { const g = (w_computeGroups() || []).find(x => x.key === r.groupKey); if (g) src = g.rows; } catch (e) { }
+    if (!src && SK && String(r.groupKey) === String(r.sku || '').trim().toLowerCase()) src = (warehouseState.parsedRows || []).filter(x => String(x[SK] ?? '').trim().toLowerCase() === String(r.groupKey));
+    if (!src || !src.length) { ov(`📄 Order lines · <b>${esc(r.sku)}</b>`, '<div class="text-sm">The order-file lines of this row are not available (re-run the allocation).</div>'); return; }
+    (warehouseState.parsedRows || []).forEach((x, i) => idxOf.set(x, i + 1));
+    const conv = (() => { try { return wUom_active(); } catch (e) { return false; } })(), cols = Object.keys(src[0] || {}).filter(k => !k.startsWith('_'));
+    const pcs = x => { const n = u_toNumber(x[QC]); if (n === null) return ''; if (!conv) return n; const f = wUom_factor(x[SK], x[UC]); return f == null ? '' : wUomRound(n * f); };
+    const tot = src.reduce((a, x) => a + (Number(pcs(x)) || 0), 0), file = (warehouseState.lastFile && (warehouseState.lastFile.name || warehouseState.lastFile)) || wFefoState.fileName || '';
+    ov(`📄 Order plan lines · <b>${esc(r.sku)}</b> · ${esc(r.groupDisplay || '')}`,
+      `<div class="text-sm" style="margin-bottom:8px">Lines of the uploaded plan${file ? ' <b>' + esc(typeof file === 'string' ? file : '') + '</b>' : ''} that make up this requirement: <b>${src.length}</b> line(s) = <b>${nf(tot)}</b> pcs${r.origDisplay ? ' (' + esc(r.origDisplay) + ')' : ''}${r.qtyAllocated != null ? ' · allocated to this pick line <b>' + nf(r.qtyAllocated) + '</b> pcs' : ''}${r.qtyRemaining ? ' · not covered <b>' + nf(r.qtyRemaining) + '</b>' : ''}.</div>` +
+      tbl(['File row #'].concat(cols, [conv ? 'Qty (pcs)' : 'Qty']), src.map(x => [idxOf.get(x) || ''].concat(cols.map(c => x[c]), [pcs(x)])), [cols.length + 1], `<tr style="font-weight:700;background:#f1f5f9"><td colspan="${cols.length + 1}">Total</td><td style="text-align:right;font-family:monospace;padding:4px 8px">${nf(tot)}</td></tr>`));
   }
   function pickSource(e) {
     const k = x => [x.locationCode, x.rackCode, x.storageLocation, x.pltRack, x.pltPos, x.sku, x.batchCode, x.expiryDate].map(v => String(v ?? '')).join('\u0001');
@@ -662,11 +668,12 @@ $('wPickPrintBtn').addEventListener('click', () => {
     const A = wFefo_getVisibleResults().filter(r => r.batchCode && Number(r.qtyAllocated) > 0 && k(r) === key);
     const tot = A.reduce((a, r) => a + Number(r.qtyAllocated), 0);
     const L = ledgerRows({ sku: e.sku, batchCode: e.batch, locationCode: e.loc, storageLocation: e.sl, pltRack: e.rk, pltPos: e.ps });
-    ov(`📋 Picking line source · <b>${esc(e.sku)}</b> · batch <b>${esc(e.batch)}</b>`,
-      `<div class="text-sm" style="margin:0 0 6px"><b>Order lines allocated to this pick line</b> (${A.length})</div>` +
+    const ovl = ov(`📋 Picking line source · <b>${esc(e.sku)}</b> · batch <b>${esc(e.batch)}</b>`,
+      `<div class="text-sm" style="margin:0 0 6px"><b>Order lines allocated to this pick line</b> (${A.length}) <span style="color:#64748b">— double-click a line to open the order plan lines (uploaded Excel) behind its quantity</span></div>` +
       tbl(['Order group', 'Requested', 'Allocated (pcs)', 'Status'], A.map(r => [r.groupDisplay, nf(r.qty) + (r.origDisplay ? ' · ' + r.origDisplay : ''), nf(r.qtyAllocated), r.status]), [1, 2], `<tr style="font-weight:700;background:#f1f5f9"><td>Total</td><td></td><td style="text-align:right;font-family:monospace;padding:4px 8px">${nf(tot)}</td><td></td></tr>`) +
       `<div class="text-sm" style="margin:14px 0 6px"><b>Stock rows it is taken from</b> (${L.length}) — batch list SKUs_Movements_Batch_tbl</div>` +
-      (L.length ? tbl(['ID', 'Trans date', 'Type', 'Ref_Nr', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'Qty (pcs)'], L.map(b => [b._id, String(b._date || '').slice(0, 10), b._type, b._ref, b.rackCode, b.storageLocation, b.pltRack, b.pltPos, nf(b.qty)]), [8]) : '<div class="text-sm">No batch-list rows found.</div>'));
+      (L.length ? tbl(['ID', 'Trans date', 'Type', 'Ref_Nr', 'Rack_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position', 'Qty (pcs)'], L.map(b => [b._id, String(b._date || '').slice(0, 10), b._type, b._ref, b.rackCode, b.storageLocation, b.pltRack, b.pltPos, nf(b.qty)]), [8]) : '<div class="text-sm">No batch-list rows found.</div>'))
+    try { const t0 = ovl.querySelector('table'); if (t0) [...t0.tBodies[0].rows].slice(0, A.length).forEach((tr, i) => { tr.style.cursor = 'pointer'; tr.title = 'Double-click: the order plan lines behind this quantity'; tr.addEventListener('dblclick', ev => { ev.stopPropagation(); orderSource(A[i]); }); }); } catch (x) { }
   }
   const hd = td => { try { const th = td.closest('table').tHead.rows[0].cells[td.cellIndex]; return String(th ? th.textContent : '').trim().toLowerCase(); } catch (e) { return ''; } };
   const kindR = h => h === 'sku' ? 'sku' : /requested|ordered/.test(h) ? 'req' : /allocated/.test(h) ? 'alloc' : /remaining/.test(h) ? 'rem' : '';
