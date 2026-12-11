@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 733, v: 'wh-map-email', area: 'Warehouse', ic: '📧', t: 'E-mail the 3D warehouse screen with the short-shelf-life list',
+      d: 'The big warehouse map window has a new 📧 Email button. Tick the shelf-life ranges to list (Expired, Under 25% left, 25–50% left, 50–75% left, 75% + left, No expiry date) — the default is the three shortest — and send. The mail contains the picture of the 3D map (with title and colour legend), a count per range and the list of the stock lines in the chosen ranges; the full list is attached as Excel.',
+      pts: ['The map filter of the window (rows / columns / levels) and the selected SKUs are applied to the list.', 'With Microsoft 365 sending the picture is shown inside the mail; with a Power Automate flow it is attached as a PNG.', '⬇ Save the screen (PNG) saves the picture without sending.'] },
     { b: 732, v: 'rmpm-one-row-per-item', area: 'RM & PM', ic: '🧱', t: 'Abnormal changes: one row per item code',
       d: 'An item with several findings (for example out of stock + consumption above normal) used to appear on several rows with the same code and description. The findings of one item are now gathered into one row — the level is the worst one, the numbers appear once and every finding is listed in the Finding column. The Excel / e-mail / print lists follow the same layout. Repeated lines of the same code inside the uploaded Excel file were already added up per item code.',
       pts: ['The header shows “N item(s) · x of y finding(s)”.', 'Click a row to open the item history as before.'] },

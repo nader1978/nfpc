@@ -356,13 +356,13 @@ async function mailSend_send(m) {   // m: { to, cc, subject, html, attachment:{f
   const c = mailSend_cfg(), to = mailSend_list(m.to), cc = mailSend_list(m.cc), bad = to.concat(cc).filter(x => !EMAIL_RX.test(x));
   if (!to.length) throw new Error('Enter at least one recipient in "To".');
   if (bad.length) throw new Error('Not a valid e-mail address: ' + bad.join(', '));
-  const ctype = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', att = m.attachment, more = (m.attachments || []).filter(x => x && x.dataB64), all = (att ? [{ fileName: att.fileName, dataB64: att.dataB64, contentType: ctype }] : []).concat(more.map(x => ({ fileName: x.fileName, dataB64: x.dataB64, contentType: x.contentType || 'application/octet-stream' }))), tot = all.reduce((a, x) => a + x.dataB64.length, 0);
+  const ctype = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', att = m.attachment, more = (m.attachments || []).filter(x => x && x.dataB64), all = (att ? [{ fileName: att.fileName, dataB64: att.dataB64, contentType: ctype }] : []).concat(more.map(x => ({ fileName: x.fileName, dataB64: x.dataB64, contentType: x.contentType || 'application/octet-stream', cid: x.cid || '' }))), tot = all.reduce((a, x) => a + x.dataB64.length, 0);
   if (c.method === 'graph') {
     if (!ms_configured()) throw new Error('Microsoft sign-in is not set up (Settings → Microsoft sign-in). Use "Create Outlook draft" instead, or ask the admin.');
     if (tot > 3300000) throw new Error(more.length ? 'The attachments are too large for Microsoft Graph (about 3 MB in total). Attach fewer photos.' : 'The Excel attachment is too large for Microsoft Graph (about 3 MB). Untick "Attach the full list" or use a filter.');
     const token = await mailSend_graphToken();
     const rcpt = a => a.map(x => ({ emailAddress: { address: x } }));
-    const body = { message: { subject: m.subject, body: { contentType: 'HTML', content: m.html }, toRecipients: rcpt(to), ccRecipients: rcpt(cc), attachments: all.map(x => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: x.fileName, contentType: x.contentType, contentBytes: x.dataB64 })) }, saveToSentItems: true };
+    const body = { message: { subject: m.subject, body: { contentType: 'HTML', content: m.html }, toRecipients: rcpt(to), ccRecipients: rcpt(cc), attachments: all.map(x => Object.assign({ '@odata.type': '#microsoft.graph.fileAttachment', name: x.fileName, contentType: x.contentType, contentBytes: x.dataB64 }, x.cid ? { isInline: true, contentId: x.cid } : {})) }, saveToSentItems: true };
     const r = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) {} throw new Error(`Microsoft Graph said HTTP ${r.status}${t ? ': ' + t : ''}${r.status === 403 ? ' — Mail.Send permission is missing or not consented.' : ''}`); }
     return 'sent through your Microsoft 365 mailbox (a copy is in Sent Items)';
