@@ -90,3 +90,15 @@ function locMapRow(body, t) {   /* Data Upload mapping table: a read-only row th
     const t = c.querySelector('.table-wrap'); if (t) t.parentNode.insertBefore(d, t); const cb = d.querySelector('#locHide'); cb.checked = locCfg().hideBlank; cb.addEventListener('change', () => { try { localStorage.setItem(LOC_CFG, JSON.stringify({ hideBlank: cb.checked })); } catch (e) {} sectionToast('Saved — reload the Warehouse page to apply.', 'success'); }); }
   const ob = new MutationObserver(() => { bar(); if (currentUser) locBadge(); }); ob.observe(document.body, { childList: true, subtree: true }); setTimeout(() => { bar(); locBadge(); }, 600);
 })();
+
+/* ---- a different user (or an admin → operator change) signing in on the same open page must never see the data that was loaded for the previous user: the page is reloaded so every list, rack map and report is read again for the new user ---- */
+(function () {
+  const sig = () => currentUser ? String(currentUser.id) + '|' + (typeof isAdmin === 'function' && isAdmin() ? 'A' : '') : '';
+  const _olc = onLoginComplete;
+  onLoginComplete = function () {
+    const s = sig();
+    if (window.__scopeSig && s && window.__scopeSig !== s) { try { saveSession(); } catch (e) { } try { document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:2147483600;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;font:600 16px Segoe UI,Arial">Loading your location data…</div>'); } catch (e) { } location.reload(); return; }
+    if (s) window.__scopeSig = s;
+    return _olc.apply(this, arguments);
+  };
+})();

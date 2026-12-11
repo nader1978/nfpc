@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 727, v: 'location-guard', area: 'Warehouse', ic: '📍', t: 'Each user sees only his own location in the pallet positions report and the 3D view',
+      d: 'The Pallet positions report and the 3D warehouse show only the racks of the signed-in user\'s Location ID. When another person signs in on the same open page, the page reloads so nothing from the previous user stays on screen.',
+      pts: ['Racks of other locations are now checked again before they are drawn or listed.', 'Switching user (for example admin → operator) reloads the page automatically.', 'Admins and users with Location ID 0 still see every location.'] },
     { b: 726, v: 'nav-shortcuts', area: 'Side panel', ic: '↗', t: 'WHs Movements (FEFO) also under Oasis — and pages can be shown in more than one group',
       d: 'WHs Movements (FEFO) now also appears in the Oasis group of Warehouse WMS. It is a shortcut: it opens the same page and the page still lives under Lacnor.',
       pts: ['Settings → Side panel layout: every page has a new "Also show in…" list to add a shortcut to another group or sub-group; "✕ Remove shortcut" takes it away again.', 'A shortcut you remove stays removed.', 'Save for everyone as usual to publish the layout to all users.'] },

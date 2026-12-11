@@ -25,6 +25,9 @@ async function srkLoad(force) {
     return SRK; })();
   return SRK.p;
 }
+/* a rack cell (or lane) belongs to the signed-in user only when its rack carries one of the user's Location IDs — a second guard behind the filter in srkLoad, so a list that was loaded for another user (or before the profile arrived) is never shown */
+window.srkMineCell = c => { try { if (!(typeof locScoped === 'function' && locScoped())) return true; const ids = new Set(locIds(currentUser).map(x => String(x).replace(/\.0+$/, ''))); if (!ids.size) return false;
+  return (c.lanes || (c.lane ? [c.lane] : [])).some(l => { const r = SRK.map.get(String(l.code).toUpperCase()); const id = r ? String(r.locId == null ? '' : r.locId).trim().replace(/\.0+$/, '') : ''; return id !== '' && (ids.has(id) || ids.has(String(+id))); }); } catch (e) { return true; } };
 /* a pallet-position code = Rack_Code + '-P<n>' (as exported by the Position list) → resolves to its rack; srkPos() gives the position number */
 const srkPos = code => { const m = /^(.*?)[-_ ]?P(\d{1,3})$/i.exec(String(code || '').trim()); return m && SRK.map.has(m[1].trim().toUpperCase()) && !SRK.map.has(String(code).trim().toUpperCase()) ? +m[2] : 0; };
 const srkFind = code => { const k = String(code || '').trim().toUpperCase(); let r = SRK.map.get(k); if (r) return r; const m = /^(.*?)[-_ ]?P(\d{1,3})$/i.exec(k); return m ? SRK.map.get(m[1].trim()) || null : null; };
