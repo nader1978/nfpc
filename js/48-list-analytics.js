@@ -493,7 +493,7 @@ function featOpen(user) {
   m.onchange = e => { const c = e.target.closest('input[data-f]'); if (!c) return; const op = (FEAT_LIST.find(x => x[0] === c.dataset.f) || [])[3]; if (op) { if (c.checked) f[c.dataset.f] = true; else delete f[c.dataset.f]; } else if (c.checked) delete f[c.dataset.f]; else f[c.dataset.f] = false; };
   m.onclick = e => { const b = e.target.closest('[data-x],[data-p]'); if (e.target === m || (b && b.dataset.x === 'close')) { m.style.display = 'none'; return; } if (!b) return;
     if (b.dataset.p) { FEAT_LIST.forEach(x => { delete f[x[0]]; if (x[3]) { if (b.dataset.p === 'all') f[x[0]] = true; return; } if (b.dataset.p === 'none' || (b.dataset.p === 'read' && ['excel', 'email', 'fdedit', 'xlstyle'].includes(x[0]))) f[x[0]] = false; }); draw(); }
-    if (b.dataset.x === 'save') { if (Object.keys(f).length) user.features = f; else delete user.features; saveUsers(); if (currentUser && user.id === currentUser.id) { currentUser = user; applyPermissions(); } renderUsersView(); addActivity('auth', `Updated feature options for "${user.username}"`); m.style.display = 'none'; sectionToast('Options saved for ' + user.username + '.', 'success'); } };
+    if (b.dataset.x === 'save') { if (Object.keys(f).length) user.features = f; else delete user.features; saveUsers(); if (currentUser && user.id === currentUser.id) { currentUser = user; applyPermissions(); } renderUsersView(); try { if (window.ufPush) ufPush(user); } catch (e) {} addActivity('auth', `Updated feature options for "${user.username}"`); m.style.display = 'none'; sectionToast('Options saved for ' + user.username + '.', 'success'); } };
 }
 function acOpen(user) {
   let m = document.querySelector('#acModal');

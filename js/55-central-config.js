@@ -38,3 +38,21 @@ const _ccRender = utRender; utRender = function () { const r = _ccRender.apply(t
 document.querySelectorAll('.nav-item[data-view="uploaddest"]').forEach(n => n.addEventListener('click', () => setTimeout(() => { ccMount(); ccPull(true); }, 60)));
 const _ccLogin = onLoginComplete; onLoginComplete = function () { const r = _ccLogin.apply(this, arguments); setTimeout(() => ccPull(true), 900); return r; };
 setInterval(() => { if (currentUser) ccPull(true); }, 10 * 60 * 1000);
+/* ---------- Per-user Options (🎛 Users → Options) shared through SharePoint (App_Config_tbl, item "UserFeatures") so a tick made by the administrator reaches the user's own browser / device ---------- */
+const UF_ITEM = 'UserFeatures', ufKey = u => String((u && u.username) || '').trim().toLowerCase();
+async function ufRow() { const c = await tpCtx(); if (!c) throw new Error('sign in / Site URL is not ready'); const its = await fetchAllItems(c.siteId, c.listId, c.token), ex = its.find(x => String((x.fields || {}).Title || '').trim() === UF_ITEM); let map = null; if (ex) { try { map = JSON.parse(String((ex.fields || {}).Config_Value || '')); } catch (e) {} if (!map || typeof map !== 'object' || Array.isArray(map)) map = {}; } return { c, ex, map }; }
+async function ufWrite(c, ex, map) { const val = JSON.stringify(map); if (ex) await updateItem(c.siteId, c.listId, ex.id, spCoerceFields(c.listId, { Config_Value: val }), c.token); else await createItem(c.siteId, c.listId, { Title: UF_ITEM, Config_Value: val }, c.token); }
+async function ufPush(user) {   /* admin: write one user's options (merged into the shared row) */
+  if (!user || !(typeof isAdmin === 'function' && isAdmin())) return false;
+  try { const { c, ex, map } = await ufRow(), m = map || {}, k = ufKey(user); if (user.features && Object.keys(user.features).length) m[k] = user.features; else delete m[k]; await ufWrite(c, ex, m); sectionToast('☁ Options of ' + user.username + ' saved for every device.', 'success'); return true; }
+  catch (e) { sectionToast('⚠ Options saved in this browser only — SharePoint: ' + e.message, 'warn'); return false; } }
+async function ufPull(silent) {   /* everybody: take the options from SharePoint */
+  try { const { c, ex, map } = await ufRow();
+    if (!map) { if (typeof isAdmin === 'function' && isAdmin()) { const m = {}; users.list.forEach(u => { if (u && u.features && Object.keys(u.features).length) m[ufKey(u)] = u.features; }); if (Object.keys(m).length) await ufWrite(c, ex, m); } return false; }
+    let ch = 0; users.list.forEach(u => { if (!u) return; const k = ufKey(u), nv = map[k] && typeof map[k] === 'object' ? map[k] : null, cur = JSON.stringify(u.features || null); if (JSON.stringify(nv) !== cur) { if (nv) u.features = nv; else delete u.features; ch++; } });
+    if (ch) { saveUsers(); if (currentUser) { const me = users.list.find(x => x.id === currentUser.id); if (me) currentUser = me; try { applyPermissions(); } catch (e) {} try { if (window.wmvTabs) wmvTabs(); } catch (e) {} } if (!silent) sectionToast('Options loaded from SharePoint (' + ch + ' user(s) updated).', 'success'); }
+    return true; }
+  catch (e) { if (!silent) sectionToast('Could not read the options from SharePoint: ' + e.message, 'warn'); return false; } }
+window.ufPush = ufPush; window.ufPull = ufPull;
+{ const _ufLogin = onLoginComplete; onLoginComplete = function () { const r = _ufLogin.apply(this, arguments); setTimeout(() => ufPull(true), 700); return r; }; }
+setInterval(() => { if (currentUser) ufPull(true); }, 5 * 60 * 1000);

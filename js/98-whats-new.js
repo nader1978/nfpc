@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 728, v: 'user-options-shared', area: 'Users & roles', ic: '🎛', t: 'Users → Options are now shared with the user\'s own device',
+      d: 'The Options ticked for a user (e.g. ✋ WHs Movements — Manual outbound) were saved only in the browser of the administrator who ticked them, so the user never got them. They are now saved in SharePoint (App_Config_tbl, item UserFeatures) when the administrator presses Save, and every user reads them at sign-in and every 5 minutes.',
+      pts: ['Administrator: Users → 🎛 Options → tick → 💾 Save; a toast confirms “saved for every device”.', 'User: sign out and in once (or wait up to 5 minutes) and the tab appears.', 'First time: the options already ticked in the administrator\'s browser are copied to SharePoint automatically at his next sign-in.'] },
     { b: 727, v: 'location-guard', area: 'Warehouse', ic: '📍', t: 'Each user sees only his own location in the pallet positions report and the 3D view',
       d: 'The Pallet positions report and the 3D warehouse show only the racks of the signed-in user\'s Location ID. When another person signs in on the same open page, the page reloads so nothing from the previous user stays on screen.',
       pts: ['Racks of other locations are now checked again before they are drawn or listed.', 'Switching user (for example admin → operator) reloads the page automatically.', 'Admins and users with Location ID 0 still see every location.'] },
