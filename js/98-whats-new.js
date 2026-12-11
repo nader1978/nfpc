@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 726, v: 'nav-shortcuts', area: 'Side panel', ic: '↗', t: 'WHs Movements (FEFO) also under Oasis — and pages can be shown in more than one group',
+      d: 'WHs Movements (FEFO) now also appears in the Oasis group of Warehouse WMS. It is a shortcut: it opens the same page and the page still lives under Lacnor.',
+      pts: ['Settings → Side panel layout: every page has a new "Also show in…" list to add a shortcut to another group or sub-group; "✕ Remove shortcut" takes it away again.', 'A shortcut you remove stays removed.', 'Save for everyone as usual to publish the layout to all users.'] },
     { b: 725, v: 'popup-actions-standard', area: 'Warehouse', ic: '☰', t: 'Pop-up lists: the standard Actions menu',
       d: 'The Actions button of the list pop-ups now opens the same menu as the other pages — grouped Print / Share & Export, with an explanation of each action on the right and a Run button.',
       pts: ['Print, Print setup, Export to Excel, Email and Share are listed in the left column.', 'Pointing at an item shows what it does and that it changes no data; Run (or double-click) starts it.'] },
