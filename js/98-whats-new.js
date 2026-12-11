@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 732, v: 'rmpm-one-row-per-item', area: 'RM & PM', ic: '🧱', t: 'Abnormal changes: one row per item code',
+      d: 'An item with several findings (for example out of stock + consumption above normal) used to appear on several rows with the same code and description. The findings of one item are now gathered into one row — the level is the worst one, the numbers appear once and every finding is listed in the Finding column. The Excel / e-mail / print lists follow the same layout. Repeated lines of the same code inside the uploaded Excel file were already added up per item code.',
+      pts: ['The header shows “N item(s) · x of y finding(s)”.', 'Click a row to open the item history as before.'] },
     { b: 731, v: 'wh-overview-resize', area: 'Warehouse', ic: '↔', t: 'The warehouse map window can be moved and resized',
       d: 'In Warehouse overview the big map window (map + expiry list) is now a real window: drag its title bar to move it and drag any edge or corner to resize it. The map grows and shrinks with the window and the size is remembered during the session. ⛶ Maximize still gives the full-screen layout with the expiry list beside the map.',
       pts: ['Drag the title bar = move · drag an edge / corner = resize.', 'Dragging the window and releasing outside it no longer closes it.', 'The expiry-list height is still changed by dragging the thin bar above the list.'] },
