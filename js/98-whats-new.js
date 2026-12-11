@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 729, v: 'du-line-manager', area: 'Data updates', ic: '🔔', t: 'Line managers see the updates of the users reporting to them',
+      d: 'In 🔔 Data updates, a user who is the Line Manager (LoginUserList → Line_Mngr) of other users now sees only the new and changed records made by his team (direct and indirect reports). The header says “your team (N users reporting to you)”.',
+      pts: ['Administrators and users with nobody reporting to them see everybody, as before.', 'The Line Manager name in LoginUserList may be the display name, user name, e-mail or employee ID of the manager.', 'Tick “Include my own changes” to see your own records as well.'] },
     { b: 728, v: 'user-options-shared', area: 'Users & roles', ic: '🎛', t: 'Users → Options are now shared with the user\'s own device',
       d: 'The Options ticked for a user (e.g. ✋ WHs Movements — Manual outbound) were saved only in the browser of the administrator who ticked them, so the user never got them. They are now saved in SharePoint (App_Config_tbl, item UserFeatures) when the administrator presses Save, and every user reads them at sign-in and every 5 minutes.',
       pts: ['Administrator: Users → 🎛 Options → tick → 💾 Save; a toast confirms “saved for every device”.', 'User: sign out and in once (or wait up to 5 minutes) and the tab appears.', 'First time: the options already ticked in the administrator\'s browser are copied to SharePoint automatically at his next sign-in.'] },
