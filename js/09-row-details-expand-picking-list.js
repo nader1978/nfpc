@@ -750,6 +750,10 @@ $('wPickPrintBtn').addEventListener('click', () => {
   async function savePlan(no, toPick, say2) {
     regPlan(); const c = utGet(PLAN); if (!c.list) utSet(PLAN, { list: PLAN_LIST, map: c.map || {} });
     const rows = planRows(no, toPick); if (!rows.length) return { ok: 0, fail: 0 };
+    /* every plan field is matched to its column by name (internal or display) — before this only the plan no. was matched (to Title) and all other columns stayed empty */
+    try { const cfg0 = utGet(PLAN), lst = cfg0.list || PLAN_LIST, tk = getGlobalAccessToken(), st = getGlobalSiteUrl(), ids = await resolveIds(st, lst, tk), cols = await fetchColumns(ids.siteId, ids.listId, tk), map = Object.assign({}, cfg0.map || {}), nz = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      PF.forEach(x => { const k = x[0], cur = map[k], hit = cols.find(c => nz(c.name) === nz(k) || nz(c.displayName) === nz(k)); if (hit && (!cur || cur === SKIP_VALUE || (k === 'Plan_No' && /^title$/i.test(cur)))) map[k] = hit.name; });
+      utSet(PLAN, { list: lst, map }); } catch (e) { }
     return await utPush(PLAN, rows, x => x.Plan_No + '/' + x.Line_No, say2);
   }
   /* the app's own confirm dialog (js/69) — awaited, so ONE question is asked and the answer is used right here (window.confirm would re-click the button and ask again) */
