@@ -532,3 +532,33 @@ function isAdmin() { return currentUser && currentUser.role === 'admin'; }
 function kpiArrow(v, base, higherGood, dec) { if (v == null || !isFinite(v)) return ''; base = base == null ? 100 : base; const f = Math.pow(10, dec || 0), r = Math.round(v * f) / f, b = Math.round(base * f) / f;
   if (r === b) return '<span class="kpi-ar" style="color:#0f172a;font-size:.72em;margin-right:5px;vertical-align:.12em">■</span>'; const up = r > b, good = higherGood === false ? !up : up;
   return `<span class="kpi-ar" style="color:${good ? '#16a34a' : '#dc2626'};font-size:.8em;margin-right:5px;vertical-align:.08em">${up ? '▲' : '▼'}</span>`; }
+
+/* ===== Resizable table columns — every table with a header row gets drag handles (double-click a handle = reset that table). Widths are remembered per table. Opt out with data-noresize. ===== */
+(function () {
+  if (window.__orbColRs) return; window.__orbColRs = 1;
+  const KEY = 'orbit_colw_v1'; let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+  const css = document.createElement('style');
+  css.textContent = '.orb-cr{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;user-select:none;z-index:6;touch-action:none}.orb-cr:hover,.orb-cr.on{background:rgba(37,99,235,.35)}th.orb-th{position:relative;overflow:visible}table.orb-rs{table-layout:fixed}table.orb-rs th,table.orb-rs td{overflow-wrap:anywhere}body.orb-resizing{cursor:col-resize!important;user-select:none!important}';
+  document.head.appendChild(css);
+  const sig = t => { const hs = [...t.querySelectorAll('thead th, tr:first-child th')].map(h => (h.textContent || '').trim().slice(0, 18)).join('|'); const host = t.closest('[id]'); return (host ? host.id : '') + '#' + hs; };
+  function apply(t, w) { const ths = t.querySelectorAll('thead tr:last-child th, tr:first-child th'); const list = [...ths].slice(0, w.length); list.forEach((h, i) => { if (w[i]) { h.style.width = w[i] + 'px'; h.style.minWidth = w[i] + 'px'; h.style.maxWidth = w[i] + 'px'; } }); t.classList.add('orb-rs'); t.style.width = w.reduce((a, b) => a + (b || 0), 0) + 'px'; t.style.minWidth = '0'; }
+  function freeze(t) { const ths = [...(t.tHead ? t.tHead.rows[t.tHead.rows.length - 1].cells : t.rows[0].cells)]; const w = ths.map(h => Math.round(h.getBoundingClientRect().width)); apply(t, w); return w; }
+  function reset(t) { const k = t.__orbK; delete store[k]; save(); t.classList.remove('orb-rs'); t.style.width = t.style.minWidth = ''; t.querySelectorAll('th').forEach(h => { h.style.width = h.style.minWidth = h.style.maxWidth = ''; }); }
+  function enhance(t) {
+    if (t.__orbDone || t.hasAttribute('data-noresize') || t.querySelector('.col-resizer')) return;
+    const hr = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : null; if (!hr) return; const cells = [...hr.cells]; if (cells.length < 3 || cells.some(c => c.colSpan > 1)) return;
+    t.__orbDone = 1; t.__orbK = sig(t); const sv = store[t.__orbK]; if (sv && sv.length === cells.length) apply(t, sv);
+    cells.forEach((th, i) => { if (i === cells.length) return; th.classList.add('orb-th'); const h = document.createElement('span'); h.className = 'orb-cr'; h.title = 'Drag to resize · double-click to reset';
+      h.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); }); h.addEventListener('dblclick', e => { e.stopPropagation(); reset(t); });
+      h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); let w = t.classList.contains('orb-rs') && store[t.__orbK] ? store[t.__orbK].slice() : freeze(t); const x0 = e.clientX, w0 = w[i]; h.classList.add('on'); document.body.classList.add('orb-resizing'); try { h.setPointerCapture(e.pointerId); } catch (x) {}
+        const mv = ev => { w[i] = Math.max(36, Math.round(w0 + ev.clientX - x0)); apply(t, w); };
+        const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); h.classList.remove('on'); document.body.classList.remove('orb-resizing'); store[t.__orbK] = w.slice(); save(); };
+        h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); });
+      th.appendChild(h); });
+  }
+  let q = 0; const scan = () => { q = 0; document.querySelectorAll('table').forEach(enhance); };
+  const kick = () => { if (!q) q = setTimeout(scan, 120); };
+  const start = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); kick(); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
