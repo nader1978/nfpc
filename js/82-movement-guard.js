@@ -21,7 +21,7 @@
   async function racks() { try { if (typeof SRK !== 'undefined' && !SRK.ok && !SRK.loading && typeof srkLoad === 'function') await Promise.race([srkLoad(), new Promise(r => setTimeout(r, 12000))]); } catch (e) {} }
   const find = c => { try { return typeof srkFind === 'function' ? srkFind(c) : null; } catch (e) { return null; } };
   const label = f => [f.SKU_Code || f.Item_Code || f.RM_Code || '', f.Batch_Code || f.Lot_No || ''].filter(Boolean).join(' / ');
-  function fail(f, miss, where) { const e = new Error('📍 Not saved — ' + (label(f) ? label(f) + ': ' : '') + 'missing ' + miss.join(', ') + '. Every stock movement needs ' + where + '.'); e.movGuard = true; throw e; }
+  function fail(f, miss, where) { const e = new Error('📍 Not saved — ' + (label(f) ? label(f) + ': ' : '') + 'missing ' + miss.join(', ') + '. Every stock movement needs ' + where + '.'); e.movGuard = true; try { if (typeof orbAlert === 'function') orbAlert(e.message, 'error', { title: '📍 Movement not saved — location details missing' }); } catch (x) { } throw e; }
   async function checkLoc(siteId, listId, fields, token, isUpdate) {
     if (!fields || typeof fields !== 'object') return fields;
     const T = await cols(siteId, listId, token); if (!T) return fields;
@@ -36,18 +36,20 @@
         else if (s && n && window.WMVX && WMVX.resolveLoc) { try { const q = WMVX.resolveLoc(out); if (q && q.lc && find(q.lc)) out.Location_Code = q.lc; } catch (e) {} } }
       const rk = !blank(out.Location_Code) ? find(out.Location_Code) : null;
       const slRack = !blank(out.Storage_Location) && !!find(out.Storage_Location);   /* mobile rows keep the rack code in Storage_Location — leave them as they are */
+      if (slRack && T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr)) { const r2 = find(out.Storage_Location); if (r2 && r2.r3d) out.PLT_Rack_Nr = r2.r3d; }
+      if (!isUpdate && T.PLT_Position && blank(out.PLT_Position) && /bulk/i.test(out.Move_Mode || '')) out.PLT_Position = 0;   /* PLT_Position is mandatory in the list — bulk has no pallet position → 0 */
       if (rk && !slRack) { if (blank(out.Storage_Location)) out.Storage_Location = rk.loc || ''; if (T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr) && rk.r3d) out.PLT_Rack_Nr = rk.r3d; }
       if (!LC) { const code = !blank(out.Location_Code) ? out.Location_Code : ''; delete out.Location_Code;   /* the column does not exist in this list */
         if (isUpdate && !['Storage_Location', 'PLT_Rack_Nr', 'PLT_Position'].some(k => has(out, k))) return out; const m = [];
         if ((!isUpdate || has(out, 'Storage_Location')) && blank(out.Storage_Location)) m.push('location (Storage_Location)');
-        if ((!isUpdate || has(out, 'PLT_Rack_Nr')) && blank(out.PLT_Rack_Nr) && !(code && find(code)) && !slRack) m.push('rack no. (PLT_Rack_Nr)');
+        if ((!isUpdate || has(out, 'PLT_Rack_Nr')) && blank(out.PLT_Rack_Nr)) m.push('rack no. (PLT_Rack_Nr)');
         if ((!isUpdate || has(out, 'PLT_Position')) && !/bulk/i.test(out.Move_Mode || '') && !(Number(String(out.PLT_Position == null ? '' : out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position (PLT_Position)');
-        if (m.length) fail(out, m, 'a location, a rack no. and a pallet position'); return out; }
-      if (isUpdate) { const m = []; if (has(out, 'Location_Code') && blank(out.Location_Code)) m.push('rack code'); if (has(out, 'Storage_Location') && blank(out.Storage_Location)) m.push('location'); if (has(out, 'PLT_Position') && blank(out.PLT_Position) && !/bulk/i.test(out.Move_Mode || '')) m.push('pallet position'); if (m.length) fail(out, m, 'its rack code, location and pallet position'); return out; }
-      const m = []; if (blank(out.Location_Code)) m.push('rack code (Location_Code)'); if (blank(out.Storage_Location)) m.push('location (Storage_Location)');
+        if (m.length) fail(out, m, 'a location (Storage_Location), a rack no. (PLT_Rack_Nr) and a pallet position (PLT_Position)'); return out; }
+      if (isUpdate) { const m = []; if (has(out, 'Location_Code') && blank(out.Location_Code)) m.push('rack code'); if (has(out, 'Storage_Location') && blank(out.Storage_Location)) m.push('location'); if (has(out, 'PLT_Rack_Nr') && T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr)) m.push('rack no.'); if (has(out, 'PLT_Position') && blank(out.PLT_Position) && !/bulk/i.test(out.Move_Mode || '')) m.push('pallet position'); if (m.length) fail(out, m, 'its rack code, location, rack no. and pallet position'); return out; }
+      const m = []; if (blank(out.Location_Code)) m.push('rack code (Location_Code)'); if (blank(out.Storage_Location)) m.push('location (Storage_Location)'); if (T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr)) m.push('rack no. (PLT_Rack_Nr)');
       if (!/bulk/i.test(out.Move_Mode || '') && !(Number(String(out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position (PLT_Position)');
       if (!blank(out.Location_Code) && typeof SRK !== 'undefined' && SRK.ok && !rk) m.push('a rack code that exists in the rack setup (“' + out.Location_Code + '” not found)');
-      if (m.length) fail(out, m, 'a rack code, a location and a pallet position');
+      if (m.length) fail(out, m, 'a rack code, a location, a rack no. and a pallet position');
       return out; }
     /* ---- pick transit ---- */
     if (T.Location_Code && T.Rack_Code && T.PLT_Position) {
