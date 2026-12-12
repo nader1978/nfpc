@@ -271,10 +271,10 @@ function ffScan() {
 /* ---- collapse / expand every list card ---- */
 (function () {
   const key = c => { const v = c.closest('.view'), h = c.querySelector(':scope > .card-header .card-title'); return LS_BASE + '_cc_' + (v ? v.id : '') + '_' + (h ? h.textContent.trim().slice(0, 40) : (c.id || '')); };
-  const get = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }, put = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
+  const get = (k, c) => { try { const v = localStorage.getItem(k); return v == null ? !!(c && c.dataset.ccDefault === 'collapsed') : v === '1'; } catch (e) { return false; } }, put = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
   function scan() { document.querySelectorAll('.view.active .card, .view.active .ro-card').forEach(c => {
     if (c.closest('[id$="Modal"],#tblExpandOverlay,.fd-modal')) return; const h = c.querySelector(':scope > .card-header'); if (!h || h.querySelector('.cc-btn') || c.children.length < 2) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'cc-btn'; const k = key(c), set = on => { c.classList.toggle('cc-collapsed', on); b.textContent = on ? '▸ Show' : '▾ Hide'; b.title = on ? 'Show this section' : 'Hide this section (only the title stays)'; }; set(get(k));
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'cc-btn'; const k = key(c), set = on => { c.classList.toggle('cc-collapsed', on); b.textContent = on ? '▸ Show' : '▾ Hide'; b.title = on ? 'Show this section' : 'Hide this section (only the title stays)'; }; set(get(k, c));
     b.addEventListener('click', e => { e.stopPropagation(); const on = !c.classList.contains('cc-collapsed'); set(on); put(k, on); }); const row = h.querySelector(':scope > .btn-row'); if (row) row.insertBefore(b, row.firstChild); else h.appendChild(b); }); }
   let t = null; new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 250); }).observe(document.body, { childList: true, subtree: true }); document.addEventListener('click', () => setTimeout(scan, 300)); setTimeout(scan, 800);
 })();

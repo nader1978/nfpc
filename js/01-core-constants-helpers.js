@@ -546,7 +546,7 @@ function kpiArrow(v, base, higherGood, dec) { if (v == null || !isFinite(v)) ret
   function freeze(t) { const ths = [...(t.tHead ? t.tHead.rows[t.tHead.rows.length - 1].cells : t.rows[0].cells)]; const w = ths.map(h => Math.round(h.getBoundingClientRect().width)); apply(t, w); return w; }
   function reset(t) { const k = t.__orbK; delete store[k]; save(); t.classList.remove('orb-rs'); t.style.width = t.style.minWidth = ''; t.querySelectorAll('th').forEach(h => { h.style.width = h.style.minWidth = h.style.maxWidth = ''; }); }
   function enhance(t) {
-    if (t.__orbDone || t.hasAttribute('data-noresize') || t.querySelector('.col-resizer')) return;
+    if (t.__orbDone || t.hasAttribute('data-noresize') || t.querySelector('.col-resizer,.ct-rz')) return;   /* tables the column tools (js/61) already handle keep their own handles */
     const hr = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : null; if (!hr) return; const cells = [...hr.cells]; if (cells.length < 3 || cells.some(c => c.colSpan > 1)) return;
     t.__orbDone = 1; t.__orbK = sig(t); const sv = store[t.__orbK]; if (sv && sv.length === cells.length) apply(t, sv);
     cells.forEach((th, i) => { if (i === cells.length) return; th.classList.add('orb-th'); const h = document.createElement('span'); h.className = 'orb-cr'; h.title = 'Drag to resize · double-click to reset';

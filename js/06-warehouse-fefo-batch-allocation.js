@@ -105,6 +105,9 @@ async function w_handleFile(file, pre) {
     const autoFile = wFefoMap_detectFile(warehouseState.parsedHeaders);
     wFefoState.fileMapping = { ...wFefoState.fileMapping, ...autoFile };
 
+    /* default grouping: 2nd Item Number + Description 1 (the section stays folded — “Show” opens it) */
+    if (!warehouseState.groupByFields.length) { const H = warehouseState.parsedHeaders, nz = t => String(t).toLowerCase().replace(/[^a-z0-9]/g, ''), pick = al => H.find(x => al.includes(nz(x)));
+      [pick(['2nditemnumber', '2nditemno']) || (autoFile && autoFile.sku && H.includes(autoFile.sku) ? autoFile.sku : ''), pick(['description1', 'itemdescription', 'description'])].forEach(h => { if (h && !warehouseState.groupByFields.some(f => f.column === h)) warehouseState.groupByFields.push({ column: h, dir: 'asc' }); }); }
     w_renderGroupControls();
     wFefoMap_render();
     wFefoMap_updateLookupGate();

@@ -37,3 +37,19 @@
     try { return Boolean(new Function('row', '"use strict";return (' + s + ');')(row)); } catch (e) { return false; }
   };
 })();
+
+/* ===== On sign-out (idle, manual or expired) every open pop-up window / dialog is closed or hidden — nothing stays visible behind or over the sign-in page ===== */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = 'body.orb-locked>*:not(#loginScreen):not(script):not(style):not(link):not(noscript){display:none!important}body.orb-locked #loginScreen{z-index:2147483000!important}';
+  document.head.appendChild(st);
+  function closeAll() {
+    document.body.classList.add('orb-locked');
+    try { document.querySelectorAll('.dst-ov [data-dstx]').forEach(b => { try { b.click(); } catch (e) { } }); } catch (e) { }
+    try { document.querySelectorAll('.modal.open,.modal.show,.modal-overlay.open,.modal-overlay.show,.modal-backdrop.open,.modal-backdrop.show,dialog[open]').forEach(m => { try { if (m.tagName === 'DIALOG') m.close(); else { m.classList.remove('open', 'show'); m.style.display = 'none'; } } catch (e) { } }); } catch (e) { }
+    try { document.querySelectorAll('.orb-ask,#orbAsk,[id^="woMail"],[id^="wmvFix"]').forEach(m => m.remove()); } catch (e) { }
+  }
+  if (typeof showLogin === 'function') { const sl = showLogin; showLogin = async function () { closeAll(); const r = await sl.apply(this, arguments); closeAll(); return r; }; }
+  if (typeof showApp === 'function') { const sa = showApp; showApp = function () { document.body.classList.remove('orb-locked'); return sa.apply(this, arguments); }; }
+  window.orbCloseAllWindows = closeAll;
+})();
