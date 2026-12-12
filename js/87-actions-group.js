@@ -32,7 +32,7 @@
     const kids = [...c.children].filter(k => k instanceof HTMLElement); if (kids.length < 3) return;
     const tOf = k => /^H[1-6]$/.test(k.tagName) || /^(B|STRONG)$/.test(k.tagName) || /title|ttl/i.test(k.className) || (k.firstElementChild && /^(H[1-6]|B|STRONG)$/.test(k.firstElementChild.tagName)), title = kids.find(tOf) || null;
     if (!title) return;                                                          /* a real title bar has a title */
-    const keep = k => k === title || k.matches('.mdl-ctl,.mdl-ctlw') || (k.tagName === 'BUTTON' && isClose(k) && (k.classList.add('ag-x'), true));
+    const keep = k => k === title || k.matches('.mdl-ctl,.mdl-ctlw') || (k.tagName === 'BUTTON' && isClose(k) && ((k.classList.contains('ag-x') || k.classList.add('ag-x')), true));
     const rest = kids.filter(k => !keep(k)); if (!rest.length) return;
     styles(); const s = document.createElement('div'); s.className = 'ag-strip'; rest.forEach(k => s.appendChild(k)); c.after(s); c.dataset.agStrip = '1';
   }
@@ -65,11 +65,11 @@
     } finally { c._agBusy = false; }
   }
   /* Reload (if any) immediately before Actions, both at the right end of the bar */
-  function pin(c) { const ab = c.querySelector(':scope > .ag-btn, :scope > [data-acm]'); if (!ab) return; c.classList.add('ag-bar');
+  function pin(c) { const ab = c.querySelector(':scope > .ag-btn, :scope > [data-acm]'); if (!ab) return; if (!c.classList.contains('ag-bar')) c.classList.add('ag-bar');
     const rl = [...c.children].find(b => b.tagName === 'BUTTON' && b !== ab && RELOAD.test((b.textContent || '').trim()));
     if (c.lastElementChild !== ab && !(c.lastElementChild && c.lastElementChild.classList.contains('tm-hid') && c.lastElementChild.previousElementSibling === ab)) { c.appendChild(ab); const h = c.querySelector(':scope > .tm-hid'); if (h) c.appendChild(h); }
     if (rl && rl.nextElementSibling !== ab) ab.before(rl);
-    if (rl) { rl.style.marginLeft = 'auto'; ab.style.marginLeft = '0'; } else ab.style.marginLeft = 'auto'; }
+    const sm = (e, v) => { if (e.style.marginLeft !== v) e.style.marginLeft = v; }; if (rl) { sm(rl, 'auto'); sm(ab, '0px'); } else sm(ab, 'auto'); }
 
   /* every pop-up's title bar: the first element of the window box (whatever its class is called: pl-h, mv-h, rmv-h, rps-h, …) */
   function heads() { const out = new Set(); document.querySelectorAll(POP).forEach(b => { const f = [...b.children].find(k => !k.matches('.mdl-ctlw,.mdl-ctl,style,script')); if (f && !f.matches(POP) && !f.querySelector(':scope > .mdl-box,:scope > [class$="-h"],table,.card-body')) out.add(f); b.querySelectorAll(':scope > [class$="-h"],:scope > [class*="-head"]').forEach(x => out.add(x)); }); document.querySelectorAll('[id$="Box"] > div > [class$="-h"]').forEach(x => out.add(x)); document.querySelectorAll(STRIP).forEach(x => out.add(x)); return out; }

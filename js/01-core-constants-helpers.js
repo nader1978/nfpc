@@ -562,3 +562,38 @@ function kpiArrow(v, base, higherGood, dec) { if (v == null || !isFinite(v)) ret
   const start = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); kick(); };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+/* ============ ORBFR — the shared "🔎 Filter Results" panel (➕ Add filter · ↺ Clear all) used by every table / list ============
+   ORBFR.mount(host, { id, cols:[{k,h,n?}], st:{rows:[]}, onChange(), info?:()=>text })   — draws the panel into host
+   ORBFR.test(st, cols, getVal(colKey))  — true when the row passes every filter row                                    */
+window.ORBFR = (function () {
+  const OPS = [['has', 'contains'], ['nhas', 'does not contain'], ['eq', 'equals'], ['ne', 'not equal to'], ['sw', 'starts with'], ['any', 'is any of (a, b, c)'], ['gt', '> greater than'], ['ge', '≥ at least'], ['lt', '< less than'], ['le', '≤ at most'], ['emp', 'is empty'], ['nemp', 'is not empty']];
+  const NOVAL = { emp: 1, nemp: 1 }, esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let css = 0, foc = null;
+  function styles() { if (css) return; css = 1; const s = document.createElement('style'); s.textContent = '.orbfr{margin:0 0 10px;background:var(--gray-50,#f8fafc);border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:10px 12px}.orbfr-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.orbfr-h b{font-size:13px}.orbfr-h .sp{flex:1}.orbfr-r{display:grid;grid-template-columns:1.3fr 1.2fr 2.6fr auto;gap:8px;align-items:center;background:var(--card,#fff);border:1px solid var(--border,#e2e8f0);border-radius:6px;padding:6px 8px;margin-bottom:6px}.orbfr-r select,.orbfr-r input{margin:0;padding:6px 8px;font-size:12px;width:100%;box-sizing:border-box}.orbfr-e{font-style:italic;font-size:12.5px;color:var(--gray-500,#64748b);padding:2px 0}@media(max-width:700px){.orbfr-r{grid-template-columns:1fr 1fr}}'; document.head.appendChild(s); }
+  const num = v => { if (v === '' || v == null) return NaN; const n = +String(v).replace(/,/g, ''); return n; };
+  function pass(r, val) { const v = val == null ? '' : String(val), l = v.toLowerCase().trim(), q = String(r.v || '').toLowerCase().trim();
+    if (r.op === 'emp') return l === ''; if (r.op === 'nemp') return l !== ''; if (q === '') return true;
+    if (r.op === 'has') return l.includes(q); if (r.op === 'nhas') return !l.includes(q); if (r.op === 'sw') return l.startsWith(q);
+    if (r.op === 'any') return q.split(/[,;\n]/).map(x => x.trim()).filter(Boolean).some(x => l === x);
+    const a = num(v), b = num(q), bothN = !isNaN(a) && !isNaN(b);
+    if (r.op === 'eq') return bothN ? a === b : l === q; if (r.op === 'ne') return bothN ? a !== b : l !== q;
+    if (!bothN) return false; return r.op === 'gt' ? a > b : r.op === 'ge' ? a >= b : r.op === 'lt' ? a < b : a <= b; }
+  function test(st, cols, get) { const R = (st && st.rows) || []; for (const r of R) { if (!r.f) continue; if (!pass(r, get(r.f))) return false; } return true; }
+  const active = st => ((st && st.rows) || []).filter(r => r.f && (NOVAL[r.op] || String(r.v || '').trim() !== '')).length;
+  function draw(host, o) { const st = o.st; st.rows = st.rows || [];
+    host.innerHTML = '<div class="orbfr-h"><b>🔎 Filter Results</b><button type="button" class="secondary small" data-fr="add">➕ Add filter</button><button type="button" class="ghost small" data-fr="clr">↺ Clear all</button><span class="sp"></span><span class="text-sm" data-fr="sum"></span></div>' +
+      (st.rows.length ? st.rows.map((r, i) => `<div class="orbfr-r" data-i="${i}"><select data-fr="f">${o.cols.map(c => `<option value="${esc(c.k)}"${c.k === r.f ? ' selected' : ''}>${esc(c.h)}</option>`).join('')}</select><select data-fr="op">${OPS.map(p => `<option value="${p[0]}"${p[0] === r.op ? ' selected' : ''}>${p[1]}</option>`).join('')}</select><input data-fr="v" value="${esc(r.v)}" placeholder="value"${NOVAL[r.op] ? ' disabled style="opacity:.4"' : ''}><button type="button" class="ghost small" data-fr="del" title="Remove this filter">✕</button></div>`).join('') : '<div class="orbfr-e">No filters applied — showing all rows.</div>');
+    sum(host, o); }
+  function sum(host, o) { const s = host.querySelector('[data-fr=sum]'); if (!s) return; const n = active(o.st), x = o.info ? o.info() : ''; s.textContent = (n ? n + ' filter(s) active' : '') + (n && x ? ' · ' : '') + (x || ''); }
+  function mount(host, o) { if (!host) return; styles(); host.classList.add('orbfr'); o.st = o.st || { rows: [] }; host._fro = o; draw(host, o);
+    if (foc && foc.id === o.id) { const el = host.querySelector('.orbfr-r[data-i="' + foc.i + '"] [data-fr=v]'); if (el) { el.focus(); try { el.setSelectionRange(foc.p, foc.p); } catch (e) { } } foc = null; }
+    if (host._frb) return; host._frb = 1;
+    const ch = () => { const o2 = host._fro; sum(host, o2); o2.onChange && o2.onChange(); foc = null; };
+    host.addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (!b) return; const o2 = host._fro, a = b.dataset.fr, st = o2.st;
+      if (a === 'add') { st.rows.push({ f: o2.cols[0].k, op: 'has', v: '' }); draw(host, o2); const el = host.querySelector('.orbfr-r:last-of-type [data-fr=v]'); if (el) el.focus(); }
+      else if (a === 'clr') { st.rows = []; draw(host, o2); ch(); } else if (a === 'del') { st.rows.splice(+b.closest('.orbfr-r').dataset.i, 1); draw(host, o2); ch(); } });
+    host.addEventListener('change', e => { const t = e.target, row = t.closest('.orbfr-r'); if (!row) return; const o2 = host._fro, r = o2.st.rows[+row.dataset.i]; if (!r) return; if (t.dataset.fr === 'f') r.f = t.value; else if (t.dataset.fr === 'op') { r.op = t.value; draw(host, o2); } else return; ch(); });
+    host.addEventListener('input', e => { const t = e.target; if (t.dataset.fr !== 'v') return; const row = t.closest('.orbfr-r'), o2 = host._fro, r = o2.st.rows[+row.dataset.i]; if (!r) return; r.v = t.value; foc = { id: o2.id, i: +row.dataset.i, p: t.selectionStart }; clearTimeout(host._frt); host._frt = setTimeout(ch, 160); }); }
+  return { mount, test, active, pass, OPS };
+})();

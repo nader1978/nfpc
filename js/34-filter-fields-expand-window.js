@@ -150,11 +150,11 @@ function ffScan() {
     if (b) b.click(); else if (win) ov.style.display = 'none'; else ov.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     setTimeout(() => { if (ov.isConnected && vis(ov)) ov.style.display = 'none'; }, 250);
   }
-  function apply(ov, box) { box.classList.toggle('mdl-full', !!ov._mdlFull); ov.classList.toggle('mdl-ovfull', !!ov._mdlFull); }
+  function apply(ov, box) { const f = !!ov._mdlFull; if (box.classList.contains('mdl-full') !== f) box.classList.toggle('mdl-full', f); if (ov.classList.contains('mdl-ovfull') !== f) ov.classList.toggle('mdl-ovfull', f); }
   function setBd(on) { const bd = document.querySelector('#teBackdrop'); if (bd) bd.style.display = on ? 'block' : 'none'; }
   function addCtl(ov, box, isFull, win) {
     let c = box.querySelector('.mdl-ctl');
-    if (c) { const f = c.querySelector('.mdl-f'); if (f) { f.textContent = isFull ? '❐' : '☐'; f.title = isFull ? 'Restore down' : 'Maximize'; } return; }
+    if (c) { const f = c.querySelector('.mdl-f'); if (f) { const tx = isFull ? '❐' : '☐', tt = isFull ? 'Restore down' : 'Maximize'; if (f.textContent !== tx) f.textContent = tx; if (f.title !== tt) f.title = tt; } return; }
     c = document.createElement('div'); c.className = 'mdl-ctl';
     c.innerHTML = '<button class="mdl-m" type="button" title="Minimize">—</button><button class="mdl-f" type="button" title="' + (isFull ? 'Restore down' : 'Maximize') + '">' + (isFull ? '❐' : '☐') + '</button><button class="mdl-x" type="button" title="Close">✕</button>';
     c.addEventListener('click', e => {
@@ -209,7 +209,7 @@ function ffScan() {
     }
     try { dvAcc(ov); } catch (e) { }
     if (win) {
-      ov.dataset.mdl = '1';
+      if (ov.dataset.mdl !== '1') ov.dataset.mdl = '1';
       const f = ov.id === 'tblExpandOverlay' ? !ov.classList.contains('te-win') : !ov.classList.contains('mdl-win');
       if (ov.classList.contains('mdl-win') && ov._mdl && ov.style.transform === '') ov.style.transform = 'translate(' + ov._mdl.x + 'px,' + ov._mdl.y + 'px)';
       addCtl(ov, ov, f && !ov.classList.contains('mdl-min2'), true); return;
@@ -219,11 +219,11 @@ function ffScan() {
     if (!min && !ov.classList.contains('dk-in') && (r.width < vw * .9 || r.height < vh * .9 || alpha(cs.backgroundColor) >= .9) && !ov.querySelector(':scope > [data-mdl]')) return;
     const box = Array.from(ov.children).find(c => c instanceof HTMLElement && getComputedStyle(c).display !== 'none' && (c.hasAttribute('data-mdl') || (c.offsetWidth > 120 && c.offsetHeight > 80 && getComputedStyle(c).position !== 'fixed')));
     if (!box) return;
-    box.dataset.mdl = '1';
+    if (box.dataset.mdl !== '1') box.dataset.mdl = '1';
     if (MW() && !ov.classList.contains('dk-in')) {
       if (!ov._mwSeen) { ov._mwSeen = true; const n = Array.from(document.body.children).filter(o => o !== ov && o.classList && o.classList.contains('mw-ov') && !o.classList.contains('mdl-min') && getComputedStyle(o).display !== 'none').length; if (n && !ov._mdl) { const off = (n % 6) * 28; ov._mdl = { x: off, y: off }; } const all = Array.from(document.body.children).filter(o => o !== ov && o.classList && o.classList.contains('mw-ov') && getComputedStyle(o).display !== 'none'); const top = all.reduce((m, o) => Math.max(m, parseInt(getComputedStyle(o).zIndex) || 0), 0); if ((parseInt(cs.zIndex) || 0) <= top) ov.style.zIndex = String(top + 1); }
-      ov.classList.add('mw-ov');
-    } else ov.classList.remove('mw-ov');
+      if (!ov.classList.contains('mw-ov')) ov.classList.add('mw-ov');
+    } else if (ov.classList.contains('mw-ov')) ov.classList.remove('mw-ov');
     if (ov._mdlFull) apply(ov, box);
     const full = box.classList.contains('mdl-full') || (!min && box.offsetWidth >= vw - 6 && box.offsetHeight >= vh - 6);
     box.classList.toggle('mdl-box', !min);   /* stays when maximised so the coloured title bar + ⎯ ▢ ✕ keep their styling */
