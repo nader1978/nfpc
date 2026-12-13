@@ -291,13 +291,20 @@ body.ds-ailight .sdb-fb{background:rgba(255,255,255,.92)!important;border-color:
   'use strict';
   const U = () => (((typeof currentUser !== 'undefined' && currentUser && currentUser.username) || 'all').toLowerCase());
   const KEY = () => LS_BASE + '_secfx_' + U();
-  const FX = [['none', 'As designed', 'no extra effect', 'border:1px solid #e2e8f0'], ['flat', 'Flat', 'thin outline, no shadow', 'border:1px solid #cbd5e1'],
-    ['raised', 'Raised', 'lifted off the page', 'border:1px solid #e2e8f0;box-shadow:0 1px 0 #fff inset,0 4px 8px -2px rgba(15,23,42,.35)'],
-    ['shadowed', 'Shadowed', 'deep soft shadow behind', 'border:1px solid #e2e8f0;box-shadow:0 8px 14px -3px rgba(15,23,42,.45)'],
-    ['sunken', 'Sunken', 'pressed into the page', 'border:1px solid #cbd5e1;box-shadow:inset 0 2px 5px rgba(15,23,42,.35)'],
-    ['etched', 'Etched', 'engraved fine line', 'border:1px solid #cbd5e1;box-shadow:0 1px 0 #fff,inset 0 1px 2px rgba(15,23,42,.3)'],
-    ['chiseled', 'Chiseled', 'cut bevelled edge', 'border:3px groove #94a3b8']];
-  const get = () => { try { return localStorage.getItem(KEY()) || localStorage.getItem(LS_BASE + '_secfx_all') || 'none'; } catch (e) { return 'none'; } };
+  const FX = [['none', 'Normal', 'The standard ORBIT look', 'border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.08)'],
+    ['shadowed', 'Shadowed', 'A soft, deep shadow behind each section', 'box-shadow:0 10px 16px -4px rgba(15,23,42,.45)'],
+    ['flat', 'Flat', 'No shadow — a thin clean border', 'border:1px solid #cbd5e1'],
+    ['raised', 'Raised', 'Lit from above, stands up from the page', 'box-shadow:0 1px 0 #fff inset,0 5px 8px -2px rgba(15,23,42,.4)'],
+    ['sunken', 'Sunken', 'Pressed into the page, shadow inside', 'background:#f1f5f9;box-shadow:inset 0 3px 6px rgba(15,23,42,.35)'],
+    ['etched', 'Etched', 'A fine double line cut around the edge', 'box-shadow:0 0 0 1px #94a3b8,inset 0 0 0 3px #fff,inset 0 0 0 4px #94a3b8'],
+    ['chiseled', 'Chiseled', 'Bevelled edges: light top-left, dark bottom-right', 'box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 rgba(15,23,42,.25),3px 3px 0 rgba(15,23,42,.18)'],
+    ['floating', 'Floating', 'Lifted high with a wide shadow and a lift on hover', 'box-shadow:0 16px 22px -6px rgba(15,23,42,.45)'],
+    ['outlined', 'Outlined', 'A strong coloured outline, no shadow', 'border:2px solid #a78bda;box-shadow:none']];
+  const KORG = () => LS_BASE + '_secfx_org', ITEM = 'SectionEffect', ok = k => FX.some(x => x[0] === k);
+  const org = () => { try { const j = JSON.parse(localStorage.getItem(KORG()) || 'null'); return j && ok(j.fx) ? { fx: j.fx, lock: j.lock !== false } : null; } catch (e) { return null; } };
+  const mine = () => { try { const v = localStorage.getItem(KEY()) || localStorage.getItem(LS_BASE + '_secfx_all'); return ok(v) ? v : ''; } catch (e) { return ''; } };
+  /* the administrator's choice for everyone wins when "everyone" is locked; otherwise the user's own pick, then the administrator's default */
+  const get = () => { const o = org(); if (o && o.lock && !(typeof isAdmin === 'function' && isAdmin() && mine())) return o.fx; return mine() || (o ? o.fx : 'none'); };
   const CSS = (() => { const c = '.card', pre = k => 'body.sfx-' + k + ' ' + c; const L = (k, b) => pre(k) + '{' + b + '}'; const D = (k, b) => 'body.dark.sfx-' + k + ' ' + c + '{' + b + '}';
     return [
       L('flat', 'box-shadow:none!important;border:1px solid var(--border,#cbd5e1)!important'),
@@ -307,16 +314,44 @@ body.ds-ailight .sdb-fb{background:rgba(255,255,255,.92)!important;border-color:
       D('shadowed', 'box-shadow:0 16px 34px -8px rgba(0,0,0,.85),0 4px 10px rgba(0,0,0,.5)!important'),
       L('sunken', 'border:1px solid rgba(15,23,42,.28)!important;box-shadow:inset 0 4px 10px rgba(15,23,42,.38),inset 0 -1px 0 rgba(255,255,255,.8)!important'),
       D('sunken', 'border-color:rgba(0,0,0,.6)!important;box-shadow:inset 0 3px 9px rgba(0,0,0,.65),inset 0 -1px 0 rgba(255,255,255,.07)!important'),
-      L('etched', 'border:1px solid rgba(15,23,42,.32)!important;box-shadow:0 2px 0 rgba(255,255,255,1),inset 0 2px 3px rgba(15,23,42,.32)!important'),
-      D('etched', 'border-color:rgba(0,0,0,.6)!important;box-shadow:0 1px 0 rgba(255,255,255,.1),inset 0 1px 2px rgba(0,0,0,.6)!important'),
-      L('chiseled', 'border:3px groove rgba(148,163,184,.85)!important;box-shadow:0 2px 4px rgba(15,23,42,.14)!important'),
-      D('chiseled', 'border:3px groove rgba(100,116,139,.8)!important;box-shadow:0 2px 6px rgba(0,0,0,.5)!important')].join('\n'); })();
+      L('etched', 'border:1px solid rgba(15,23,42,.3)!important;box-shadow:inset 0 0 0 3px var(--card,#fff),inset 0 0 0 4px rgba(15,23,42,.3),0 1px 0 rgba(255,255,255,.9)!important'),
+      D('etched', 'border-color:rgba(0,0,0,.7)!important;box-shadow:inset 0 0 0 3px var(--card,#1e293b),inset 0 0 0 4px rgba(255,255,255,.18)!important'),
+      L('chiseled', 'border:1px solid rgba(15,23,42,.12)!important;box-shadow:inset 2px 2px 0 rgba(255,255,255,.95),inset -2px -2px 0 rgba(15,23,42,.25),3px 3px 0 rgba(15,23,42,.14)!important'),
+      D('chiseled', 'box-shadow:inset 2px 2px 0 rgba(255,255,255,.14),inset -2px -2px 0 rgba(0,0,0,.55),3px 3px 0 rgba(0,0,0,.4)!important'),
+      L('floating', 'border:1px solid var(--border,#e2e8f0)!important;box-shadow:0 22px 40px -10px rgba(15,23,42,.45),0 6px 12px rgba(15,23,42,.12)!important;transition:transform .18s,box-shadow .18s'),
+      'body.sfx-floating .card:hover{transform:translateY(-3px);box-shadow:0 30px 50px -12px rgba(15,23,42,.5),0 8px 16px rgba(15,23,42,.14)!important}',
+      D('floating', 'box-shadow:0 22px 42px -10px rgba(0,0,0,.9),0 6px 12px rgba(0,0,0,.5)!important'),
+      L('outlined', 'border:2px solid #a78bda!important;box-shadow:none!important'),
+      D('outlined', 'border-color:#8b6cc0!important')].join('\n'); })();
   function apply(k) { k = k || get(); const b = document.body; if (!b) return; if (!document.querySelector('style#sfxCss')) { const st = document.createElement('style'); st.id = 'sfxCss'; st.textContent = CSS; document.head.appendChild(st); }
     FX.forEach(([x]) => { if (x !== 'none') { const on = x === k; if (b.classList.contains('sfx-' + x) !== on) b.classList.toggle('sfx-' + x, on); } }); }
   function set(k) { try { localStorage.setItem(KEY(), k); } catch (e) { } apply(k); try { sectionToast('🪟 Section effect: ' + (FX.find(x => x[0] === k) || FX[0])[1], 'success'); } catch (e) { } }
-  function menuHtml() { const cur = get(); return '<div style="font-size:12px;font-weight:700;color:var(--gray-600,#64748b);padding:10px 10px 6px;border-top:1px solid var(--border);margin-top:6px">🪟 Section effect — every section</div>' +
+  function menuHtml() { const cur = get(), o = org(); if (o && o.lock && !(typeof isAdmin === 'function' && isAdmin())) return '<div style="font-size:12px;padding:10px 10px 6px;border-top:1px solid var(--border);margin-top:6px;color:var(--gray-600,#64748b)">🪟 Section effect: <b>' + esc((FX.find(x => x[0] === o.fx) || FX[0])[1]) + '</b> — set by the administrator for everyone</div>'; return '<div style="font-size:12px;font-weight:700;color:var(--gray-600,#64748b);padding:10px 10px 6px;border-top:1px solid var(--border);margin-top:6px">🪟 Section effect — every section</div>' +
     FX.map(([k, t, d, sw]) => `<button type="button" data-sfx="${k}" class="${k === cur ? 'on' : ''}"><span class="sw" style="background:#f1f5f9;place-items:center"><i style="display:block;width:70%;height:70%;background:#fff;border-radius:4px;${sw}"></i></span><span>${t}${k === cur ? ' ✓' : ''}<small>${d}</small></span></button>`).join(''); }
   const boot = () => apply(get()); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 60)); else setTimeout(boot, 60);
   let last = ''; setInterval(() => { const u = KEY(); if (u !== last) { last = u; boot(); } }, 1500);
-  window.SECFX = { set, apply, get, menuHtml, FX };
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /* ---------- administrator: choose and share with every user (SharePoint App_Config_tbl, item "SectionEffect") ---------- */
+  function pull(items) { const it = (items || []).filter(x => String((x.fields || {}).Title || '').trim() === ITEM)[0]; if (!it) return; let j = null; try { j = JSON.parse(String((it.fields || {}).Config_Value || '')); } catch (e) { } if (!j || !ok(j.fx)) return; const n = JSON.stringify({ fx: j.fx, lock: j.lock !== false }); let o = ''; try { o = localStorage.getItem(KORG()) || ''; } catch (e) { } if (o !== n) { try { localStorage.setItem(KORG(), n); } catch (e) { } apply(); } }
+  async function push(fx, lock) { try { localStorage.setItem(KORG(), JSON.stringify({ fx, lock })); } catch (e) { } const c = await tpCtx(); if (!c) throw new Error('sign in / Site URL is not ready'); const its = await fetchAllItems(c.siteId, c.listId, c.token), ex = its.filter(x => String((x.fields || {}).Title || '').trim() === ITEM)[0], val = JSON.stringify({ fx, lock, by: getCurrentUserValue(), at: new Date().toISOString() });
+    if (ex) await updateItem(c.siteId, c.listId, ex.id, spCoerceFields(c.listId, { Config_Value: val }), c.token); else await createItem(c.siteId, c.listId, { Title: ITEM, Config_Value: val }, c.token); }
+  const A = { sel: null, scope: 'all', lock: null, msg: '' };
+  function html() { const o = org(), eff = get(); if (!A.sel) A.sel = eff; if (A.lock == null) A.lock = o ? o.lock : true; const nm = k => (FX.find(x => x[0] === k) || FX[0])[1];
+    return '<div class="text-sm" style="margin-bottom:8px">Choose how every section of the system looks — the cards of every page. Everyone now sees: <b>' + esc(nm(o ? o.fx : 'none')) + '</b>' + (mine() ? ' · your own view: <b>' + esc(nm(mine())) + '</b>' : '') + '. Selected: <b>' + esc(nm(A.sel)) + '</b>' + (A.sel !== eff ? ' <span style="color:#b45309">(not saved)</span>' : '') + '.</div>' +
+      '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:6px 0 6px"><label><input type="radio" name="sfScope" value="all"' + (A.scope === 'all' ? ' checked' : '') + '> <b>For all users</b> (saved in SharePoint)</label><label><input type="radio" name="sfScope" value="me"' + (A.scope === 'me' ? ' checked' : '') + '> <b>Only my view</b></label></div>' +
+      '<label style="display:block;margin:0 0 10px"><input type="checkbox" id="sfLock"' + (A.lock ? ' checked' : '') + '> Everyone gets this effect (users cannot change it). Untick to let each user choose their own from 🎨.</label>' +
+      '<div class="btn-row" style="gap:8px;margin-bottom:8px"><button type="button" class="primary" data-sfa="save">💾 Save</button><button type="button" class="secondary" data-sfa="try">👁 Try it on the page</button><button type="button" class="secondary" data-sfa="stop">↩ Stop trying</button></div>' +
+      '<div id="sfMsg" class="text-sm" style="min-height:18px;margin-bottom:8px">' + esc(A.msg) + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px">' + FX.map(([k, t, d, sw]) => '<div data-sfk="' + k + '" style="cursor:pointer;border:2px solid ' + (k === A.sel ? 'var(--primary,#702c8c)' : 'var(--border)') + ';border-radius:12px;padding:10px;background:var(--card)"><div style="background:#f1f5f9;border-radius:8px;padding:16px;display:grid"><div style="height:46px;background:#fff;border-radius:8px;' + sw + '"></div></div><div style="display:flex;justify-content:space-between;margin-top:8px;font-size:13px"><b>' + esc(t) + '</b><span style="font-size:11px;color:#15803d;font-weight:600">' + ((o ? o.fx : 'none') === k ? '✔ everyone' : '') + (mine() === k ? ' ✔ me' : '') + '</span></div><div class="text-sm" style="opacity:.75">' + esc(d) + '</div></div>').join('') + '</div>'; }
+  const say = t => { A.msg = t; const m = document.querySelector('#sfMsg'); if (m) m.textContent = t; };
+  function redraw() { const h = document.querySelector('#adHost'); if (h && typeof window.ADM !== 'undefined') { const k = h.scrollTop; h.innerHTML = html(); h.scrollTop = k; } }
+  function after() { const h = document.querySelector('#adHost'); if (!h || h.dataset.sfh) return; h.dataset.sfh = '1';
+    h.addEventListener('change', e => { if (e.target.name === 'sfScope') A.scope = e.target.value; else if (e.target.id === 'sfLock') A.lock = e.target.checked; });
+    h.addEventListener('click', async e => { const c = e.target.closest('[data-sfk]'); if (c) { A.sel = c.dataset.sfk; redraw(); return; } const b = e.target.closest('[data-sfa]'); if (!b) return; const a = b.dataset.sfa;
+      if (a === 'try') { apply(A.sel); say('Trying “' + (FX.find(x => x[0] === A.sel) || FX[0])[1] + '” — not saved. Press Save to keep it, or Stop trying.'); }
+      else if (a === 'stop') { apply(); say('Back to the saved effect.'); }
+      else if (a === 'reset-me') { try { localStorage.removeItem(KEY()); } catch (x) { } apply(); A.sel = get(); redraw(); say('Your view now follows the setting for everyone.'); }
+      else if (a === 'save') { if (A.scope === 'me') { try { localStorage.setItem(KEY(), A.sel); } catch (x) { } apply(); redraw(); say('✅ Saved for your view only. Other users are not affected.'); }
+        else { say('⏳ Saving…'); try { await push(A.sel, !!A.lock); try { localStorage.removeItem(KEY()); } catch (x) { } apply(); redraw(); say('✅ Saved for all users — each user gets it within 5 minutes or at the next sign-in.'); try { addActivity('auth', 'Section effect (all users) set to ' + A.sel); } catch (x) { } } catch (x) { apply(); say('⚠ Saved on this computer only — SharePoint: ' + x.message); } } } }); }
+  window.SECFX = { set, apply, get, menuHtml, FX, html, after, pull };
 })();
