@@ -517,7 +517,7 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
       const ord = L.o[z.key]; if (ord && ord.length) { const by = new Map(items(z.el).map(el => [el._dk, el])); const done = new Set(); ord.forEach(k => { const el = by.get(k); if (el) { z.el.appendChild(el); done.add(k); } }); items(z.el).forEach(el => { if (!done.has(el._dk)) z.el.appendChild(el); }); }
       z.el.classList.toggle('dlay-on', !!(custom || ed)); z.el.dataset.dz = z.key; z.el.dataset.dc = z.cols;
       items(z.el).forEach(el => { el.classList.toggle('dlay-it', ed); el.draggable = ed; let h = el.querySelector(':scope > .dlay-h'), t = el.querySelector(':scope > .dlay-sz');
-        if (ed) { if (!h) { h = document.createElement('span'); h.className = 'dlay-h'; h.title = 'Drag to resize'; h.draggable = false; el.appendChild(h); t = document.createElement('span'); t.className = 'dlay-sz'; el.appendChild(t); } } else { if (h) h.remove(); if (t) t.remove(); }
+        if (ed) { if (!h) { h = document.createElement('span'); h.className = 'dlay-h'; h.title = 'Drag to resize'; h.draggable = false; el.appendChild(h); t = document.createElement('span'); t.className = 'dlay-sz'; el.appendChild(t); [['e', 'Drag to make it wider / narrower'], ['w', 'Drag left to make it wider / narrower'], ['s', 'Drag to make it taller / shorter']].forEach(a => { const x = document.createElement('span'); x.className = 'dlay-h dlay-ed dlay-ed-' + a[0]; x.dataset.ax = a[0]; x.title = a[1]; x.draggable = false; el.appendChild(x); }); } } else { if (h) h.remove(); if (t) t.remove(); el.querySelectorAll(':scope > .dlay-ed').forEach(x => x.remove()); }
         if (custom || ed) paint(el, z, L); else { el.style.gridColumn = ''; el.style.height = ''; el.classList.remove('dlay-fh'); } }); }); }
 
   const busy = id => !!EDIT[id];
@@ -544,8 +544,9 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
   document.addEventListener('pointerdown', e => { const h = e.target.closest && e.target.closest('.dlay-h'); if (!h) return; e.preventDefault(); e.stopPropagation(); const el = h.parentElement, z = el.parentElement, id = idOf(el); if (!id) return;
     const cols = +z.dataset.dc || 12, gap = parseFloat(getComputedStyle(z).columnGap) || 12, zr = z.getBoundingClientRect(), unit = (zr.width + gap) / cols, r0 = el.getBoundingClientRect(), L = load(id), sk = z.dataset.dz + '|' + el._dk, min = isK(el) ? 2 : 3;
     const s0 = Object.assign({}, L.s[sk] || {}); el.draggable = false; try { h.setPointerCapture(e.pointerId); } catch (x) {}
-    const mv = ev => { const w = Math.max(min, Math.min(cols, Math.round((r0.width + (ev.clientX - e.clientX) + gap) / unit))), hh = Math.max(isK(el) ? 60 : 90, Math.round(r0.height + (ev.clientY - e.clientY)));
-      L.s[sk] = { w, h: Math.abs(ev.clientY - e.clientY) < 6 && !s0.h ? 0 : hh }; if (!L.s[sk].h) delete L.s[sk].h; paint(el, { key: z.dataset.dz, cols }, L); };
+    const ax = h.dataset.ax || '', dxs = ax === 'w' ? -1 : 1;
+    const mv = ev => { const w = ax === 's' ? (s0.w || defSpan(el)) : Math.max(min, Math.min(cols, Math.round((r0.width + dxs * (ev.clientX - e.clientX) + gap) / unit))), hh = ax === 'e' || ax === 'w' ? (s0.h || 0) : Math.max(isK(el) ? 60 : 90, Math.round(r0.height + (ev.clientY - e.clientY)));
+      L.s[sk] = { w, h: ax === 'e' || ax === 'w' ? hh : (Math.abs(ev.clientY - e.clientY) < 6 && !s0.h ? 0 : hh) }; if (!L.s[sk].h) delete L.s[sk].h; paint(el, { key: z.dataset.dz, cols }, L); };
     const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); el.draggable = true; save(id, L); };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }, true);
   document.addEventListener('dblclick', e => { const h = e.target.closest && e.target.closest('.dlay-h'); if (!h) return; e.preventDefault(); e.stopPropagation(); const el = h.parentElement, z = el.parentElement, id = idOf(el); const L = load(id), sk = z.dataset.dz + '|' + el._dk; if (L.s[sk]) { delete L.s[sk].h; save(id, L); } paint(el, { key: z.dataset.dz, cols: +z.dataset.dc || 12 }, L); }, true);
@@ -557,6 +558,7 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
 .sdb-kpis.dlay-on>.sdb-k,.sdb-grid.dlay-on>.sdb-p{min-width:0}
 .sdb-p.dlay-fh{overflow:auto}.sdb-k.dlay-fh{overflow:auto}
 .dlay-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-radius:12px;background:rgba(var(--dvt),.1);border:1px dashed rgba(var(--dvt),.55);font-size:12.5px;position:sticky;top:0;z-index:20;backdrop-filter:blur(4px)}
+.dlay-h.dlay-ed{background:transparent;border-radius:0;z-index:5}.dlay-h.dlay-ed:hover{background:rgba(37,99,235,.35)}.dlay-h.dlay-ed-e{top:10px;bottom:14px;right:-3px;left:auto;width:9px;height:auto;cursor:ew-resize}.dlay-h.dlay-ed-w{top:10px;bottom:14px;left:-3px;right:auto;width:9px;height:auto;cursor:ew-resize}.dlay-h.dlay-ed-s{left:10px;right:36px;bottom:-3px;top:auto;width:auto;height:9px;cursor:ns-resize}
 .dlay-bar span{color:var(--gray-600,#64748b)}.dlay-bar i{font-style:normal;color:var(--dv1);font-weight:800}
 .dlay-bar button{border:1px solid rgba(var(--dvt),.4);background:var(--card,#fff);color:var(--dv1);border-radius:999px;padding:5px 14px;font-weight:700;font-size:12.5px;cursor:pointer}
 .dlay-bar button.ok{background:linear-gradient(120deg,var(--dv1),var(--dv2));color:#fff;border-color:transparent}
@@ -580,4 +582,75 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
       [...P.children].forEach(n => { if (n === k || n === g || !n.classList) return; if (n.classList.contains('pd-cols')) { [...n.children].forEach(c => { c.classList.add('dlay-i'); c.dataset.dspan = '6'; g.appendChild(c); }); n.remove(); } else if (n.classList.contains('pj-sec')) { n.classList.add('dlay-i'); n.dataset.dspan = '12'; g.appendChild(n); } });
       apply('prj', P); } catch (e) { console.error(e); } }
   window.DLAY = { apply, busy, edit, reset, prj };
+})();
+
+/* ============================================================
+   ✥ BLAY — arrange & resize the section blocks (cards) of EVERY page
+   · "✥ Arrange layout" (bottom-left) → drag the ⠿ handle of a block to move it; drag its right edge, left edge, bottom edge or a corner to
+     make it wider / narrower (left ⇄ right) and taller / shorter (up ⇄ down); two narrower blocks sit side by side
+   · ↺ Reset brings the standard layout back · kept per page on this device · blocks are recognised by id / title
+   ============================================================ */
+(function () {
+  'use strict';
+  const GAP = 12, LSK = () => (typeof LS_BASE !== 'undefined' ? LS_BASE : 'orbit') + '_blay_v1';
+  let ED = '', drag = null;
+  const load = () => { try { return JSON.parse(localStorage.getItem(LSK()) || '{}') || {}; } catch (e) { return {}; } };
+  const save = o => { try { localStorage.setItem(LSK(), JSON.stringify(o)); } catch (e) { } };
+  const view = () => document.querySelector('.view.active');
+  const skip = c => c.parentElement.closest('.card') || c.closest('.dst-ov,.dst-bg,.sdb-host,[data-dlr],[role=dialog],#orbAlert,.modal,[class*="-ov"]:not(.view)');
+  function groups(v) { const m = new Map(); [...v.querySelectorAll('.card')].forEach(c => { if (skip(c)) return; if (!m.has(c.parentElement)) m.set(c.parentElement, []); m.get(c.parentElement).push(c); }); let i = 0; const out = []; m.forEach((cs, p) => { const seen = {}; cs.forEach(c => { let k = c.id ? '#' + c.id : 't:' + ((c.querySelector(':scope > .card-header .card-title, :scope .card-title') || {}).textContent || '').trim().slice(0, 50); seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += '~' + seen[k]; c._bk = k; }); out.push({ p, cs, key: p.id ? '#' + p.id : 'p' + (i++) }); }); return out; }
+  const setS = (el, k, v) => { if (el.style[k] !== v) el.style[k] = v; };
+  function paint(c, s) { const w = s && s.w ? Math.min(100, Math.max(15, s.w)) : 0;
+    if (w && w < 100) { setS(c, 'width', 'calc(' + w + '% - ' + (GAP * (1 - w / 100)).toFixed(2) + 'px)'); setS(c, 'flex', '0 0 auto'); } else { setS(c, 'width', ''); setS(c, 'flex', ''); }
+    setS(c, 'marginLeft', s && s.a === 'r' && w && w < 100 ? 'auto' : '');
+    if (s && s.h) { setS(c, 'height', s.h + 'px'); setS(c, 'overflowY', 'auto'); } else { setS(c, 'height', ''); setS(c, 'overflowY', ''); } }
+  function reorder(cs, want) { const cur = cs.slice(), by = new Map(cs.map(c => [c._bk, c])), des = []; (want || []).forEach(k => { if (by.has(k)) { des.push(by.get(k)); by.delete(k); } }); cs.forEach(c => { if (by.has(c._bk)) des.push(c); });
+    if (des.every((c, i) => c === cur[i])) return; const ph = cur.map(c => { const n = document.createComment('b'); c.before(n); return n; }); cur.forEach(c => c.remove()); ph.forEach((n, i) => { n.replaceWith(des[i]); }); }
+  function apply() { const v = view(); if (!v) return; const L = (load()[v.id]) || { o: {}, s: {} }, ed = ED === v.id;
+    groups(v).forEach(g => { const any = g.cs.some(c => L.s && L.s[g.key + '|' + c._bk]) || (L.o && (L.o[g.key] || []).length);
+      if (L.o && L.o[g.key]) { reorder(g.cs, L.o[g.key]); g.cs = [...g.p.children].filter(c => g.cs.includes(c)); }
+      g.p.classList.toggle('blay-flex', !!(any || ed));
+      g.cs.forEach(c => { c.classList.toggle('blay-it', ed); c.dataset.bk = g.key; let h = c.querySelector(':scope > .blay-mv');
+        if (ed && !h) { c.insertAdjacentHTML('beforeend', '<span class="blay-mv" title="Drag to move this block">⠿ move</span><span class="blay-h blay-e" data-ax="e"></span><span class="blay-h blay-w" data-ax="w"></span><span class="blay-h blay-s" data-ax="s"></span><span class="blay-h blay-c" data-ax="se"></span><span class="blay-h blay-cw" data-ax="sw"></span>'); }
+        if (!ed && h) c.querySelectorAll(':scope > .blay-mv,:scope > .blay-h').forEach(x => x.remove());
+        paint(c, L.s && L.s[g.key + '|' + c._bk]); }); });
+    bar(); }
+  function bar() { const v = view(); let b = document.querySelector('#blayBar'); if (!b) { b = document.createElement('div'); b.id = 'blayBar'; b.dataset.nohc = '1'; document.body.appendChild(b); }
+    const ed = v && ED === v.id; const html = ed ? '<b>✥ Arrange layout</b><span>drag ⠿ to move · drag an edge (← → ↑ ↓) or corner to resize</span><button type="button" data-blay="reset">↺ Reset</button><button type="button" class="ok" data-blay="done">✔ Done</button>' : '<button type="button" data-blay="edit" title="Move and resize the blocks of this page">✥ Arrange layout</button>';
+    if (b._h !== html) { b.innerHTML = html; b._h = html; } b.classList.toggle('on', !!ed); b.style.display = v && v.id !== 'view-home' && document.querySelector('#appShell.visible,#appShell[style*="flex"]') ? '' : 'none'; }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-blay]'); if (!b) return; const v = view(); if (!v) return; const a = b.dataset.blay;
+    if (a === 'edit') { ED = v.id; apply(); } else if (a === 'done') { ED = ''; apply(); } else if (a === 'reset') { if (!confirm('Bring the standard layout of this page back?')) return; const all = load(); delete all[v.id]; save(all); groups(v).forEach(g => { g.cs.forEach(c => { ['width', 'flex', 'marginLeft', 'height', 'overflowY'].forEach(k => setS(c, k, '')); }); g.p.classList.remove('blay-flex'); }); ED = ''; apply(); } });
+  /* ---- move ---- */
+  document.addEventListener('pointerdown', e => { const m = e.target.closest && e.target.closest('.blay-mv'); if (m) m.parentElement.draggable = true; }, true);
+  document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.blay-it'); if (!c || !c.draggable) return; drag = c; c.classList.add('blay-drag'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c._bk || ''); } catch (x) { } });
+  document.addEventListener('dragover', e => { if (!drag) return; const t = e.target.closest && e.target.closest('.blay-it'); if (!t || t === drag || t.parentElement !== drag.parentElement) return; e.preventDefault(); const r = t.getBoundingClientRect(), d = drag.getBoundingClientRect(), same = Math.abs((r.top + r.height / 2) - (d.top + d.height / 2)) < Math.max(r.height, d.height) / 2, after = same ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2; const ref = after ? t.nextSibling : t; if (ref !== drag && ref !== drag.nextSibling) t.parentElement.insertBefore(drag, ref); });
+  document.addEventListener('drop', e => { if (drag) e.preventDefault(); });
+  document.addEventListener('dragend', () => { if (!drag) return; const c = drag; drag = null; c.classList.remove('blay-drag'); c.draggable = false; const v = view(); if (!v) return; const all = load(), L = all[v.id] = all[v.id] || { o: {}, s: {} }; const g = groups(v).find(x => x.p === c.parentElement); if (g) { L.o[g.key] = g.cs.map(x => x._bk); save(all); } });
+  document.addEventListener('pointerup', () => { document.querySelectorAll('.blay-it[draggable=true]').forEach(c => { if (!drag) c.draggable = false; }); }, true);
+  /* ---- resize: right / left edge = width, bottom = height, corners = both ---- */
+  document.addEventListener('pointerdown', e => { const h = e.target.closest && e.target.closest('.blay-h'); if (!h) return; e.preventDefault(); e.stopPropagation(); const c = h.parentElement, v = view(), ax = h.dataset.ax; if (!v || !c._bk) return;
+    const P = c.parentElement, pw = P.getBoundingClientRect().width, r0 = c.getBoundingClientRect(), all = load(), L = all[v.id] = all[v.id] || { o: {}, s: {} }, key = c.dataset.bk + '|' + c._bk, s0 = Object.assign({}, L.s[key] || {}); const g = groups(v).find(x => x.p === P); if (g) L.o[c.dataset.bk] = L.o[c.dataset.bk] || g.cs.map(x => x._bk);
+    c.draggable = false; try { h.setPointerCapture(e.pointerId); } catch (x) { }
+    const mv = ev => { const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY, s = Object.assign({}, s0);
+      if (ax.includes('e') || ax.includes('w')) { const nw = ax.includes('e') ? r0.width + dx : r0.width - dx; s.w = Math.max(15, Math.min(100, Math.round(nw / pw * 100 / 5) * 5)); s.a = ax.includes('w') ? 'r' : 'l'; }
+      if (ax.includes('s')) s.h = Math.max(60, Math.round(r0.height + dy));
+      L.s[key] = s; P.classList.add('blay-flex'); paint(c, s); };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(all); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }, true);
+  document.addEventListener('dblclick', e => { const h = e.target.closest && e.target.closest('.blay-h'); if (!h) return; e.preventDefault(); const c = h.parentElement, v = view(), all = load(), L = (all[v.id] || {}).s; if (!L) return; const k = c.dataset.bk + '|' + c._bk; if (L[k]) { if (h.dataset.ax.includes('s')) delete L[k].h; else { delete L[k].w; delete L[k].a; } save(all); apply(); } }, true);
+  /* ---- re-apply when a page opens ---- */
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-item,[data-view],.dst-card,.hm-tile')) { ED = ''; [250, 1200, 3000].forEach(t => setTimeout(apply, t)); } }, true);
+  window.addEventListener('load', () => { setTimeout(apply, 1500); setInterval(bar, 2000); });
+  window.BLAY = { apply, edit: () => { const v = view(); if (v) { ED = v.id; apply(); } } };
+  const st = document.createElement('style'); st.id = 'blayCss'; st.textContent = `
+#blayBar{position:fixed;left:14px;bottom:14px;z-index:2147483000;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+#blayBar:not(.on) button{background:var(--card,#fff);border:1px dashed var(--gray-400,#94a3b8);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;opacity:.75;box-shadow:0 2px 8px rgba(0,0,0,.12)}#blayBar:not(.on) button:hover{opacity:1}
+#blayBar.on{background:var(--card,#fff);border:2px solid #2563eb;border-radius:12px;padding:8px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}#blayBar.on span{color:var(--gray-600,#64748b)}#blayBar.on .ok{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:5px 12px}
+.blay-flex{display:flex!important;flex-wrap:wrap;gap:${GAP}px;align-items:flex-start}.blay-flex>*:not(.card){flex:0 0 100%;min-width:0}.blay-flex>.card{margin-top:0;margin-bottom:0;box-sizing:border-box;min-width:0}.blay-flex>.card:not([style*="width"]){flex:0 0 100%}
+.blay-it{position:relative;outline:2px dashed #3b82f6;outline-offset:-2px}.blay-drag{opacity:.45}
+.blay-mv{position:absolute;top:4px;left:4px;z-index:1001;background:#2563eb;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:grab;user-select:none}
+.blay-h{position:absolute;z-index:1000;background:rgba(37,99,235,.0)}.blay-h:hover{background:rgba(37,99,235,.35)}
+.blay-e{top:12px;bottom:12px;right:-3px;width:9px;cursor:ew-resize}.blay-w{top:12px;bottom:12px;left:-3px;width:9px;cursor:ew-resize}.blay-s{left:12px;right:12px;bottom:-3px;height:9px;cursor:ns-resize}
+.blay-c,.blay-cw{bottom:-3px;width:16px;height:16px;background:#2563eb!important;border-radius:3px}.blay-c{right:-3px;cursor:nwse-resize}.blay-cw{left:-3px;cursor:nesw-resize}`;
+  document.head.appendChild(st);
 })();
