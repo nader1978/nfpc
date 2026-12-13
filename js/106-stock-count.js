@@ -475,5 +475,7 @@
     const kp = (t, v, c) => `<div><span>${t}</span><b style="${c ? 'color:' + c : ''}">${v}</b></div>`;
     return `<div class="stc-k" style="grid-template-columns:repeat(4,minmax(0,1fr))">${kp('Stock balance (pcs)', fmt(tot), tot < 0 ? '#b91c1c' : '#059669')}${kp('Pallets', upp ? fmt(tot / upp) : '—')}${kp('Rack / batch lines', rows.length)}${kp('Last movement', last ? dmy(last) : '—')}</div>` + tbl(['Rack', 'Batch', 'Expiry', '#Balance (pcs)', '#Pallets'], rows.map(o => `<tr><td><b>${esc(o.rk) || '—'}</b></td><td>${esc(o.b)}</td><td>${dmy(o.exp)}</td><td class="n" style="font-weight:700;color:${o.q < 0 ? '#b91c1c' : ''}">${fmt(o.q)}</td><td class="n">${upp ? fmt(o.q / upp) : ''}</td></tr>`), 'No stock in the ledger for this item.');
   }
+  window.STCPOST = { post: ledgerPost };
+  document.addEventListener('orbit-ledger-changed', () => { if (S.tab === 'cap') { CP.rows = null; capLoad(true); } });
   mount(); window.STC = { S, load, render, compare, itemHist, itemCode, itemCard };
 })();
