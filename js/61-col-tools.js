@@ -10,7 +10,7 @@
   const toast = (m, t) => { try { sectionToast(m, t); } catch (e) {} };
   const lab = c => String(c.dataset.hl || c.textContent).replace(/\s+/g, ' ').trim();
   const st = document.createElement('style');
-  st.textContent = '.ct-rz{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:3;user-select:none}.ct-rz:hover,.ct-rz.on{background:rgba(59,130,246,.55)}'
+  st.textContent = '.ct-rz{position:absolute;top:0;right:0;width:8px;height:100%;cursor:col-resize;z-index:3;user-select:none}.ct-rz:hover,.ct-rz.on{background:rgba(59,130,246,.55)}'
     + 'table.ct-fixed{table-layout:fixed}table.ct-fixed.rn-on tr::before{width:42px;min-width:42px!important;max-width:42px}table.ct-fixed tbody td{overflow:hidden;text-overflow:ellipsis}table.ct-fixed th{white-space:normal!important;overflow-wrap:anywhere}'
     + 'table.ct-fixed td input,table.ct-fixed td select,table.ct-fixed td textarea,table.ct-fixed td .combo,table.ct-fixed td .mcombo{max-width:100%;min-width:0!important;box-sizing:border-box}'
     + 'body.ct-drag,body.ct-drag *{cursor:grabbing!important;user-select:none!important}body.ct-rsz,body.ct-rsz *{cursor:col-resize!important;user-select:none!important}'
