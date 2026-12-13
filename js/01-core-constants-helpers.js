@@ -613,7 +613,7 @@ window.ORBFR = (function () {
   function apply(t) { const st = t.__frs; if (!st) return; const rows = rowsOf(t); let shown = 0; const act = st.rows.some(r => r.f);
     rows.forEach(tr => { let ok = true; if (act && !tr.querySelector('td[colspan]')) { for (const r of st.rows) { if (!r.f) continue; const c = tr.cells[+r.f]; if (!window.ORBFR.pass(r, txt(c))) { ok = false; break; } } }
       const want = ok ? '' : 'none'; if (tr.style.display !== want) tr.style.display = want; if (ok) shown++; });
-    t.__frShown = shown; t.__frRows = rows.length; const h = t.__frHost; if (h) { const s = h.querySelector('[data-fr=sum]'); if (s) { const n = window.ORBFR.active(st); s.textContent = n ? n + ' filter(s) active · ' + shown + ' of ' + rows.length + ' row(s)' : ''; } } }
+    t.__frShown = shown; t.__frRows = rows.length; try { document.dispatchEvent(new CustomEvent('orbfr-applied', { detail: { table: t } })); } catch (e) { } const h = t.__frHost; if (h) { const s = h.querySelector('[data-fr=sum]'); if (s) { const n = window.ORBFR.active(st); s.textContent = n ? n + ' filter(s) active · ' + shown + ' of ' + rows.length + ' row(s)' : ''; } } }
   function enhance(t) {
     if (t.hasAttribute('data-nofilter') || t.id === 'inlineEditTable' || t.closest('[data-orbfr-own],.wo-exp,#wmvMiss,.orbfr,#orbAlert,.cal,.calendar')) return;
     const hs = heads(t); if (!hs || hs.length < 2) return; const rows = rowsOf(t); if (rows.length < MINROWS && !(t.__frs && window.ORBFR.active(t.__frs))) return;
@@ -627,5 +627,6 @@ window.ORBFR = (function () {
   let q = 0; const scan = () => { q = 0; document.querySelectorAll('table').forEach(t => { try { enhance(t); } catch (e) { } }); };
   const kick = () => { if (!q) q = setTimeout(scan, 400); };
   const start = () => { new MutationObserver(ms => { if (ms.some(m => ![...m.addedNodes].every(n => n.nodeType === 1 && (n.classList.contains('orbfr') || n.classList.contains('orb-cr'))))) kick(); }).observe(document.body, { childList: true, subtree: true }); kick(); };
+  window.ORBFR.scan = scan;
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
