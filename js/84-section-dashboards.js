@@ -643,10 +643,8 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
   window.addEventListener('load', () => { setTimeout(apply, 1500); setInterval(bar, 2000); });
   window.BLAY = { apply, edit: () => { const v = view(); if (v) { ED = v.id; apply(); } } };
   const st = document.createElement('style'); st.id = 'blayCss'; st.textContent = `
-/* column resizers / column dragging are LOCKED until ✥ Arrange layout is switched on (pop-up windows keep theirs) */
-body:not(.blay-on) .orb-cr,body:not(.blay-on) .ct-rz,body:not(.blay-on) .sdb-cr{display:none!important}
-body:not(.blay-on) .dst-ov .orb-cr,body:not(.blay-on) .dst-ov .ct-rz,body:not(.blay-on) .dst-bg .orb-cr,body:not(.blay-on) .dst-bg .ct-rz,body:not(.blay-on) [role=dialog] .orb-cr,body:not(.blay-on) [role=dialog] .ct-rz,body:not(.blay-on) .sdb-host .sdb-cr{display:block!important}
-
+/* column resize handles are ALWAYS available (hover a header edge); only block moving / resizing needs ✥ Layout */
+.orb-th:hover>.orb-cr,th:hover>.ct-rz{background:rgba(37,99,235,.35)}.orb-cr,.ct-rz{border-right:2px solid rgba(100,116,139,.35)}
 #blayBar{display:inline-flex;gap:6px;align-items:center;margin-right:6px}
 #blayBar button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:10px;padding:7px 11px;font-size:13px;cursor:pointer;font-weight:600}#blayBar button:hover{background:rgba(255,255,255,.25)}
 #blayBar.on button.ok{background:#2563eb;border-color:#2563eb;color:#fff}
