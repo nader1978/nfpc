@@ -606,7 +606,7 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
     if (s && s.h) { setS(c, 'height', s.h + 'px'); setS(c, 'overflowY', 'auto'); } else { setS(c, 'height', ''); setS(c, 'overflowY', ''); } }
   function reorder(cs, want) { const cur = cs.slice(), by = new Map(cs.map(c => [c._bk, c])), des = []; (want || []).forEach(k => { if (by.has(k)) { des.push(by.get(k)); by.delete(k); } }); cs.forEach(c => { if (by.has(c._bk)) des.push(c); });
     if (des.every((c, i) => c === cur[i])) return; const ph = cur.map(c => { const n = document.createComment('b'); c.before(n); return n; }); cur.forEach(c => c.remove()); ph.forEach((n, i) => { n.replaceWith(des[i]); }); }
-  function apply() { const v = view(); if (!v) return; const L = (load()[v.id]) || { o: {}, s: {} }, ed = ED === v.id;
+  function apply() { document.body.classList.toggle('blay-on', !!ED && !!view() && ED === view().id); const v = view(); if (!v) return; const L = (load()[v.id]) || { o: {}, s: {} }, ed = ED === v.id;
     groups(v).forEach(g => { const any = g.cs.some(c => L.s && L.s[g.key + '|' + c._bk]) || (L.o && (L.o[g.key] || []).length);
       if (L.o && L.o[g.key]) { reorder(g.cs, L.o[g.key]); g.cs = [...g.p.children].filter(c => g.cs.includes(c)); }
       g.p.classList.toggle('blay-flex', !!(any || ed));
@@ -616,7 +616,7 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
         paint(c, L.s && L.s[g.key + '|' + c._bk]); }); });
     bar(); }
   function bar() { const v = view(); let b = document.querySelector('#blayBar'); if (!b) { b = document.createElement('div'); b.id = 'blayBar'; b.dataset.nohc = '1'; document.body.appendChild(b); }
-    const ed = v && ED === v.id; const html = ed ? '<b>✥ Arrange layout</b><span>drag ⠿ to move · drag an edge (← → ↑ ↓) or corner to resize</span><button type="button" data-blay="reset">↺ Reset</button><button type="button" class="ok" data-blay="done">✔ Done</button>' : '<button type="button" data-blay="edit" title="Move and resize the blocks of this page">✥ Arrange layout</button>';
+    const ed = v && ED === v.id; const html = ed ? '<b>✥ Arrange layout</b><span>drag ⠿ to move · drag an edge (← → ↑ ↓) or corner to resize · table columns: drag a header edge / header</span><button type="button" data-blay="reset">↺ Reset</button><button type="button" class="ok" data-blay="done">✔ Done</button>' : '<button type="button" data-blay="edit" title="Move and resize the blocks of this page">✥ Arrange layout</button>';
     if (b._h !== html) { b.innerHTML = html; b._h = html; } b.classList.toggle('on', !!ed); b.style.display = v && v.id !== 'view-home' && document.querySelector('#appShell.visible,#appShell[style*="flex"]') ? '' : 'none'; }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-blay]'); if (!b) return; const v = view(); if (!v) return; const a = b.dataset.blay;
     if (a === 'edit') { ED = v.id; apply(); } else if (a === 'done') { ED = ''; apply(); } else if (a === 'reset') { if (!confirm('Bring the standard layout of this page back?')) return; const all = load(); delete all[v.id]; save(all); groups(v).forEach(g => { g.cs.forEach(c => { ['width', 'flex', 'marginLeft', 'height', 'overflowY'].forEach(k => setS(c, k, '')); }); g.p.classList.remove('blay-flex'); }); ED = ''; apply(); } });
@@ -639,10 +639,14 @@ body.ds-elegant .ds-k.ds-k small.sdb-pill,body.ds-elegant .ds-k.ds-k small{opaci
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }, true);
   document.addEventListener('dblclick', e => { const h = e.target.closest && e.target.closest('.blay-h'); if (!h) return; e.preventDefault(); const c = h.parentElement, v = view(), all = load(), L = (all[v.id] || {}).s; if (!L) return; const k = c.dataset.bk + '|' + c._bk; if (L[k]) { if (h.dataset.ax.includes('s')) delete L[k].h; else { delete L[k].w; delete L[k].a; } save(all); apply(); } }, true);
   /* ---- re-apply when a page opens ---- */
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-item,[data-view],.dst-card,.hm-tile')) { ED = ''; [250, 1200, 3000].forEach(t => setTimeout(apply, t)); } }, true);
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-item,[data-view],.dst-card,.hm-tile')) { ED = ''; document.body.classList.remove('blay-on'); [250, 1200, 3000].forEach(t => setTimeout(apply, t)); } }, true);
   window.addEventListener('load', () => { setTimeout(apply, 1500); setInterval(bar, 2000); });
   window.BLAY = { apply, edit: () => { const v = view(); if (v) { ED = v.id; apply(); } } };
   const st = document.createElement('style'); st.id = 'blayCss'; st.textContent = `
+/* column resizers / column dragging are LOCKED until ✥ Arrange layout is switched on (pop-up windows keep theirs) */
+body:not(.blay-on) .orb-cr,body:not(.blay-on) .ct-rz,body:not(.blay-on) .sdb-cr{display:none!important}
+body:not(.blay-on) .dst-ov .orb-cr,body:not(.blay-on) .dst-ov .ct-rz,body:not(.blay-on) .dst-bg .orb-cr,body:not(.blay-on) .dst-bg .ct-rz,body:not(.blay-on) [role=dialog] .orb-cr,body:not(.blay-on) [role=dialog] .ct-rz,body:not(.blay-on) .sdb-host .sdb-cr{display:block!important}
+
 #blayBar{position:fixed;left:14px;bottom:14px;z-index:2147483000;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px}
 #blayBar:not(.on) button{background:var(--card,#fff);border:1px dashed var(--gray-400,#94a3b8);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;opacity:.75;box-shadow:0 2px 8px rgba(0,0,0,.12)}#blayBar:not(.on) button:hover{opacity:1}
 #blayBar.on{background:var(--card,#fff);border:2px solid #2563eb;border-radius:12px;padding:8px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}#blayBar.on span{color:var(--gray-600,#64748b)}#blayBar.on .ok{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:5px 12px}

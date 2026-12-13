@@ -112,7 +112,8 @@
 
   /* ---------- re-arrange by dragging a heading ---------- */
   document.addEventListener('mousedown', e => {
-    if (e.button) return; const th = e.target.closest && e.target.closest('th'); if (!th || e.target.closest('.ct-rz,input,select,textarea,button,a,label,.combo,.mcombo,[contenteditable]')) return;
+    if (e.button) return; if (!document.body.classList.contains('blay-on') && !(e.target.closest && e.target.closest('.dst-ov,.dst-bg,.sdb-host,[role=dialog],.modal,#orbAlert'))) return;   /* column dragging is locked until ✥ Arrange layout is on */
+    const th = e.target.closest && e.target.closest('th'); if (!th || e.target.closest('.ct-rz,input,select,textarea,button,a,label,.combo,.mcombo,[contenteditable]')) return;
     const t = th.closest('table'), hr = t && head(t); if (!hr || th.parentElement !== hr || t.closest(SKIP) || noReorder(t)) return;
     const L0 = [...hr.cells].map(lab); if (!movable(L0, th.cellIndex)) return;
     const x0 = e.clientX, y0 = e.clientY; let on = false, ind = null, gh = null, drop = null;
