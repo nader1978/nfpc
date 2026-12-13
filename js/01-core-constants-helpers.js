@@ -584,7 +584,7 @@ window.ORBFR = (function () {
   function dl(o, k) { if (!o.vals || !k) return ''; let a = []; try { a = o.vals(k) || []; } catch (e) { } const seen = new Set(), out = []; for (const x of a) { const v = x == null ? '' : String(x).trim(); if (v && !seen.has(v)) { seen.add(v); out.push(v); } } out.sort((p, q) => p.localeCompare(q, undefined, { numeric: true, sensitivity: 'base' })); return out.slice(0, 400).map(v => '<option value="' + esc(v) + '">').join(''); }
   function draw(host, o) { const st = o.st; st.rows = st.rows || [];
     host.innerHTML = '<div class="orbfr-h"><b>🔎 Filter Results</b><button type="button" class="secondary small" data-fr="add">➕ Add filter</button><button type="button" class="ghost small" data-fr="clr">↺ Clear all</button><span class="sp"></span><span class="text-sm" data-fr="sum"></span></div>' +
-      (st.rows.length ? st.rows.map((r, i) => `<div class="orbfr-r" data-i="${i}"><select data-fr="f">${o.cols.map(c => `<option value="${esc(c.k)}"${c.k === r.f ? ' selected' : ''}>${esc(c.h)}</option>`).join('')}</select><select data-fr="op">${OPS.map(p => `<option value="${p[0]}"${p[0] === r.op ? ' selected' : ''}>${p[1]}</option>`).join('')}</select><input data-fr="v" list="orbfr-dl-${esc(o.id)}-${i}" autocomplete="off" value="${esc(r.v)}" placeholder="${o.vals ? 'type or pick a value' : 'value'}"${NOVAL[r.op] ? ' disabled style="opacity:.4"' : ''}><datalist id="orbfr-dl-${esc(o.id)}-${i}">${dl(o, r.f)}</datalist><button type="button" class="ghost small" data-fr="del" title="Remove this filter">✕</button></div>`).join('') : '<div class="orbfr-e">No filters applied — showing all rows.</div>');
+      (st.rows.length ? st.rows.map((r, i) => `<div class="orbfr-r" data-i="${i}"><select data-fr="f">${o.cols.map(c => `<option value="${esc(c.k)}"${c.k === r.f ? ' selected' : ''}>${esc(c.h)}</option>`).join('')}</select><select data-fr="op">${OPS.map(p => `<option value="${p[0]}"${p[0] === r.op ? ' selected' : ''}>${p[1]}</option>`).join('')}</select><input data-fr="v" list="orbfr-dl-${esc(o.id)}-${i}" autocomplete="off" value="${esc(r.v)}" placeholder="${o.vals ? 'type or pick a value' : 'value'}"${NOVAL[r.op] ? ' disabled style="opacity:.4"' : ''}><datalist id="orbfr-dl-${esc(o.id)}-${i}">${dl(o, r.f)}</datalist><button type="button" class="ghost small" data-fr="del" title="Remove this filter">✕</button></div>`).join('') : (o.compact ? '' : '<div class="orbfr-e">No filters applied — showing all rows.</div>'));
     sum(host, o); }
   function sum(host, o) { const s = host.querySelector('[data-fr=sum]'); if (!s) return; const n = active(o.st), x = o.info ? o.info() : ''; s.textContent = (n ? n + ' filter(s) active' : '') + (n && x ? ' · ' : '') + (x || ''); }
   function mount(host, o) { if (!host) return; styles(); host.classList.add('orbfr'); o.st = o.st || { rows: [] }; host._fro = o; draw(host, o);
@@ -596,5 +596,36 @@ window.ORBFR = (function () {
       else if (a === 'clr') { st.rows = []; draw(host, o2); ch(); } else if (a === 'del') { st.rows.splice(+b.closest('.orbfr-r').dataset.i, 1); draw(host, o2); ch(); } });
     host.addEventListener('change', e => { const t = e.target, row = t.closest('.orbfr-r'); if (!row) return; const o2 = host._fro, r = o2.st.rows[+row.dataset.i]; if (!r) return; if (t.dataset.fr === 'f') { r.f = t.value; r.v = ''; draw(host, o2); } else if (t.dataset.fr === 'op') { r.op = t.value; draw(host, o2); } else return; ch(); });
     host.addEventListener('input', e => { const t = e.target; if (t.dataset.fr !== 'v') return; const row = t.closest('.orbfr-r'), o2 = host._fro, r = o2.st.rows[+row.dataset.i]; if (!r) return; r.v = t.value; foc = { id: o2.id, i: +row.dataset.i, p: t.selectionStart }; clearTimeout(host._frt); host._frt = setTimeout(ch, 160); }); }
-  return { mount, test, active, pass, OPS };
+  return { mount, test, active, pass, OPS, num };
+})();
+
+
+/* ============ ORBFR.auto — a "🔎 Filter Results" panel on EVERY table / list (➕ Add filter · ↺ Clear all) ============
+   Works on the rows already on screen: choose a column, a condition and a value (suggestions come from the column). Tables that have their own
+   Filter Results panel (3D Expiry list, Missing location) or fewer than 6 rows are left alone; add data-nofilter to a table to exclude it. */
+(function () {
+  'use strict';
+  const STATE = {}, MINROWS = 6;
+  const txt = c => String(c ? c.textContent : '').replace(/\s+/g, ' ').trim();
+  const sig = (t, hs) => (t.id || '') + '|' + hs.map(h => h.h).join('~').slice(0, 160);
+  function heads(t) { const hr = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : null; if (!hr) return null; const out = []; [...hr.cells].forEach((c, i) => { if (c.colSpan > 1) return; const h = txt(c).replace(/[▲▼↑↓⇅]/g, '').trim(); if (h && !c.querySelector('input[type=checkbox]') || (h && h.length > 1)) out.push({ k: String(i), i, h }); }); return out; }
+  const rowsOf = t => [...(t.tBodies[0] ? t.tBodies[0].rows : [])];
+  function apply(t) { const st = t.__frs; if (!st) return; const rows = rowsOf(t); let shown = 0; const act = st.rows.some(r => r.f);
+    rows.forEach(tr => { let ok = true; if (act && !tr.querySelector('td[colspan]')) { for (const r of st.rows) { if (!r.f) continue; const c = tr.cells[+r.f]; if (!window.ORBFR.pass(r, txt(c))) { ok = false; break; } } }
+      const want = ok ? '' : 'none'; if (tr.style.display !== want) tr.style.display = want; if (ok) shown++; });
+    t.__frShown = shown; t.__frRows = rows.length; const h = t.__frHost; if (h) { const s = h.querySelector('[data-fr=sum]'); if (s) { const n = window.ORBFR.active(st); s.textContent = n ? n + ' filter(s) active · ' + shown + ' of ' + rows.length + ' row(s)' : ''; } } }
+  function enhance(t) {
+    if (t.hasAttribute('data-nofilter') || t.id === 'inlineEditTable' || t.closest('[data-orbfr-own],.wo-exp,#wmvMiss,.orbfr,#orbAlert,.cal,.calendar')) return;
+    const hs = heads(t); if (!hs || hs.length < 2) return; const rows = rowsOf(t); if (rows.length < MINROWS && !(t.__frs && window.ORBFR.active(t.__frs))) return;
+    const wrap = t.parentElement && t.parentElement.children.length === 1 && t.parentElement !== document.body ? t.parentElement : t, k = sig(t, hs);
+    let host = null; for (let e = wrap.previousElementSibling, i = 0; e && i < 4; e = e.previousElementSibling, i++) if (e.classList.contains('orbfr') && e.dataset.auto) { host = e; break; }
+    if (host) { if (host.dataset.k === k) { t.__frHost = host; if (!t.__frs) t.__frs = STATE[k] || (STATE[k] = { rows: [] }); if (t.__frN !== rows.length || t.__frL !== rows[0]) { t.__frN = rows.length; t.__frL = rows[0]; apply(t); } return; } host.remove(); host = null; }
+    const st = t.__frs = STATE[k] || (STATE[k] = { rows: [] }); host = document.createElement('div'); host.dataset.auto = '1'; host.dataset.k = k; host.dataset.nohc = '1'; { let at = wrap; const pv = wrap.previousElementSibling; if (pv && pv.classList.contains('tbl-expand-bar')) at = pv; wrap.parentElement.insertBefore(host, at); } t.__frHost = host;
+    window.ORBFR.mount(host, { id: 'auto' + k.length + k.slice(0, 20), cols: hs.map(x => ({ k: x.k, h: x.h })), st, compact: true, onChange: () => apply(t),
+      vals: kk => rowsOf(t).map(tr => txt(tr.cells[+kk])).filter(Boolean) });
+    host.style.padding = '6px 10px'; t.__frN = rows.length; t.__frL = rows[0]; apply(t); }
+  let q = 0; const scan = () => { q = 0; document.querySelectorAll('table').forEach(t => { try { enhance(t); } catch (e) { } }); };
+  const kick = () => { if (!q) q = setTimeout(scan, 400); };
+  const start = () => { new MutationObserver(ms => { if (ms.some(m => ![...m.addedNodes].every(n => n.nodeType === 1 && (n.classList.contains('orbfr') || n.classList.contains('orb-cr'))))) kick(); }).observe(document.body, { childList: true, subtree: true }); kick(); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
