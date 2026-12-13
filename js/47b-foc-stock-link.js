@@ -79,7 +79,7 @@
     finally { FCL.busy = 0; try { fcWrite(); fcKpis(); } catch (e) {} strip(); } }
   const say = t => { const e = Q('#fcStock'); if (e) e.textContent = t; };
   /* legacy vouchers (released before this link existed) — deduct on demand */
-  async function deductNow() { const v = fc.cur; if (!v || !fc.list.some(x => x.id === v.id)) return bad('Save the voucher first.'); if (fcDirty()) return bad('Save your changes first.'); if (v.posted) return;
+  async function deductNow() { const v = fc.cur; if (!v || !fc.list.some(x => x.id === v.id)) return bad('Save the voucher first.'); if (fcDirty()) return bad('Save your changes first.'); if (v.posted) return; if (window.FOCAP && !FOCAP.ok(v) && !(typeof isAdmin === 'function' && isAdmin())) return bad('The stock cannot be deducted before the line manager approves the voucher (✅ Line-manager approval).');
     if (!WM() && !(await ready())) return bad('The stock balances could not be read.'); const prev = v.status; v.status = 'Draft'; const ok = release(v, 'Draft'); v.status = prev; if (!ok) return; pending[v.id].prev = prev; await post(v); }
   /* ---------- status strip + locking ---------- */
   function strip() { const v = window.fc && fc.cur, e = Q('#fcStock'); if (!e || !v) return; const P = v.posted, locked = isPosted(v), w = WM(), ex = fc.list.some(x => x.id === v.id);
