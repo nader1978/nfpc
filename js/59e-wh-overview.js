@@ -155,11 +155,12 @@
     ['cap', 'Capacity (plt)', s => s.cap || 0, 1], ['pal', 'Pallets', s => Math.round((s.pal || 0) * 100) / 100, 1], ['over', 'Over by (plt)', s => Math.round(((s.pal || 0) - (s.cap || 0)) * 100) / 100, 1], ['skus', 'SKUs in the position', s => [...new Set((s.lines || []).map(l => l.sku))].join(', ')]];
   /* ---------- double-click a position: every ledger movement that leads to its pallet count ---------- */
   const hn = v => { v = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(v) ? 0 : v; };
-  async function posHist(c) { if (!c) return; let A = []; try { if (window.WMVX) { if (!(WMVX.S.hist && WMVX.S.hist.all)) await WMVX.load(false); A = (WMVX.S.hist && WMVX.S.hist.all) || []; } } catch (e) { }
-    const lanes = new Set([...(c.lines || []).map(l => String(l.lane || '').toUpperCase()), String(c.rack || '').toUpperCase()].filter(Boolean)), one = !!c.l3p, H = (window.WMVX && WMVX.S.hist) || null, adm = typeof isAdmin === 'function' && isAdmin();
+  /* the ledger movements of a position + the suggested fixes (no-position entries to give the position, entries that caused the excess). idx = optional pre-built lane index */
+  function histCalc(c, A, idx) {
+    const lanes = new Set([...(c.lines || []).map(l => String(l.lane || '').toUpperCase()), String(c.rack || '').toUpperCase()].filter(Boolean)), one = !!c.l3p, H = (window.WMVX && WMVX.S.hist) || null;
     const upp = sku => { const sk = H && H.sku && H.sku.get(String(sku || '').trim()); if (sk && sk.upp > 0) return sk.upp; const l = (c.lines || []).find(x => String(x.sku) === String(sku) && x.pal > 0); return l ? l.qty / l.pal : 0; };
     const done = new Set(A.map(r => String(r.Ref_Nr || '')).filter(x => /^REV-/.test(x)));
-    const L = A.map(r => { let rl = { lc: '', ps: 0 }; try { rl = WMVX.resolveLoc(r); } catch (e) { } return { r, lc: String(rl.lc || '').toUpperCase(), ps: rl.ps || 0 }; }).filter(x => lanes.has(x.lc) && (!one || x.ps === c.pos || x.ps === 0))
+    const L = (idx ? [...lanes].flatMap(l => idx.get(l) || []) : A.map(r => { let rl = { lc: '', ps: 0 }; try { rl = WMVX.resolveLoc(r); } catch (e) { } return { r, lc: String(rl.lc || '').toUpperCase(), ps: rl.ps || 0 }; }).filter(x => lanes.has(x.lc))).filter(x => !one || x.ps === c.pos || x.ps === 0)
       .sort((a, b) => (new Date(a.r.Trans_Date).getTime() || 0) - (new Date(b.r.Trans_Date).getTime() || 0) || (a.r._id || 0) - (b.r._id || 0));
     let q = 0, p = 0; const rows = L.map(x => { const r = x.r, i = hn(r.Qty_Rcvd), o = hn(r.Qty_Rlsd); let pv = hn(r.PLT_Volume); if (pv > 0 && pv <= 1) pv *= 100; let pl = pv > 0 ? pv / 100 : 0, est = false; if (!pl) { const u = upp(r.SKU_Code); if (u) { pl = (i || o) / u; est = true; } }
       const sg = o > 0 && !(i > 0) ? -1 : 1; q += i - o; p += sg * pl; return { x, i, o, q, p, pl: sg * pl, est, rev: done.has('REV-' + r._id), cause: false }; });
@@ -169,6 +170,12 @@
     const isUnp = z => one && z.x.ps === 0 && !z.rev && !/^REV-/.test(String(z.x.r.Ref_Nr || '')) && z.x.r._id; rows.slice().reverse().forEach(z => { z.unp = !!isUnp(z); if (z.unp && z.o > 0 && !(z.i > 0) && ex > 0.15 && Math.abs(z.pl) <= ex + 0.15) { z.fix = true; ex -= Math.abs(z.pl); } });
     const cand = rows.filter(z => z.i > 0 && !(z.o > 0) && (!one || z.x.ps === c.pos) && !z.rev && !/^REV-/.test(String(z.x.r.Ref_Nr || ''))).slice().reverse();
     [cand.filter(z => /adjust|SCADJ|ADJ/i.test(String(z.x.r.Trans_Type || '') + ' ' + String(z.x.r.Ref_Nr || ''))), cand.filter(z => !/adjust|SCADJ|ADJ/i.test(String(z.x.r.Trans_Type || '') + ' ' + String(z.x.r.Ref_Nr || '')))].forEach(g => g.forEach(z => { if (ex > 0.15) { z.cause = true; ex -= Math.max(z.pl, 0.01); } }));
+    return { rows, one, H, q, p };
+  }
+  const histIndex = () => { const A = (window.WMVX && WMVX.S.hist && WMVX.S.hist.all) || [], m = new Map(); A.forEach(r => { let rl = { lc: '', ps: 0 }; try { rl = WMVX.resolveLoc(r); } catch (e) { } const lc = String(rl.lc || '').toUpperCase(); if (!lc) return; if (!m.has(lc)) m.set(lc, []); m.get(lc).push({ r, lc, ps: rl.ps || 0 }); }); return m; };
+  function histPlan(c, idx) { const A = (window.WMVX && WMVX.S.hist && WMVX.S.hist.all) || [], R = histCalc(c, A, idx || histIndex()).rows; return { unp: R.filter(z => z.unp).length, fix: R.filter(z => z.fix).map(z => ({ id: z.x.r._id, ref: z.x.r.Ref_Nr || '', sku: z.x.r.SKU_Code || '', batch: z.x.r.Batch_Code || '', q: z.o || z.i, pl: Math.abs(z.pl) })) }; }
+  async function posHist(c) { if (!c) return; let A = []; try { if (window.WMVX) { if (!(WMVX.S.hist && WMVX.S.hist.all)) await WMVX.load(false); A = (WMVX.S.hist && WMVX.S.hist.all) || []; } } catch (e) { }
+    const A0 = A; const adm = typeof isAdmin === 'function' && isAdmin(); const { rows, one, H, q, p } = histCalc(c, A);
     const old = document.querySelector('#woHist'); if (old) old.remove(); const d = document.createElement('div'); d.id = 'woHist'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483300;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px';
     const dt = r => { const t = new Date(r.Trans_Date); return isNaN(t) ? String(r.Trans_Date || '') : t.toLocaleDateString('en-GB'); };
     const idx = rows.map((z, k) => k).reverse().slice(0, 1500), canRev = z => adm && !z.rev && !/^REV-/.test(String(z.x.r.Ref_Nr || '')) && z.x.r._id;
@@ -189,7 +196,7 @@
       if (res.err) { m.textContent = '⚠ ' + res.err + ' · posted ' + res.ok + ' of ' + sp.length; m.style.color = '#b45309'; go.disabled = false; return; }
       m.textContent = '✔ ' + res.ok + ' reversal(s) posted' + (SK.length ? ' · ⚠ ' + SK.length + ' NOT posted (missing Store location / Rack code / PLT position)' : '') + ' — reloading…'; m.style.color = SK.length ? '#b45309' : '#059669';
       try { if (window.WMVX && WMVX.load) await WMVX.load(true); } catch (x) { } try { document.dispatchEvent(new CustomEvent('orbit-ledger-changed')); } catch (x) { } if (!SK.length) setTimeout(() => d.remove(), 900); }); }
-  window.WOHIST = { open: posHist };
+  window.WOHIST = { open: posHist, plan: histPlan, index: histIndex };
   document.addEventListener('orbit-ledger-changed', () => { try { if (Q('#woBig')) load(true); } catch (e) { } });
   function overRows(zone) { const f = flt(zone), q = EX.q.toLowerCase(), out = []; (zsl(zone) || []).forEach(s => { if (flOn(zone) && !inF(s, f)) return; if (!(s.cap > 0 && s.pal / s.cap > 1.02)) return; if (q && ![s.code, s.zone, s.rack, ...(s.lines || []).map(l => l.sku + ' ' + (l.dtls || '') + ' ' + (l.batch || ''))].join(' ').toLowerCase().includes(q)) return; out.push(s); }); out.sort((a, b) => (b.pal - b.cap) - (a.pal - a.cap)); return out; }
   function nearMsg(zone) { if (+EX.days === -1 || EX.q || EX.fr.rows.some(r => r.f) || flOn(zone)) return 'Nothing in this selection 🎉'; let b = null; (zsl(zone) || []).forEach(s => (s.lines || []).forEach(l => { if (l.days != null && l.days >= 0 && (!b || l.days < b.l.days)) b = { s, l }; })); const lbl = { '0': 'is expired', '7': 'expires within 7 days', '30': 'expires within 30 days', '60': 'expires within 60 days', '90': 'expires within 90 days' }[String(EX.days)] || 'matches';
