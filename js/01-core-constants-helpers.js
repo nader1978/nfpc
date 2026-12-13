@@ -628,5 +628,11 @@ window.ORBFR = (function () {
   const kick = () => { if (!q) q = setTimeout(scan, 400); };
   const start = () => { new MutationObserver(ms => { if (ms.some(m => ![...m.addedNodes].every(n => n.nodeType === 1 && (n.classList.contains('orbfr') || n.classList.contains('orb-cr'))))) kick(); }).observe(document.body, { childList: true, subtree: true }); kick(); };
   window.ORBFR.scan = scan;
+  /* "select all" in a filtered table ticks ONLY the rows that pass the filter (so bulk actions run on the filtered rows, not the whole table) */
+  const hdrAll = e => { const c = e.target; if (!c || c.tagName !== 'INPUT' || c.type !== 'checkbox' || !c.closest) return null; const th = c.closest('thead th'); if (!th || c.dataset.stc || c.dataset.orbfrSkip) return null; const t = th.closest('table'); if (!t || !t.__frs || !window.ORBFR.active(t.__frs)) return null; return { c, t }; };
+  const hdrSet = (c, t) => { const want = c.checked, key = t.__frHost && t.__frHost.dataset.k; let guard = 0;
+    while (guard++ < 5000) { if (!document.contains(t)) { scan(); t = [...document.querySelectorAll('table')].find(x => x.__frHost && x.__frHost.dataset.k === key && x.__frs); if (!t) return; }
+      const tr = [...(t.tBodies[0] ? t.tBodies[0].rows : [])].find(r => { if (r.style.display === 'none') return false; const b = r.querySelector('td input[type=checkbox]'); return b && !b.disabled && b.checked !== want; }); if (!tr) return; tr.querySelector('td input[type=checkbox]').click(); } };
+  ['click', 'change'].forEach(ev => document.addEventListener(ev, e => { const h = hdrAll(e); if (!h) return; e.stopImmediatePropagation(); if (ev === 'click') { const { c, t } = h; try { hdrSet(c, t); } catch (x) { } } }, true));
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
