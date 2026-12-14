@@ -52,8 +52,12 @@
 (function () {
   'use strict';
   const st = document.createElement('style');
-  st.textContent = 'html body .sdb-dw.sdb-mini,html body .sdb-rw.sdb-mini,html body .sdb-mw.sdb-mini,html body .dst-ov.dst-mini .dst-win,html body #ttModal .tt-rw.tt-mini{position:fixed!important;left:10px!important;right:auto!important;top:auto!important;bottom:10px!important;width:440px!important;max-width:calc(100vw - 20px)!important;height:auto!important;min-height:0!important;max-height:none!important;transform:none!important;margin:0!important;overflow:hidden!important;z-index:100000!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important}html body .dst-ov.dst-mini .dst-wh{flex-wrap:nowrap;overflow:hidden}html body .dst-ov.dst-mini [data-dsth],html body .dst-ov.dst-mini .dst-wh .d,html body .dst-ov.dst-mini .dst-wh .ag-btn{display:none!important}html body .sdb-mini .sdb-dh small{display:none!important}';
+  st.textContent = 'html body .sdb-dw.sdb-mini,html body .sdb-rw.sdb-mini,html body .sdb-mw.sdb-mini,html body .dst-ov.dst-mini .dst-win,html body #ttModal .tt-rw.tt-mini{position:fixed!important;left:auto!important;right:calc(10px + var(--mdk-i,0)*268px)!important;top:auto!important;bottom:10px!important;width:260px!important;max-width:calc(100vw - 20px)!important;height:auto!important;min-height:0!important;max-height:none!important;transform:none!important;margin:0!important;overflow:hidden!important;z-index:100000!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important}html body .dst-ov.dst-mini .dst-wh{flex-wrap:nowrap;overflow:hidden}html body .dst-ov.dst-mini [data-dsth],html body .dst-ov.dst-mini .dst-wh .d,html body .dst-ov.dst-mini .dst-wh .ag-btn{display:none!important}html body .sdb-mini .sdb-dh small{display:none!important}';
   document.head.appendChild(st);
+  /* every minimised window sits in ONE bar at the bottom-right of the screen, side by side (newest next to the corner), whichever window type it is */
+  const SEL = '.mdl-min>[data-mdl],[data-mdl].mdl-min2,.sdb-dw.sdb-mini,.sdb-rw.sdb-mini,.sdb-mw.sdb-mini,.dst-ov.dst-mini .dst-win,#ttModal .tt-rw.tt-mini', seen = [];
+  function dock() { try { const els = [...document.querySelectorAll(SEL)].filter(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed'); els.forEach(e => { if (!seen.includes(e)) seen.push(e); }); for (let i = seen.length - 1; i >= 0; i--) if (!els.includes(seen[i])) seen.splice(i, 1); seen.forEach((e, i) => e.style.setProperty('--mdk-i', String(i))); } catch (e) { } }
+  setInterval(dock, 300); document.addEventListener('click', () => setTimeout(dock, 30), true);
 })();
 
 /* ORBIT 453 — ❓ Help on every record / list / page window: a short guide to what the window shows and what each button does. */
