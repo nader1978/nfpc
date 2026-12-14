@@ -117,9 +117,10 @@ function navSetInit() {
    ============================================================ */
 (function wTabsBoot() {
   const v = document.querySelector('#view-warehouse'); if (!v) return;
-  const TABS = [['order', '📄 1 · Order file & grouping'], ['uom', '⚖ 2 · UOM conversion'], ['fefo', '📦 3 · FEFO allocation & picking']]; let cur = 'order';
+  const TABS = [['order', '📄 1 · Order file & grouping'], ['uom', '⚖ 2 · UOM conversion'], ['fefo', '📦 3 · FEFO allocation & picking'], ['plans', '📊 4 · Plan status']]; let cur = 'order';
   const ALL_KEY = LS_BASE + '_wall'; let all = (() => { try { return localStorage.getItem(ALL_KEY) !== '0'; } catch (e) { return true; } })();   /* all sections on one page (default) — each card keeps its own Hide / Show button */
   [...v.children].filter(e => e.classList.contains('card')).forEach(c => { c.dataset.wtab = c.id === 'wUomCard' ? 'uom' : c.id === 'wFefoCard' ? 'fefo' : 'order'; });
+  { const pc = document.createElement('div'); pc.className = 'card'; pc.id = 'wPlanCard'; pc.dataset.wtab = 'plans'; pc.innerHTML = '<div class="card-header"><div class="card-title">📊 Plan status <span class="text-sm" style="font-weight:400;">— the pushed plans (WH_Pick_Plan_tbl): which lines are posted to the inventory, and correct + repost the ones that are not</span></div><button type="button" class="secondary small" id="wPlanLoadBtn">🔄 Load plans</button></div><div class="wps-body"><div style="padding:16px;color:#64748b">Press <b>🔄 Load plans</b> to read the pushed plans from the list.</div></div>'; v.appendChild(pc); }
   const head = document.createElement('div'); head.className = 'card'; head.style.paddingBottom = '8px'; head.dataset.wtab = 'all';
   head.innerHTML = '<div class="card-header"><div class="card-title">📦 Batch Allocation (FEFO) <span class="text-sm" style="font-weight:400;">— order file × batch stock → first-expiry-first-out picking</span></div><div class="pl-tabs" id="wTabs"></div><button type="button" class="small" id="wAllBtn" style="margin-left:8px"></button></div><div class="pl-kpis" id="wKpis" style="margin:8px 0 0;"></div>';
   const first = v.querySelector(':scope > .card'); v.insertBefore(head, first);
