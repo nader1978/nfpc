@@ -801,6 +801,9 @@ $('wPickPrintBtn').addEventListener('click', () => {
     } catch (e) { say('Failed: ' + e.message, 1); } finally { if (bt) bt.disabled = false; }
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#wPickMobBtn, #wPickDedBtn'); if (b) go(b.id === 'wPickMobBtn'); });
+  /* fresh read of a whole list (own copy of the Graph paging loop — does not depend on another file being up to date) */
+  async function plRaw(siteId, listId, token) { const out = []; let url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=999`; while (url) { const r = await fetchWithRetry(url, { headers: { Authorization: `Bearer ${token}` } }, 'fetch items'); if (!r.ok) { let e; try { e = await r.text(); } catch (x) { e = r.statusText; } throw new Error(`Item fetch failed (${r.status}): ${e}`); } const d = await r.json(); if (d.value) out.push(...d.value); url = d['@odata.nextLink'] || null; } return out; }
+  async function plDel(siteId, listId, id, token) { const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listId}/items/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }, 'delete item'); if (!r.ok && r.status !== 204) { let e; try { e = await r.text(); } catch (x) { e = r.statusText; } throw new Error(`HTTP ${r.status}: ${e}`); } }
   /* 📋 Saved plans — reads the saved plan lines back from WH_Pick_Plan_tbl so they can be checked */
   const esc = x => escapeHtml(String(x == null ? '' : x));
   function ov(title, html) {
@@ -812,7 +815,7 @@ $('wPickPrintBtn').addEventListener('click', () => {
     const cfg = utGet(PLAN), list = cfg.list || PLAN_LIST, token = getGlobalAccessToken(), site = getGlobalSiteUrl();
     if (!token || !site) return say('Sign in / set the Site URL first (Settings → Global connection).', 1);
     const o = ov('📋 Saved picking plans · <span style="font-weight:400;color:#64748b">' + esc(list) + '</span>', '<div id="spPlLoad" style="padding:20px;color:#64748b">Reading ' + esc(list) + '…</div>');
-    let items; try { const ids = await resolveIds(site, list, token); items = await fetchAllItemsRaw(ids.siteId, ids.listId, token); } catch (e) { o.querySelector('#spPlLoad').innerHTML = '<span style="color:#b91c1c">Could not read ' + esc(list) + ': ' + esc(e.message) + '</span>'; return; }
+    let items; try { const ids = await resolveIds(site, list, token); items = await plRaw(ids.siteId, ids.listId, token); } catch (e) { o.querySelector('#spPlLoad').innerHTML = '<span style="color:#b91c1c">Could not read ' + esc(list) + ': ' + esc(e.message) + '</span>'; return; }
     const map = cfg.map || {}, cols = PF.map(x => ({ k: x[0], l: x[1].split(' (')[0], c: (map[x[0]] && map[x[0]] !== SKIP_VALUE) ? map[x[0]] : x[0] }));
     const rows = items.map(it => { const f = it.fields || {}, r = { _id: +it.id || 0 }; cols.forEach(c => { let v = f[c.c]; if (v == null && f[c.c + 'Value'] != null) v = f[c.c + 'Value']; r[c.k] = v == null ? '' : (/date/i.test(c.k) && /^\d{4}-\d\d-\d\d/.test(String(v)) ? String(v).slice(0, 10) : v); }); return r; });
     rows.sort((a, b) => String(b.Plan_No).localeCompare(String(a.Plan_No)) || (+a.Line_No || 0) - (+b.Line_No || 0));
@@ -851,7 +854,7 @@ $('wPickPrintBtn').addEventListener('click', () => {
   const psChip = o => o.draft ? '<b style="color:#2563eb">📝 Draft · ' + o.draft + ' waiting</b>' : o.pending ? (o.posted + o.sent ? '<b style="color:#b45309">🟠 Partly posted</b>' : '<b style="color:#dc2626">🔴 Not posted</b>') : (o.posted + o.sent ? '<b style="color:#059669">🟢 Complete</b>' : '<span style="color:#64748b">⚪ Nothing to post</span>');
   async function psLoad() { if (PS.loading) return; PS.loading = true; PS.err = ''; psDraw();
     try { const cfg = utGet(PLAN), list = cfg.list || PLAN_LIST, token = getGlobalAccessToken(), site = getGlobalSiteUrl(); if (!token || !site) throw new Error('Sign in / set the Site URL first (Settings → Global connection).');
-      const ids = await resolveIds(site, list, token), items = await fetchAllItemsRaw(ids.siteId, ids.listId, token), map = cfg.map || {}, cm = {}; PF.forEach(x => { cm[x[0]] = (map[x[0]] && map[x[0]] !== SKIP_VALUE) ? map[x[0]] : x[0]; });
+      const ids = await resolveIds(site, list, token), items = await plRaw(ids.siteId, ids.listId, token), map = cfg.map || {}, cm = {}; PF.forEach(x => { cm[x[0]] = (map[x[0]] && map[x[0]] !== SKIP_VALUE) ? map[x[0]] : x[0]; });
       PS.rows = items.map(it => { const f = it.fields || {}, r = { _id: +it.id || 0 }; PF.forEach(x => { const c = cm[x[0]]; let v = f[c]; if (v == null && f[c + 'Value'] != null) v = f[c + 'Value']; r[x[0]] = v == null ? '' : (/date/i.test(x[0]) && /^\d{4}-\d\d-\d\d/.test(String(v)) ? String(v).slice(0, 10) : v); }); return r; }).sort((a, b) => (+a.Line_No || 0) - (+b.Line_No || 0));
       PS.ids = ids; PS.cmap = cm; PS.list = list; PS.loaded = true; PS.plans = psGroup(); if (!PS.cur || !PS.plans.some(p => p.no === PS.cur)) { const d0 = PS.plans.find(p => p.draft) || PS.plans.find(p => p.pending) || PS.plans[0] || {}; PS.cur = d0.no || ''; if (d0.draft) PS.f = 'draft'; else if (PS.f === 'draft') PS.f = 'pending'; } PS.sel.clear(); }
     catch (e) { PS.err = e.message; } PS.loading = false; psDraw(); }
@@ -895,7 +898,7 @@ $('wPickPrintBtn').addEventListener('click', () => {
     } catch (e) { PS.busy = false; psDraw(); psMsg('Failed: ' + e.message, 1); } }
   async function psDiscard() { const no = PS.cur, L = PS.rows.filter(r => r.Plan_No === no); if (!L.length) return; if (L.some(r => psSt(r) === 'posted' || psSt(r) === 'sent')) return psMsg('This plan already has posted / sent lines — it cannot be discarded.', 1); if (!L.some(r => psSt(r) === 'draft')) return psMsg('Only draft plans can be discarded.', 1);
     if (!(await ask('DISCARD draft plan ' + no + '?\n\n' + L.length + ' plan line(s) are deleted from ' + PS.list + '. Nothing was posted to the inventory, so the stock is not affected.', true))) return; PS.busy = true; psMsg('Deleting… 0/' + L.length); let n = 0, f = 0;
-    for (const r of L) { try { await deleteItem(PS.ids.siteId, PS.ids.listId, r._id, getGlobalAccessToken()); n++; } catch (e) { f++; } psMsg('Deleting… ' + (n + f) + '/' + L.length); }
+    for (const r of L) { try { await plDel(PS.ids.siteId, PS.ids.listId, r._id, getGlobalAccessToken()); n++; } catch (e) { f++; } psMsg('Deleting… ' + (n + f) + '/' + L.length); }
     PS.rows = PS.rows.filter(r => r.Plan_No !== no || f); PS.plans = psGroup(); PS.cur = (PS.plans.find(p => p.draft) || PS.plans[0] || {}).no || ''; PS.sel.clear(); PS.busy = false; psDraw(); try { addActivity('upload', 'Draft plan ' + no + ' discarded'); } catch (e) { } psMsg(f ? '⚠ ' + n + ' deleted, ' + f + ' could not be deleted.' : '✔ Draft ' + no + ' discarded.', f); }
   document.addEventListener('click', e => { const t = e.target; if (!t.closest) return; const el = psRoot(); if (!el) return;
     if (t.closest('#wPlanLoadBtn')) { psLoad(); return; }
