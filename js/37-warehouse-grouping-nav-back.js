@@ -443,7 +443,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = 
   }, true);
 })();
 
-/* ---------- ☰ Actions on EVERY page (top bar, next to Refresh): the page's own buttons + ✉ Email · 📊 Excel · 🖨 Print of the tables shown ---------- */
+/* ---------- ⚙ Actions on EVERY page (button in the card header, before Reload): Page · Share & export (✉ Email · 📊 Excel · 🖨 Print) · Go to page · the page's own actions ---------- */
 (function () {
   'use strict';
   const Q = s => document.querySelector(s), E = x => escapeHtml(String(x == null ? '' : x));
@@ -455,7 +455,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = 
   const heading = (t, root) => { const cp = t.querySelector(':scope > caption'); if (cp && cp.textContent.trim()) return cp.textContent.replace(/\s+/g, ' ').trim(); if (t.dataset.title) return t.dataset.title;
     for (let n = t; n && n !== root; n = n.parentElement) { let pv = n.previousElementSibling; while (pv) { const h = pv.matches(HD) ? pv : (!pv.querySelector('table,select,input') ? pv.querySelector(HD) : null); if (h) { const x = h.textContent.replace(/\s+/g, ' ').trim(); if (x && x.length < 100 && !/^[\d.,%\s]+$/.test(x)) return x; } pv = pv.previousElementSibling; } } return ''; };
   /* every table of the page that is on screen: hidden rows (filters) and hidden columns are left out */
-  function secs() { const v = Q('.view.active'); if (!v) return []; const out = [];
+  function secs(v) { v = v || Q('.view.active'); if (!v) return []; const out = [];
     v.querySelectorAll('table').forEach(t => { if (t.closest('#tmActMenu,.tm-hid,[data-mdl],.mdl-box,.stc-m,.mw-ov') || !t.getClientRects().length || t.querySelector('table')) return;
       const hrs = t.tHead ? [...t.tHead.rows].filter(r => !r.classList.contains('te-filters') && [...r.cells].some(c => c.textContent.trim())) : [], hr = hrs[hrs.length - 1] || t.rows[0]; if (!hr) return;
       const cols = [...hr.cells].map((c, j) => ({ j, c })).filter(x => getComputedStyle(x.c).display !== 'none');
@@ -466,24 +466,44 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = 
     return out; }
   const wbk = S => { const wb = XLSX.utils.book_new(), used = new Set(); S.forEach((x, i) => { let n = (x.name.replace(/[\\/?*\[\]:]/g, ' ').trim() || 'Table ' + (i + 1)).slice(0, 28), k = n, j = 2; while (used.has(k.toLowerCase())) k = n.slice(0, 26) + ' ' + j++; used.add(k.toLowerCase()); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([x.headers, ...x.rows]), k); }); return wb; };
   const body = S => `<h2 style="font:700 16px Arial;margin:0 0 4px">${E(title())}</h2><div style="font:11px Arial;color:#666;margin-bottom:8px">${E(new Date().toLocaleString())}</div>` + S.map(x => `<div style="font:700 12px Arial;margin:14px 0 4px">${E(x.name)}</div><table style="border-collapse:collapse;font:12px Arial;width:100%"><thead><tr>${x.headers.map(c => `<th style="text-align:left;padding:4px 7px;border:1px solid #999;background:#eef2f7">${E(c)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r => `<tr>${r.map(c => `<td style="padding:3px 7px;border:1px solid #bbb">${E(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
-  async function act(k) { const S = secs(); if (!S.length) return toast('Nothing to ' + (k === 'excel' ? 'export' : k) + ' — no table with rows is shown on this page.');
+  async function act(k, v) { const S = secs(v); if (!S.length) return toast('Nothing to ' + (k === 'excel' ? 'export' : k) + ' — no table with rows is shown on this page.');
     if (k === 'excel') { if (typeof XLSX === 'undefined') return toast('The Excel library is not loaded (no internet access to it).'); XLSX.writeFile(wbk(S), file() + '.xlsx'); try { addActivity('export', title()); } catch (e) {} }
     else if (k === 'print') { const html = '<!doctype html><meta charset="utf-8"><title>' + E(title()) + '</title><body style="margin:18px">' + body(S) + '</body>'; if (typeof npOpenPrint === 'function') npOpenPrint(html, title()); else { const w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); w.print(); } } }
     else if (k === 'email') { const m = S[0]; window.extMailData = () => ({ title: title(), subject: title() + ' — ' + new Date().toISOString().slice(0, 10), sheet: m.name.slice(0, 28), headers: m.headers, rows: m.rows, note: S.length > 1 ? S.length + ' tables' : '', html: body(S), xl: async () => XLSX.write(wbk(S), { type: 'base64', bookType: 'xlsx' }) }); wMail_open('ext'); } }
-  const RX = { print: /print|pdf/i, mail: /e-?mail/i, xl: /excel|xlsx/i, rl: /^\W*(reload|refresh)\b/i };
-  const SKIP = '#tmActMenu,[data-mdl],.mdl-box,.stc-m,.mw-ov,.mdl-ctl,.mdl-ctlw,table,.orbfr,[data-fr],#cbPanel,[data-acm],.ag-btn,.cc-btn';
-  function build() { const hid = Q('#orbActHid'); if (!hid) return; hid.textContent = ''; const v = Q('.view.active'), L = [], seen = new Set();
-    if (v) { v.querySelectorAll('button').forEach(b => { const inHid = !!b.closest('.tm-hid'); if (!inHid && (b.closest(SKIP) || !b.getClientRects().length)) return; if (inHid && b.closest('[data-mdl],.mdl-box,.stc-m,.mw-ov,table')) return; if (b.matches('[data-agrf],[data-mdlx],[data-sort],[data-all],[data-clr],[data-done],[data-x],[data-close]')) return;
-        const t = (b.textContent || b.title || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!t || /^[✕✖×]\s*(close|cancel)?$/i.test(t) || /^(close|cancel|hide|show)$/i.test(t.replace(/^\W+/, '')) || seen.has(t.toLowerCase())) return; seen.add(t.toLowerCase()); L.push({ b, t }); }); }
-    const has = r => L.some(x => r.test(x.t));
-    const mk = (t, tip, fn, attrs, src) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip || ''; if (src) { [...src.attributes].forEach(a => { if (/^data-/.test(a.name)) b.setAttribute(a.name, a.value); }); if (src.id) b.dataset.oid = src.id; if (src._pb) b._pb = src._pb; } Object.keys(attrs || {}).forEach(k => b.setAttribute(k, attrs[k])); b.addEventListener('click', fn); hid.appendChild(b); };
-    if (!has(RX.rl)) mk('🔄 Refresh', 'Re-reads the data of this page from SharePoint.', () => { const r = Q('#sectionRefreshBtn'); if (r) r.click(); }, { 'data-pgk': 'refresh' });
-    if (!has(RX.mail)) mk('✉ Email', 'Email this page', () => act('email'), { 'data-pgk': 'email' });
-    if (!has(RX.xl)) mk('📊 Excel', 'Export this page to Excel', () => act('excel'), { 'data-pgk': 'excel' });
-    if (!has(RX.print)) mk('🖨 Print', 'Print this page', () => act('print'), { 'data-pgk': 'print' });
-    L.forEach(x => mk(x.t, x.b.title || '', () => { const s = x.b; if (!s.isConnected) return toast('This option is no longer on the page — open the menu again.'); if (s.disabled) return toast('“' + x.t + '” is not available yet — select / tick something first.'); s.click(); }, null, x.b)); }
-  function ensure() { if (Q('#orbActBtn')) return true; const ref = Q('#sectionRefreshBtn'); if (!ref || !ref.parentNode) return false; const b = document.createElement('button'); b.type = 'button'; b.id = 'orbActBtn'; b.className = 'icon-btn ag-btn'; b.setAttribute('data-acm', '1'); b.setAttribute('aria-haspopup', 'true'); b.title = 'All actions of this page — Email, Excel, Print and every button of the page'; b.style.cssText = 'width:auto;padding:0 10px;font-size:13px;'; b.textContent = '☰ Actions ▾'; const h = document.createElement('div'); h.id = 'orbActHid'; h.className = 'tm-hid'; h.style.display = 'none'; ref.parentNode.insertBefore(b, ref); ref.parentNode.insertBefore(h, ref); return true; }
-  ['pointerdown', 'mouseover', 'focusin', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('#orbActBtn')) build(); }, true));
-  const iv = setInterval(() => { if (ensure()) clearInterval(iv); }, 500); document.addEventListener('DOMContentLoaded', ensure);
-  window.ORBACT = { build, secs, act };
+  const RX = { print: /print|pdf/i, mail: /e-?mail/i, xl: /excel|xlsx/i, rl: /^\W*(reload|refresh)\b/i, share: /print|pdf|e-?mail|excel|xlsx|csv|export|download|share/i };
+  const SKIP = '#tmActMenu,[data-mdl],.mdl-box,.stc-m,.mw-ov,.mdl-ctl,.mdl-ctlw,table,.orbfr,[data-fr],#cbPanel,[data-acm],.ag-btn,.cc-btn,.orb-act,.tm-hid';
+  /* the buttons of a page, grouped */
+  function items(v) { const L = [], seen = new Set(), add = (g, t, o) => { const k = t.toLowerCase(); if (seen.has(k)) return; seen.add(k); L.push(Object.assign({ g, t }, o)); };
+    const raw = []; v.querySelectorAll('button').forEach(b => { if (b.closest(SKIP) || !b.getClientRects().length || b.matches('[data-agrf],[data-mdlx],[data-sort],[data-all],[data-clr],[data-done],[data-x],[data-close]')) return;
+      const t = (b.textContent || b.title || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!t || /^[✕✖×]\s*(close|cancel)?$/i.test(t) || /^(close|cancel|hide|show)$/i.test(t.replace(/^\W+/, ''))) return; raw.push({ b, t }); });
+    v.querySelectorAll('.tm-hid button').forEach(b => { if (b.closest('[data-mdl],.mdl-box,.stc-m,.mw-ov,table') || b.dataset.pgk) return; const t = (b.textContent || b.title || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (t) raw.push({ b, t, hid: true }); });
+    const has = r => raw.some(x => r.test(x.t));
+    const rl = raw.filter(x => RX.rl.test(x.t)); if (rl.length) rl.forEach(x => add('Page', x.t, { el: x.b })); else add('Page', '🔄 Refresh this page', { fn: () => { const r = Q('#sectionRefreshBtn'); if (r) r.click(); } });
+    if (!has(RX.mail)) add('Share & export', '✉ Email', { fn: () => act('email', v), tip: 'Send every table shown on this page (current filters) with the Excel file attached' });
+    if (!has(RX.xl)) add('Share & export', '📊 Excel', { fn: () => act('excel', v), tip: 'Export every table shown on this page to Excel, one sheet per table' });
+    if (!has(RX.print)) add('Share & export', '🖨 Print', { fn: () => act('print', v), tip: 'Print every table shown on this page' });
+    raw.filter(x => !RX.rl.test(x.t) && RX.share.test(x.t)).forEach(x => add('Share & export', x.t, { el: x.b, tip: x.b.title }));
+    raw.filter(x => !RX.rl.test(x.t) && !RX.share.test(x.t) && x.b.closest('[class*="tabs"],[role=tablist],.rp-tabbar,.pl-tabs')).forEach(x => add('Go to page', x.t, { el: x.b }));
+    raw.filter(x => !RX.rl.test(x.t) && !RX.share.test(x.t)).forEach(x => add('Actions on this page', x.t, { el: x.b, tip: x.b.title }));
+    const ord = ['Page', 'Share & export', 'Go to page', 'Actions on this page']; return L.sort((a, b) => ord.indexOf(a.g) - ord.indexOf(b.g)); }
+  const close = () => { const m = Q('#orbActMenu'); if (m) m.remove(); };
+  function open(btn) { if (Q('#orbActMenu')) return close(); const v = btn.closest('.view') || Q('.view.active'); if (!v) return; const L = items(v), m = document.createElement('div'); m.id = 'orbActMenu'; let g = '';
+    m.innerHTML = L.map((x, i) => (x.g !== g ? (g = x.g, `<div class="sam-g">${E(g)}</div>`) : '') + `<div class="sam-i${x.el && x.el.disabled ? ' off' : ''}" data-i="${i}" title="${E(x.tip || '')}">${E(x.t)}</div>`).join('');
+    document.body.appendChild(m); const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(6, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.maxHeight = Math.max(200, innerHeight - r.bottom - 12) + 'px';
+    m.addEventListener('click', e => { const it = e.target.closest('.sam-i[data-i]'); if (!it || it.classList.contains('off')) return; const x = L[+it.dataset.i]; close(); if (!x) return; if (x.fn) setTimeout(x.fn, 30); else if (x.el && x.el.isConnected) setTimeout(() => x.el.click(), 30); else toast('This option is no longer on the page — open the menu again.'); }); }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.orb-act'); if (b) { e.stopPropagation(); e.preventDefault(); open(b); return; } if (!e.target.closest('#orbActMenu')) close(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); addEventListener('resize', close); document.addEventListener('scroll', e => { if (!(e.target.closest && e.target.closest('#orbActMenu'))) close(); }, true);
+  const st = document.createElement('style'); st.textContent = '#orbActMenu{position:fixed;z-index:2147483500;min-width:280px;max-width:min(420px,94vw);overflow:auto;background:var(--card,#fff);color:var(--text,#111827);border:1px solid var(--border,#cbd5e1);border-radius:12px;box-shadow:0 14px 40px rgba(15,23,42,.3);padding:6px}#orbActMenu .sam-g{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gray-500,#6b7280);padding:8px 10px 3px}#orbActMenu .sam-i{padding:7px 10px;border-radius:8px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#orbActMenu .sam-i:hover{background:var(--brand-light,#e8f0fe)}#orbActMenu .sam-i.off{opacity:.45;cursor:not-allowed}#orbActMenu .sam-i.off:hover{background:none}'; document.head.appendChild(st);
+  /* every page: the ⚙ Actions button goes into the card header (pages that already fold their buttons behind ☰ Actions get Email / Excel / Print added to that menu instead) */
+  /* a page that already folds its buttons behind ☰ Actions: add Email / Excel / Print to that menu (unless it has its own) */
+  function genInto(v, ab, h) { const hid = ab.parentNode && ab.parentNode.querySelector(':scope > .tm-hid'); if (!hid || hid.querySelector('[data-pgk]')) return; const txt = [...hid.querySelectorAll('button')].map(b => b.textContent).concat([...h.querySelectorAll('button')].map(b => b.textContent)).join(' | ');
+    [['email', '✉ Email', RX.mail], ['excel', '📊 Excel', RX.xl], ['print', '🖨 Print', RX.print]].forEach(([k, t, rx]) => { if (rx.test(txt)) return; const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.pgk = k; b.title = t; b.addEventListener('click', () => act(k, v)); hid.appendChild(b); }); }
+  function scan() { document.querySelectorAll('.view').forEach(v => { const h = [...v.querySelectorAll('.card-header')].find(x => !x.closest('table,[data-mdl],.mdl-box,.stc-m,.mw-ov'));
+      if (!h) { if (v.id === 'view-home') return; const own = v.querySelector('[data-acm]'); if (own) { genInto(v, own, v); return; } if (v.querySelector('.orb-act')) return; const bar = document.createElement('div'); bar.className = 'orb-actbar'; bar.style.cssText = 'display:flex;justify-content:flex-end;margin:4px 0 6px'; bar.innerHTML = '<button type="button" class="small orb-act" title="Every option of this page — Email, Excel, Print and the page buttons">⚙ Actions ▾</button>'; v.insertBefore(bar, v.firstChild); return; }
+      const ab = h.querySelector('[data-acm]');
+      if (ab) { const old = h.querySelector('.orb-act'); if (old) old.remove(); genInto(v, ab, h); return; }
+      if (h.querySelector('.orb-act')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'small orb-act'; b.title = 'Every option of this page — Email, Excel, Print and the page buttons'; b.textContent = '⚙ Actions ▾'; const row = h.querySelector('.btn-row'); if (row) row.insertBefore(b, row.firstChild); else h.appendChild(b); }); }
+  let t = 0; const sched = () => { if (t) return; t = setTimeout(() => { t = 0; try { scan(); } catch (e) {} }, 250); };
+  const init = () => { try { new MutationObserver(sched).observe(document.body, { childList: true, subtree: true }); } catch (e) {} sched(); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.ORBACT = { secs, act, items, scan };
 })();
