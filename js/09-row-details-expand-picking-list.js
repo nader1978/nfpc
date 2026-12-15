@@ -946,3 +946,11 @@ $('wPickPrintBtn').addEventListener('click', () => {
     wFefo_setStatus(`🖨 Picking list ${no} opened with ${list.length} No-batch / short SKU(s) listed below the table.`, 'success'); w_logToActivity(`Picking list ${no} (+ ${list.length} no batch)`);
   });
 })();
+
+/* the e-mail window always opens IN FRONT of whatever window it was started from (e.g. Source rows) */
+(function () {
+  const o = window.wMail_open; if (typeof o !== 'function') return;
+  window.wMail_open = function () { const r = o.apply(this, arguments);
+    const up = () => { const mm = document.querySelector('#wMailModal'); if (!mm) return; let top = 0; [...document.body.children].forEach(x => { if (x === mm || !(x instanceof HTMLElement)) return; const z = parseInt(getComputedStyle(x).zIndex, 10); if (isFinite(z) && z > top && z < 2147483640) top = z; }); mm.style.setProperty('z-index', String(Math.min(2147483645, Math.max(2147483400, top + 1))), 'important'); };
+    up(); setTimeout(up, 60); setTimeout(up, 350); return r; };
+})();
