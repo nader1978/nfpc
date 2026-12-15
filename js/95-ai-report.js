@@ -67,7 +67,7 @@
     });
     setup(); return m; }
   /* ---- entry points ---- */
-  const target = () => { const d = document.querySelector('#sdbDrill .sdb-dw'); if (d) return [d, (d.querySelector('.sdb-dh b') || {}).textContent || '']; const ws = [...document.querySelectorAll('.dst-win')]; const w = ws[ws.length - 1]; if (w) return [w.querySelector('.dst-b') || w, (w.querySelector('[data-dstt]') || {}).textContent || '']; return [document.querySelector('.view.active'), '']; };
+  const target = () => { const d = ((window.ORBNM && ORBNM.top('#sdbDrill')) || document.querySelector('#sdbDrill') || document.createElement('i')).querySelector('.sdb-dw'); if (d) return [d, (d.querySelector('.sdb-dh b') || {}).textContent || '']; const ws = [...document.querySelectorAll('.dst-win')]; const w = ws[ws.length - 1]; if (w) return [w.querySelector('.dst-b') || w, (w.querySelector('[data-dstt]') || {}).textContent || '']; return [document.querySelector('.view.active'), '']; };
   /* ---- ONE top-bar button "AI Orbit" with a menu: AI report · AI image analysis status / settings ---- */
   const ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-3px;margin-right:5px"><path d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2zM19 14l.9 2.4 2.4.9-2.4.9L19 20.6l-.9-2.4-2.4-.9 2.4-.9L19 14zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8-1.8-.7 1.8-.7L5 15z"/></svg>';
   const closeMenu = () => { const m = document.querySelector('#aiOrbitMenu'); if (m) m.remove(); document.removeEventListener('mousedown', outside, true); };

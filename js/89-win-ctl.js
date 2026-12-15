@@ -121,3 +121,58 @@
       const kids = [...b.children].filter(c => c !== bar && !c.classList.contains('mdl-chip') && !c.classList.contains('rzx')); if (!kids.length) return; const w = document.createElement('div'); w.className = 'mdl-scroll'; kids.forEach(k => w.appendChild(k)); bar.insertAdjacentElement('afterend', w); b.classList.add('mdl-fx'); }); }
   setInterval(() => { try { fixBars(); } catch (e) {} }, 400); setInterval(tick, 400); let raf = 0; const loop = () => { if (T.size) T.forEach((t, b) => place(b)); raf = requestAnimationFrame(loop); }; loop();
 })();
+
+/* ORBIT 784 — NON-MODAL WINDOWS, system-wide. Pop-up windows no longer dim the page with a blue backdrop or block it:
+   the page behind stays clickable, several windows can be open at the same time (each new one opens a little lower / to the right
+   of the previous one, a click on a window brings it to the front) and a click outside never closes a window.
+   Alerts, confirmations, the progress box, the lock screen and the tour stay modal. Screens narrower than 820 px stay as before.
+   Switch off: localStorage ORBIT_multiwin = 0. */
+(function () {
+  'use strict';
+  const on = () => { try { return innerWidth >= 820 && localStorage.getItem('ORBIT_multiwin') !== '0'; } catch (e) { return innerWidth >= 820; } };
+  const st = document.createElement('style');
+  st.textContent = 'html body .orb-nm{background:transparent!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;pointer-events:none!important}'
+    + 'html body .orb-nm>*{pointer-events:auto}html body.orb-nm-on #teBackdrop{display:none!important}'
+    + 'html body.orb-nm-on .eds-sec.eds-pop{box-shadow:0 28px 80px rgba(15,23,42,.45)!important}';
+  document.head.appendChild(st);
+  /* modal by design: they ask the user something, block until answered, or lock the app */
+  const KEEP = '#orbAlert,#lulLock,.lul-lock,#opAsk,#opBack,#mob,#mbAdm,#wnTour,.m-backdrop,#teBackdrop,#groupPreviewBackdrop,#wGroupPreviewBackdrop,.activity-backdrop,[data-modal="1"]';
+  const KEEPRE = /(^|[^a-z])(alert|confirm|lock|login|signin|splash|busy|loading|spinner|session|idle)/i;
+  const alpha = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 0; const p = m[1].split(','); return p.length > 3 ? parseFloat(p[3]) : 1; };
+  const zOf = e => parseInt(getComputedStyle(e).zIndex) || 0;
+  let seq = 0;
+  const cands = () => { const s = new Set(Array.from(document.body.children)); document.querySelectorAll('.dst-ov,.md-ov,.ro-ov,.pl-share-modal').forEach(e => s.add(e)); return s; };
+  function isOv(e, vw, vh) {
+    if (!(e instanceof HTMLElement) || /^(SCRIPT|STYLE|LINK)$/.test(e.tagName) || e.matches(KEEP) || KEEPRE.test((e.id || '') + ' ' + (typeof e.className === 'string' ? e.className : ''))) return false;
+    const cs = getComputedStyle(e); if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return false;
+    const a = alpha(cs.backgroundColor); if (!(a > 0 && a < .9)) return false;
+    const r = e.getBoundingClientRect(); if (!e.matches('.dst-ov') && (r.width < vw * .9 || r.height < vh * .9)) return false;
+    return !!e.firstElementChild;
+  }
+  function win(ov) { return Array.from(ov.children).find(c => c instanceof HTMLElement && getComputedStyle(c).display !== 'none' && c.offsetWidth > 120 && c.offsetHeight > 80); }
+  /* a new window opens a little lower / to the right of the ones already open, so every title bar stays reachable */
+  function cascade(ov) {
+    const n = Array.from(document.querySelectorAll('.orb-nm')).filter(o => o !== ov && o.isConnected && getComputedStyle(o).display !== 'none').length; if (!n) return;
+    const d = (n % 7) * 30, w = win(ov); if (!w) return;
+    if (ov.classList.contains('mw-ov')) return;                 /* js/34 already offsets its own windows */
+    if (getComputedStyle(w).position === 'fixed') { w.style.left = (parseFloat(w.style.left) || w.getBoundingClientRect().left) + d + 'px'; w.style.top = (parseFloat(w.style.top) || w.getBoundingClientRect().top) + d + 'px'; }
+    else { ov.style.setProperty('padding-left', (18 + d * 2) + 'px', 'important'); ov.style.setProperty('padding-top', (18 + d * 2) + 'px', 'important'); }
+  }
+  function front(ov) { const all = Array.from(document.querySelectorAll('.orb-nm')).filter(o => o !== ov && o.isConnected && getComputedStyle(o).display !== 'none'); const top = all.reduce((m, o) => Math.max(m, zOf(o)), 0); if (zOf(ov) <= top && top < 2147483300) ov.style.zIndex = String(top + 1); }
+  function scan() {
+    const live = on(); document.body.classList.toggle('orb-nm-on', live);
+    const vw = innerWidth, vh = innerHeight;
+    if (!live) { document.querySelectorAll('.orb-nm').forEach(o => o.classList.remove('orb-nm')); return; }
+    cands().forEach(e => { try {
+      if (e.classList.contains('orb-nm')) { const cs = getComputedStyle(e); if (cs.display === 'none') { e.classList.remove('orb-nm'); e._nm = 0; } return; }
+      if (e._nm === -1 && getComputedStyle(e).display === 'none') e._nm = 0;
+      if (!isOv(e, vw, vh)) return;
+      e._nm = ++seq; cascade(e); e.classList.add('orb-nm'); front(e);
+    } catch (x) {} });
+  }
+  let t = 0; const sched = () => { if (t) return; t = setTimeout(() => { t = 0; try { scan(); } catch (e) {} }, 60); };
+  document.addEventListener('pointerdown', e => { const ov = e.target.closest && e.target.closest('.orb-nm'); if (ov && !ov.classList.contains('mw-ov')) front(ov); }, true);
+  window.ORBNM = { top(sel) { const l = Array.from(document.querySelectorAll(sel)); return l.sort((a, b) => zOf(b) - zOf(a) || (b._nm || 0) - (a._nm || 0))[0] || null; }, front, scan };
+  function init() { try { new MutationObserver(sched).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] }); } catch (e) {} addEventListener('resize', sched); sched(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
