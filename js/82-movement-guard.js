@@ -17,18 +17,20 @@
   const COLQ = new Map();
   const blank = v => v == null || String(v).trim() === '' || (typeof v === 'number' && !isFinite(v));
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  async function cols(siteId, listId, token) { let T = (window.SP_COLT || {})[listId]; if (!T && typeof fetchColumns === 'function') { if (!COLQ.has(listId)) COLQ.set(listId, fetchColumns(siteId, listId, token).catch(() => null)); await COLQ.get(listId); T = (window.SP_COLT || {})[listId]; } return T || null; }
+  async function cols(siteId, listId, token) { let T = (window.SP_COLT || {})[listId]; if (T) return T; if (typeof fetchColumns !== 'function') return null; for (let i = 0; i < 2 && !T; i++) { try { await fetchColumns(siteId, listId, token); } catch (e) {} T = (window.SP_COLT || {})[listId]; } return T || null; }   /* a failed look-up is never remembered */
   async function racks() { try { if (typeof SRK !== 'undefined' && !SRK.ok && !SRK.loading && typeof srkLoad === 'function') await Promise.race([srkLoad(), new Promise(r => setTimeout(r, 12000))]); } catch (e) {} }
+  const shaped = f => !!f && typeof f === 'object' && has(f, 'SKU_Code') && has(f, 'Batch_Code') && (has(f, 'Qty_Rcvd') || has(f, 'Qty_Rlsd')) && !has(f, 'Rack_Code');
   const find = c => { try { return typeof srkFind === 'function' ? srkFind(c) : null; } catch (e) { return null; } };
   const label = f => [f.SKU_Code || f.Item_Code || f.RM_Code || '', f.Batch_Code || f.Lot_No || ''].filter(Boolean).join(' / ');
   function fail(f, miss, where) { const e = new Error('📍 Not saved — ' + (label(f) ? label(f) + ': ' : '') + 'missing ' + miss.join(', ') + '. Every stock movement needs ' + where + '.'); e.movGuard = true; try { if (typeof orbAlert === 'function') orbAlert(e.message, 'error', { title: '📍 Movement not saved — location details missing' }); } catch (x) { } throw e; }
   async function checkLoc(siteId, listId, fields, token, isUpdate) {
     if (!fields || typeof fields !== 'object') return fields;
-    const T = await cols(siteId, listId, token); if (!T) return fields;
+    let T = await cols(siteId, listId, token);
+    if (!T) { if (!isUpdate && shaped(fields)) T = { PLT_Position: 1, Storage_Location: 1, PLT_Rack_Nr: 1, Location_Code: has(fields, 'Location_Code') ? 1 : 0 }; else return fields; }   /* columns not readable → a row that looks like a ledger row is still checked */
     const out = Object.assign({}, fields), qty = ['Qty_Rcvd', 'Qty_Rlsd', 'Qty', 'Quantity', 'Qty_In', 'Qty_Out', 'Qty_Moved'].some(k => has(out, k));
     /* ---- FEFO movements ---- */
     if (T.PLT_Position && T.Storage_Location && (T.Location_Code || T.PLT_Rack_Nr)) { const LC = !!T.Location_Code;   /* lists without a Location_Code column identify the rack by Storage_Location + PLT_Rack_Nr */
-      if (!isUpdate && !qty) return fields;
+      if (!isUpdate && !qty && !has(out, 'SKU_Code') && !has(out, 'Batch_Code')) return fields;   /* every new ledger row is checked */
       if (isUpdate && !['Location_Code', 'Storage_Location', 'PLT_Rack_Nr', 'PLT_Position'].some(k => has(out, k))) return fields;   /* an update that does not touch the location */
       await racks();
       if (blank(out.Location_Code)) { const s = String(out.Storage_Location || '').trim(), n = String(out.PLT_Rack_Nr || '').trim();
@@ -104,5 +106,27 @@
     const out = await checkLoc(siteId, listId, fields, token, isUpdate);
     if (!isUpdate && out && typeof out === 'object') { const T = await cols(siteId, listId, token); if (T && T.PLT_Position && T.Storage_Location && ['Qty_Rcvd', 'Qty_Rlsd'].some(k => has(out, k))) await negCheck(siteId, listId, T, out, token); }
     return out; }
+
+  /* ============================================================
+     ⛔ LAST LINE OF DEFENCE (build 787) — checked on every request that leaves the browser, so NO code path (a screen, an import, a batch, a script) can
+     put a stock-ledger row without Storage_Location, PLT_Rack_Nr and PLT_Position into the list.
+     A ledger list = a list that has all three columns (or, while its columns are not known, a row that looks like a ledger row).
+     ============================================================ */
+  const NEEDED = ['Storage_Location', 'PLT_Rack_Nr', 'PLT_Position'];
+  function ledgerOf(url) { const m = /\/lists\/([0-9a-f-]{36}|[^/?]+)\/items/i.exec(String(url || '')) || /lists\(guid'([0-9a-f-]{36})'\)\/items/i.exec(String(url || '')); const id = m ? decodeURIComponent(m[1]) : '', T = id && (window.SP_COLT || {})[id]; return { id, T, led: T ? !!(T.PLT_Position && T.Storage_Location && T.PLT_Rack_Nr) : null }; }
+  function badFields(url, method, f) { if (!f || typeof f !== 'object') return ''; const L = ledgerOf(url); if (!L.id) return '';
+    if (/POST/i.test(method)) { const led = L.led === null ? shaped(f) : L.led; if (!led) return ''; const m = NEEDED.filter(k => blank(f[k])); return m.length ? label(f) + ' missing ' + m.join(', ') : ''; }
+    if (/PATCH|PUT|MERGE/i.test(method)) { if (!L.led) return ''; const m = NEEDED.filter(k => has(f, k) && blank(f[k])); return m.length ? 'it would blank ' + m.join(', ') : ''; }
+    return ''; }
+  function netCheck(url, method, bodyText) { let b; try { b = JSON.parse(bodyText); } catch (e) { return ''; }
+    if (/\$batch/i.test(url) && b && Array.isArray(b.requests)) { for (const r of b.requests) { const m = String(r.method || ''), u = String(r.url || ''); if (!/\/items/i.test(u) || /^(GET|DELETE)$/i.test(m)) continue; const e = badFields(u, m, /^POST$/i.test(m) ? (r.body && r.body.fields) : r.body); if (e) return e; } return ''; }
+    if (/\/items(\/\d+\/fields)?(\?|$)/i.test(url)) return badFields(url, method, /POST/i.test(method) ? b && b.fields : b);
+    return ''; }
+  if (!window.__movNet) { window.__movNet = 1; const f0 = window.fetch;
+    window.fetch = function (input, init) { try { const url = typeof input === 'string' ? input : (input && input.url) || '', m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        if (m !== 'GET' && m !== 'DELETE' && /graph\.microsoft\.com|\/_api\//i.test(url) && init && typeof init.body === 'string') { const e = netCheck(url, m, init.body);
+          if (e) { const msg = '📍 Not saved — ' + e + '. Every stock movement needs a location (Storage_Location), a rack no. (PLT_Rack_Nr) and a pallet position (PLT_Position).'; try { if (typeof orbAlert === 'function') orbAlert(msg, 'error', { title: '📍 Movement not saved — location details missing' }); } catch (x) {}
+            return Promise.resolve(new Response(JSON.stringify({ error: { code: 'movGuard', message: msg } }), { status: 400, statusText: 'Movement guard', headers: { 'Content-Type': 'application/json' } })); } } } catch (e) {}
+      return f0.apply(this, arguments); }; }
   window.MOVGUARD = { check, allowSet, reloadAllow: () => { NEG.allow = null; return allowSet(getGlobalAccessToken(), true); }, itemIds };
 })();
