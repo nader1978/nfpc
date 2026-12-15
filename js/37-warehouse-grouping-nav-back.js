@@ -353,6 +353,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = 
       expand: { g: 2, o: 0, l: 'Expand', t: 'Opens the lines in the expanded window (small, medium, large or full screen) with search and column choice.', st: ['The current lines are copied into the window.', 'Nothing is changed in the form.'], inc: n, chg: 0 },
       reload: { g: 2, o: 1, l: 'Reload suggestions', t: 'Re-reads the SKUs, batches and balances from the SharePoint list.', st: ['The latest movements are read.', 'SKU, batch and balance suggestions are refreshed.'], inc: 'SKU master · batches · balances', chg: 0 },
       dest: { g: 2, o: 2, l: 'List & mapping', t: 'Choose the SharePoint list and map its columns for this form.', st: ['Upload Destinations & Sources opens.', 'Pick the list and check the column mapping.'], inc: 'list · column mapping', chg: 0 } }; return M[d.sm]; }
+    if (d.pgk) { const M = { email: { g: 1, o: 1, l: 'Email', t: 'Sends every table shown on this page — with the filters you applied — to the people you choose, with the Excel file attached.', st: ['Every table on screen is collected (hidden rows and columns are left out).', 'You pick recipients and format.', 'It is sent from your account and logged.'], inc: 'all tables of the page · Excel attachment', chg: 0 },
+      excel: { g: 1, o: 0, l: 'Export to Excel', t: 'Downloads an .xlsx file with one sheet for every table shown on this page (current filters applied).', st: ['Each table becomes a worksheet named after its heading.', 'The file is downloaded.'], inc: 'all tables of the page', chg: 0 },
+      print: { g: 0, o: 0, l: 'Print', t: 'Prints every table shown on this page, each under its heading, with the title and the date.', st: ['All tables on screen are put on one page.', 'The print window opens.'], inc: 'all tables of the page', chg: 0 },
+      refresh: { g: 2, o: 0, l: 'Refresh', t: 'Re-reads the SharePoint data of this page.', st: ['The lists of this section are read again.'], inc: 'this page', chg: 0 } }; if (M[d.pgk]) return M[d.pgk]; }
     if (d.ptk) { const M = { print: { g: 0, o: 0, l: 'Print', t: 'Prints every table of this list, each under its heading, with the title and the date.', st: ['All tables of the pop-up are put on one page.', 'The print window opens.'], inc: 'all tables of this list', chg: 0 },
       excel: { g: 1, o: 0, l: 'Export to Excel', t: 'Downloads an .xlsx file with one sheet for every table of this list.', st: ['Each table becomes a worksheet named after its heading.', 'The file is downloaded.'], inc: 'all tables of this list', chg: 0 },
       email: { g: 1, o: 1, l: 'Email', t: 'Sends this list to the people you choose, with the Excel file attached.', st: ['You pick recipients and format.', 'It is sent from your account and logged.'], inc: 'all tables · Excel attachment', chg: 0 },
@@ -439,3 +443,47 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = 
   }, true);
 })();
 
+/* ---------- ☰ Actions on EVERY page (top bar, next to Refresh): the page's own buttons + ✉ Email · 📊 Excel · 🖨 Print of the tables shown ---------- */
+(function () {
+  'use strict';
+  const Q = s => document.querySelector(s), E = x => escapeHtml(String(x == null ? '' : x));
+  const title = () => ((Q('#topbarTitle') || {}).textContent || 'Page').replace(/\s+/g, ' ').trim();
+  const file = () => title().replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'Page';
+  const toast = (t, k) => { try { sectionToast(t, k || 'warn'); } catch (e) {} };
+  const cellTxt = c => { const s = c.querySelector('select'); if (s) return (s.selectedOptions[0] ? s.selectedOptions[0].textContent : '').replace(/\s+/g, ' ').trim(); let t = c.textContent; if (!t.trim()) { const i = c.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea'); if (i) t = i.value; } return t.replace(/\s+/g, ' ').trim(); };
+  const HD = 'h1,h2,h3,h4,h5,h6,caption,legend,summary,.card-title,[class*="title"],[class*="-ttl"]';
+  const heading = (t, root) => { const cp = t.querySelector(':scope > caption'); if (cp && cp.textContent.trim()) return cp.textContent.replace(/\s+/g, ' ').trim(); if (t.dataset.title) return t.dataset.title;
+    for (let n = t; n && n !== root; n = n.parentElement) { let pv = n.previousElementSibling; while (pv) { const h = pv.matches(HD) ? pv : (!pv.querySelector('table,select,input') ? pv.querySelector(HD) : null); if (h) { const x = h.textContent.replace(/\s+/g, ' ').trim(); if (x && x.length < 100 && !/^[\d.,%\s]+$/.test(x)) return x; } pv = pv.previousElementSibling; } } return ''; };
+  /* every table of the page that is on screen: hidden rows (filters) and hidden columns are left out */
+  function secs() { const v = Q('.view.active'); if (!v) return []; const out = [];
+    v.querySelectorAll('table').forEach(t => { if (t.closest('#tmActMenu,.tm-hid,[data-mdl],.mdl-box,.stc-m,.mw-ov') || !t.getClientRects().length || t.querySelector('table')) return;
+      const hrs = t.tHead ? [...t.tHead.rows].filter(r => !r.classList.contains('te-filters') && [...r.cells].some(c => c.textContent.trim())) : [], hr = hrs[hrs.length - 1] || t.rows[0]; if (!hr) return;
+      const cols = [...hr.cells].map((c, j) => ({ j, c })).filter(x => getComputedStyle(x.c).display !== 'none');
+      const rows = [...t.rows].filter(r => r !== hr && !(t.tHead && t.tHead.contains(r)) && r.cells.length && r.style.display !== 'none' && getComputedStyle(r).display !== 'none').slice(0, 20000);
+      let data = rows.map(r => cols.map(x => r.cells[x.j] ? cellTxt(r.cells[x.j]) : '')), heads = cols.map(x => cellTxt(x.c));
+      const keep = heads.map((h, k) => h !== '' || data.some(r => r[k] !== '')); heads = heads.filter((h, k) => keep[k]); data = data.map(r => r.filter((x, k) => keep[k]));
+      if (!heads.length || !data.length) return; out.push({ name: heading(t, v) || (out.length ? 'Table ' + (out.length + 1) : title()), headers: heads, rows: data }); });
+    return out; }
+  const wbk = S => { const wb = XLSX.utils.book_new(), used = new Set(); S.forEach((x, i) => { let n = (x.name.replace(/[\\/?*\[\]:]/g, ' ').trim() || 'Table ' + (i + 1)).slice(0, 28), k = n, j = 2; while (used.has(k.toLowerCase())) k = n.slice(0, 26) + ' ' + j++; used.add(k.toLowerCase()); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([x.headers, ...x.rows]), k); }); return wb; };
+  const body = S => `<h2 style="font:700 16px Arial;margin:0 0 4px">${E(title())}</h2><div style="font:11px Arial;color:#666;margin-bottom:8px">${E(new Date().toLocaleString())}</div>` + S.map(x => `<div style="font:700 12px Arial;margin:14px 0 4px">${E(x.name)}</div><table style="border-collapse:collapse;font:12px Arial;width:100%"><thead><tr>${x.headers.map(c => `<th style="text-align:left;padding:4px 7px;border:1px solid #999;background:#eef2f7">${E(c)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r => `<tr>${r.map(c => `<td style="padding:3px 7px;border:1px solid #bbb">${E(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
+  async function act(k) { const S = secs(); if (!S.length) return toast('Nothing to ' + (k === 'excel' ? 'export' : k) + ' — no table with rows is shown on this page.');
+    if (k === 'excel') { if (typeof XLSX === 'undefined') return toast('The Excel library is not loaded (no internet access to it).'); XLSX.writeFile(wbk(S), file() + '.xlsx'); try { addActivity('export', title()); } catch (e) {} }
+    else if (k === 'print') { const html = '<!doctype html><meta charset="utf-8"><title>' + E(title()) + '</title><body style="margin:18px">' + body(S) + '</body>'; if (typeof npOpenPrint === 'function') npOpenPrint(html, title()); else { const w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); w.print(); } } }
+    else if (k === 'email') { const m = S[0]; window.extMailData = () => ({ title: title(), subject: title() + ' — ' + new Date().toISOString().slice(0, 10), sheet: m.name.slice(0, 28), headers: m.headers, rows: m.rows, note: S.length > 1 ? S.length + ' tables' : '', html: body(S), xl: async () => XLSX.write(wbk(S), { type: 'base64', bookType: 'xlsx' }) }); wMail_open('ext'); } }
+  const RX = { print: /print|pdf/i, mail: /e-?mail/i, xl: /excel|xlsx/i, rl: /^\W*(reload|refresh)\b/i };
+  const SKIP = '#tmActMenu,[data-mdl],.mdl-box,.stc-m,.mw-ov,.mdl-ctl,.mdl-ctlw,table,.orbfr,[data-fr],#cbPanel,[data-acm],.ag-btn,.cc-btn';
+  function build() { const hid = Q('#orbActHid'); if (!hid) return; hid.textContent = ''; const v = Q('.view.active'), L = [], seen = new Set();
+    if (v) { v.querySelectorAll('button').forEach(b => { const inHid = !!b.closest('.tm-hid'); if (!inHid && (b.closest(SKIP) || !b.getClientRects().length)) return; if (inHid && b.closest('[data-mdl],.mdl-box,.stc-m,.mw-ov,table')) return; if (b.matches('[data-agrf],[data-mdlx],[data-sort],[data-all],[data-clr],[data-done],[data-x],[data-close]')) return;
+        const t = (b.textContent || b.title || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!t || /^[✕✖×]\s*(close|cancel)?$/i.test(t) || /^(close|cancel|hide|show)$/i.test(t.replace(/^\W+/, '')) || seen.has(t.toLowerCase())) return; seen.add(t.toLowerCase()); L.push({ b, t }); }); }
+    const has = r => L.some(x => r.test(x.t));
+    const mk = (t, tip, fn, attrs, src) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip || ''; if (src) { [...src.attributes].forEach(a => { if (/^data-/.test(a.name)) b.setAttribute(a.name, a.value); }); if (src.id) b.dataset.oid = src.id; if (src._pb) b._pb = src._pb; } Object.keys(attrs || {}).forEach(k => b.setAttribute(k, attrs[k])); b.addEventListener('click', fn); hid.appendChild(b); };
+    if (!has(RX.rl)) mk('🔄 Refresh', 'Re-reads the data of this page from SharePoint.', () => { const r = Q('#sectionRefreshBtn'); if (r) r.click(); }, { 'data-pgk': 'refresh' });
+    if (!has(RX.mail)) mk('✉ Email', 'Email this page', () => act('email'), { 'data-pgk': 'email' });
+    if (!has(RX.xl)) mk('📊 Excel', 'Export this page to Excel', () => act('excel'), { 'data-pgk': 'excel' });
+    if (!has(RX.print)) mk('🖨 Print', 'Print this page', () => act('print'), { 'data-pgk': 'print' });
+    L.forEach(x => mk(x.t, x.b.title || '', () => { const s = x.b; if (!s.isConnected) return toast('This option is no longer on the page — open the menu again.'); if (s.disabled) return toast('“' + x.t + '” is not available yet — select / tick something first.'); s.click(); }, null, x.b)); }
+  function ensure() { if (Q('#orbActBtn')) return true; const ref = Q('#sectionRefreshBtn'); if (!ref || !ref.parentNode) return false; const b = document.createElement('button'); b.type = 'button'; b.id = 'orbActBtn'; b.className = 'icon-btn ag-btn'; b.setAttribute('data-acm', '1'); b.setAttribute('aria-haspopup', 'true'); b.title = 'All actions of this page — Email, Excel, Print and every button of the page'; b.style.cssText = 'width:auto;padding:0 10px;font-size:13px;'; b.textContent = '☰ Actions ▾'; const h = document.createElement('div'); h.id = 'orbActHid'; h.className = 'tm-hid'; h.style.display = 'none'; ref.parentNode.insertBefore(b, ref); ref.parentNode.insertBefore(h, ref); return true; }
+  ['pointerdown', 'mouseover', 'focusin', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('#orbActBtn')) build(); }, true));
+  const iv = setInterval(() => { if (ensure()) clearInterval(iv); }, 500); document.addEventListener('DOMContentLoaded', ensure);
+  window.ORBACT = { build, secs, act };
+})();
