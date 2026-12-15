@@ -201,6 +201,7 @@ function ffScan() {
   function scanOne(ov, vw, vh, st) {
     const cs = getComputedStyle(ov);
     if (cs.position !== 'fixed') return;
+    if (ov.dataset.modal === '1' || ov.id === 'orbUpdMand') { if (ov.classList.contains('mw-ov')) ov.classList.remove('mw-ov'); return; }   /* blocking messages (mandatory update …) are never turned into windows */
     const win = ov.matches(WINSEL);
     if (cs.display === 'none' || cs.visibility === 'hidden') {
       ov._mwSeen = false; ov.classList.remove('mw-ov');
