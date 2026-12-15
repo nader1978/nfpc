@@ -322,7 +322,7 @@ body.dark #view-eqw .ew-pill{background:#374151;color:#e5e7eb}body.dark #view-eq
     const pg = () => W.aLoading && W.pgP < 100 ? pgHtml() : '', fn = () => pg() + ({ dash: dashTab, recv, est, field: fieldTab, board, req: reqTab, van: vanTab, kpi, hist: histTab, spare: spareTab, inv: invTab, tech: techTab })[W.tab]();
     if (!W.loaded) b.innerHTML = W.loading ? pgHtml() : '<div class="ew-hint" style="padding:14px">No data loaded yet — press Reload.</div>';
     else if (!window.DSTAGE) b.innerHTML = fn();
-    else DSTAGE.stage(b, { div: 'eqw', tab: W.tab, dash: () => (W.tab === 'dash' ? pg() : '') + dashTab(), html: fn, title: (TABS.find(t => t[0] === W.tab) || [, ''])[1], heroExtra: (W.d.job || []).length + ' job(s)', onClose: () => { W.tab = 'dash'; render(); } });
+    else DSTAGE.stage(b, { swap: (t, f) => { const s0 = W.tab; W.tab = t; try { return f(); } finally { W.tab = s0; } }, setTab: t => { W.tab = t; }, div: 'eqw', tab: W.tab, dash: () => (W.tab === 'dash' ? pg() : '') + dashTab(), html: fn, title: (TABS.find(t => t[0] === W.tab) || [, ''])[1], heroExtra: (W.d.job || []).length + ' job(s)', onClose: () => { W.tab = 'dash'; render(); } });
     if (keep) { const sel = [...b.querySelectorAll('input,textarea')].find(e => Object.keys(e.dataset).map(x => x + '=' + e.dataset[x]).join('&') === keep.k && (!keep.id || (e.closest('tr') && (e.closest('tr').dataset.lid || e.closest('tr').dataset.did) === keep.id))); if (sel) { sel.focus(); try { sel.setSelectionRange(keep.s, keep.s); } catch (e) {} } }
     try { if (window.invAfter) { invAfter(); setTimeout(invAfter, 80); } } catch (e) {} }
   /* ---------- actions ---------- */

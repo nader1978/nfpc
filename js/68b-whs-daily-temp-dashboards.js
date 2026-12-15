@@ -204,7 +204,7 @@
     let tb = v.querySelector(':scope > .wd-tabs'), body = v.querySelector(':scope > .wd-body');
     if (!tb) { v.innerHTML = '<div class="pl-tabs wd-tabs" style="margin-bottom:8px"></div><div class="wd-body"></div>'; tb = v.querySelector('.wd-tabs'); body = v.querySelector('.wd-body'); }
     tb.innerHTML = TABS.map(t => `<button type="button" data-${p}-tab="${t[0]}" class="${S.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('');
-    DSTAGE.stage(body, { div: id, tab: S.tab, dash: () => pages.dash || '', html: () => pages[S.tab] || '<div class="wd-none">Nothing to show.</div>', title: (TABS.find(t => t[0] === S.tab) || [, ''])[1], heroExtra: extra || '', onClose: () => { S.tab = 'dash'; (id === 'whdu' ? render1 : render2)(); } });
+    DSTAGE.stage(body, { swap: (t, f) => { const s0 = S.tab; S.tab = t; try { return f(); } finally { S.tab = s0; } }, setTab: t => { S.tab = t; }, div: id, tab: S.tab, dash: () => pages.dash || '', html: () => pages[S.tab] || '<div class="wd-none">Nothing to show.</div>', title: (TABS.find(t => t[0] === S.tab) || [, ''])[1], heroExtra: extra || '', onClose: () => { S.tab = 'dash'; (id === 'whdu' ? render1 : render2)(); } });
     window.scrollTo(0, keepY);
   }
   const analysis = L => `<div class="card wd-card"><div class="card-header"><div class="card-title">🧠 Analysis <span class="text-sm" style="font-weight:400">— auto</span></div></div><ul class="wd-an">${L.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul></div>`;

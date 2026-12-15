@@ -66,7 +66,7 @@ body.dark #view-rmp .rp-pill{background:#374151;color:#e5e7eb}body.dark #view-rm
     const fn = () => ({ dash, stock, entry, qc, count, items: itemsTab, ledger, mob: () => window.RMPXM.mobHtml() })[S.tab]();
     if (!S.st) b.innerHTML = '<div class="rp-hint" style="padding:14px">' + (S.loading ? '⏳ Loading…' : 'No data loaded yet — press Reload.') + '</div>';
     else if (!window.DSTAGE) b.innerHTML = fn();
-    else DSTAGE.stage(b, { div: 'rmp', tab: S.tab, dash, html: fn, title: (TABS.find(t => t[0] === S.tab) || [, ''])[1], heroExtra: S.d.items.length + ' item(s)', onClose: () => { S.tab = 'dash'; render(); } });
+    else DSTAGE.stage(b, { swap: (t, f) => { const s0 = S.tab; S.tab = t; try { return f(); } finally { S.tab = s0; } }, setTab: t => { S.tab = t; }, div: 'rmp', tab: S.tab, dash, html: fn, title: (TABS.find(t => t[0] === S.tab) || [, ''])[1], heroExtra: S.d.items.length + ' item(s)', onClose: () => { S.tab = 'dash'; render(); } });
     calc(); }
   function dash() { const A = alerts(), sm = [...S.st.sum.values()], lots = new Set(S.st.rows.filter(r => r.bal > 0).map(r => r.key)), cnt = t => A.filter(a => a.type === t).length;
     const DD = (t, r, c, sr) => window.SDBD ? SDBD.a(t, r, c, sr) : '', AC = [['Alert', a => a.type], ['Item', a => a.item], ['Detail', a => a.det], ['Suggested action', a => a.act]], AT = t => A.filter(a => [].concat(t).includes(a.type));
