@@ -30,7 +30,7 @@
 <div id="bootLoad" class="bt-st" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;background:#0e1626;color:#fff;font-family:system-ui,Segoe UI,sans-serif"></div>
 <script>
 /* boot progress: counts the app files as they arrive, draws the theme chosen by the administrator (default T · Liquid circle), closes when everything is loaded */
-(function(){var N=152,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
+(function(){var N=153,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
 try{if(B)B.mount(el,null,true);else el.innerHTML='<div style="margin:auto;text-align:center"><b style="font-size:28px;letter-spacing:.2em">ORBIT</b><div id="bootHint"></div></div>'}catch(e){}
 hn=el.querySelector('#bootHint');
 function paint(){if(fin)return;var s=(Date.now()-t0)/1000;P=Math.min(96,Math.round(done/N*100));el.setAttribute('aria-valuenow',P);try{if(B)B.upd(el,P,Math.min(done,N),N)}catch(e){}
@@ -3183,7 +3183,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/59e-wh-overview.js?v=773"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=789"></script>
+<script src="js/60-update-check.js?v=790"></script>
 <script src="js/56-mod-equipment-workshop.js?v=786"></script>
 <script src="js/61-col-tools.js?v=749"></script>
 <script src="js/62-mod-rack-condition.js?v=612"></script>
@@ -3241,7 +3241,8 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/105-nav-looks.js?v=629"></script>
 <script src="js/106-stock-count.js?v=779"></script>
 <script src="js/107-wh-kpi-analysis.js?v=789"></script>
-<script src="js/98-whats-new.js?v=789"></script>
+<script src="js/108-wh-ot-obs.js?v=790"></script>
+<script src="js/98-whats-new.js?v=790"></script>
 <script src="js/98f-data-updates.js?v=729"></script>
 <script src="js/88c-open-trips.js?v=638"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>
