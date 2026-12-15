@@ -93,7 +93,7 @@
   const curYM = () => { if (S.ym) return S.ym; const ds = haveAt() ? at.rows.map(r => r.date).sort() : []; return (ds.length ? ds[ds.length - 1] : new Date().toISOString().slice(0, 10)).slice(0, 7); };
   const ymOpts = () => { const s = new Set(haveAt() ? at.rows.map(r => r.date.slice(0, 7)) : []); s.add(curYM()); return [...s].sort().reverse(); };
   function bar() { const L = mine(), ym = curYM();
-    return `<div class="wot-bar"><label>Month <select data-wot="ym">${ymOpts().map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${mlab(m)}</option>`).join('')}</select></label>${S.tab === 'my' || S.tab === 'ob' ? `<label>Warehouse <select data-wot="wh">${L.map(n => `<option${n === S.wh ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}<button type="button" class="secondary small" data-wot="refresh">🔄 Refresh attendance</button></div>`; }
+    return `<div class="wot-bar"><label>Month <select data-wot="ym">${ymOpts().map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${mlab(m)}</option>`).join('')}</select></label>${S.tab === 'my' || S.tab === 'ob' || S.tab === 'st' ? `<label>Warehouse <select data-wot="wh">${L.map(n => `<option${n === S.wh ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}<button type="button" class="secondary small" data-wot="refresh">🔄 Refresh attendance</button></div>`; }
   const tile = (t, v, sub, cls) => `<div class="wot-tile ${cls || ''}"><small>${t}</small><b>${v}</b><span>${sub || ''}</span></div>`;
   function myPage() {
     const n = S.wh, R = n ? calc(n, curYM()) : null; if (!R) return '<div class="wot-empty">No warehouse is set up for you yet. The administrator publishes the targets in ⚙ Setup.</div>'; if (!R.ok) return `<div class="wot-empty">${esc(R.why)}</div>`;
@@ -134,6 +134,20 @@
       if (R.mtdN > R.paceN * 1.1 + 5) add(`Normal hours are above the plan (${fN(R.mtdN)} h vs ${fN(R.paceN)} h) — check whether staff is above the headcount needed.`); else if (R.mtdN < R.paceN * .9 - 5) add(`Normal hours are below the plan (${fN(R.mtdN)} h vs ${fN(R.paceN)} h) — work is being covered by overtime instead of normal hours.`, 'wot-warn'); }
     if (R.ok && R.left > 0) add(`For the remaining <b>${R.left}</b> days: about <b>${fN(R.wdN + R.wdOT, 1)} h/day</b> on working days (${R.sN} staff normal + ${R.sOw} on OT) and <b>${fN(R.weOT, 1)} OT h/day</b> on week-off days (${R.sOe} staff).`);
     return `<div class="wot-h">📝 Observations — ${esc(n)} · ${mlab(R.ym)} ${bdg(st)}</div><ul class="wot-ul">${out.join('')}</ul>`; }
+  /* the staff under a warehouse: Employees_tbl (WHs_Link) + anyone who has attendance there, with the month-to-date hours */
+  function staffOf(R) {
+    const m = new Map(), c = aemCol(), E = window.AEM && AEM.E, nmCol = E && E.nameCol;
+    if (E && c && E.emp) E.emp.forEach(o => { if (String(o.v[c] || '').trim() === R.map) m.set(o.k, { file: o.file, name: o.name || (nmCol ? o.v[nmCol] : '') || '', pos: '', d: 0, nh: 0, ot: 0, we: 0, last: '', emp: true }); });
+    R.rows.forEach(r => { let cc; try { cc = a2Calc(r); } catch (e) { return; } const k = kF(r.id); let o = m.get(k); if (!o) m.set(k, o = { file: r.id, name: r.name, pos: '', d: 0, nh: 0, ot: 0, we: 0, last: '', emp: false }); if (!o.name) o.name = r.name; if (r.pos) o.pos = r.pos;
+      if (cc.h > 0) { o.d++; o.nh += cc.nh; o.ot += cc.ot; if (R.we.includes(dow(r.date))) o.we += cc.ot; if (r.date > o.last) o.last = r.date; } });
+    return [...m.values()].sort((a, b) => b.ot - a.ot || String(a.name).localeCompare(String(b.name))); }
+  function stPage() {
+    const n = S.wh, R = n ? calc(n, curYM()) : null; if (!R || !R.ok) return '<div class="wot-empty">' + (R ? esc(R.why) : 'No warehouse selected.') + '</div>';
+    const L = staffOf(R), N = L.length, fair = N ? R.otT / N : 0, tot = L.reduce((a, o) => a + o.ot, 0), act = L.filter(o => o.d > 0).length;
+    return `<div class="wot-tiles">${tile('Staff in the warehouse', fN(N), 'from Employees_tbl · ' + fN(act) + ' worked this month')}${tile('OT target per person', fN(fair, 1) + ' h', 'monthly OT target ÷ staff')}${tile('OT so far', fN(tot) + ' h', 'avg ' + fN(act ? tot / act : 0, 1) + ' h per working person')}${tile('Staff above their share', fN(L.filter(o => fair && o.ot > fair).length), 'already over ' + fN(fair, 1) + ' h OT', L.some(o => fair && o.ot > fair) ? 'wot-s-miss' : 'wot-s-ok')}</div>
+    <div class="wot-note">Staff under <b>${esc(R.map)}</b> (WHs_Link in Employees_tbl, as in Attendance by Employees), with their hours from ${dmy(dstr(R.ym, 1))} to ${R.lastD ? dmy(R.lastD) : '—'}. Sorted by OT hours; the share column compares each person's OT with an equal share of the warehouse's monthly OT target.</div>
+    <div class="wot-w"><table class="wot-t"><thead><tr><th>#</th><th>File no.</th><th>Name</th><th>Position</th><th>Days worked</th><th>Normal h</th><th>OT h</th><th>OT h / day worked</th><th>Week-off OT h</th><th>% of own share</th><th>Last day</th><th>Flag</th></tr></thead><tbody>${L.map((o, i) => { const sh = fair ? o.ot / fair : 0, avg = o.d ? o.ot / o.d : 0, flag = !o.d ? '<span class="wot-na">no attendance</span>' : sh > 1 ? '<span class="wot-b wot-miss">Above share</span>' : sh > .8 ? '<span class="wot-b wot-near">Near share</span>' : avg > (+CFG.wdCap || 3) ? '<span class="wot-b wot-near">High daily OT</span>' : '<span class="wot-b wot-ok">OK</span>';
+      return `<tr><td>${i + 1}</td><td>${esc(o.file)}</td><td><b>${esc(o.name)}</b>${o.emp ? '' : ' <span class="wot-na">not in Employees_tbl</span>'}</td><td>${esc(o.pos)}</td><td class="n">${o.d}</td><td class="n">${fN(o.nh)}</td><td class="n"><b>${fN(o.ot)}</b></td><td class="n">${fN(avg, 1)}</td><td class="n">${fN(o.we)}</td><td class="n">${fair ? fN(sh * 100, 0) + '%' : '—'}</td><td>${o.last ? dmy(o.last) : ''}</td><td>${flag}</td></tr>`; }).join('') || '<tr><td colspan="12">No staff found for this warehouse.</td></tr>'}</tbody></table></div>`; }
   function setupPage() {
     if (!isAdm()) return '<div class="wot-empty">Only an administrator can change the targets. They are published for every warehouse in-charge.</div>';
     const KP = window.WHKPI, hasK = KP && KP.D && Object.keys(KP.D().k).length, ms = hasK ? KP.months() : [], names = whList();
@@ -148,10 +162,10 @@
     const KP = window.WHKPI; if (!KP) return; const D = KP.D(); let n = 0; ym = ym || KP.months().slice(-1)[0];
     D.order.filter(l => !/^overall/i.test(l)).forEach(l => { const v = k => KP.val(l, k, ym); const N = v('Total normal hours'), O = v('Total overtime'); if (N == null && O == null) return; const rt = KP.tgt(l, 'Overtime rate', ym), old = CFG.wh[l] || {}; CFG.wh[l] = Object.assign({}, old, { n: N || 0, o: O || 0, hc: v('Total headcount'), rt: rt || old.rt || 0 }); n++; });
     CFG.month = ym; saveLocal(); S.msg = '✔ ' + n + ' warehouses imported from the KPI file (' + mlab(ym) + '). Check the figures, then publish.'; }
-  const TABS = [['my', '📅 Daily target'], ['all', '🏭 All warehouses'], ['ob', '📝 Observations'], ['set', '⚙ Setup (admin)']];
+  const TABS = [['my', '📅 Daily target'], ['all', '🏭 All warehouses'], ['st', '👥 Staff'], ['ob', '📝 Observations'], ['set', '⚙ Setup (admin)']];
   function render() { const b = Q('#whotBody'); if (!b) return; const L = mine(); if (!L.includes(S.wh)) S.wh = L[0] || ''; const st = Q('#whotStatus');
     const head = `<div class="wot-bar">${TABS.map(t => `<button type="button" class="wot-tab${S.tab === t[0] ? ' on' : ''}" data-wot="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
-    let body = S.busy ? '<div class="wot-empty">⏳ Reading the attendance…</div>' : S.err && !haveAt() ? `<div class="wot-empty">${esc(S.err)}</div>` : ({ my: myPage, all: allPage, ob: obPage, set: setupPage })[S.tab]();
+    let body = S.busy ? '<div class="wot-empty">⏳ Reading the attendance…</div>' : S.err && !haveAt() ? `<div class="wot-empty">${esc(S.err)}</div>` : ({ my: myPage, all: allPage, st: stPage, ob: obPage, set: setupPage })[S.tab]();
     if (st) st.textContent = S.msg || ''; b.innerHTML = head + (S.tab === 'set' ? '' : bar()) + body; }
   async function init(force) { S.busy = true; render(); try { await pull(); await loadAtt(force); } catch (e) { S.err = e.message || String(e); } S.busy = false; S.loaded = true; render(); }
   document.addEventListener('click', async e => { const v = Q('#view-whot'); if (!v || !v.contains(e.target)) return; const t = e.target.closest('[data-wot]'); if (!t) return; const a = t.dataset.wot;
