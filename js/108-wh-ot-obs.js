@@ -103,8 +103,10 @@
   const stat = R => !R.ok || !R.hasData ? ['', 'no data'] : R.mtdO > R.otT ? ['miss', 'Target already exceeded'] : R.otVs > R.paceT * .1 + 1 ? ['miss', 'Above the pace'] : R.otVs > 0 ? ['near', 'Slightly above the pace'] : ['ok', 'Within the pace'];
   const bdg = s => s[0] ? `<span class="wot-b wot-${s[0]}">${s[1]}</span>` : '<span class="wot-na">no data</span>';
   /* ---------- pages ---------- */
-  const curYM = () => { if (S.ym) return S.ym; const ds = haveAt() ? at.rows.map(r => r.date).sort() : []; return (ds.length ? ds[ds.length - 1] : new Date().toISOString().slice(0, 10)).slice(0, 7); };
-  const ymOpts = () => { const s = new Set(haveAt() ? at.rows.map(r => r.date.slice(0, 7)) : []); s.add(curYM()); return [...s].sort().reverse(); };
+  const todayS = () => { try { return new Date().toLocaleDateString('en-CA'); } catch (e) { return new Date().toISOString().slice(0, 10); } };
+  const lastAtt = () => haveAt() ? at.rows.reduce((m, r) => r.date > m ? r.date : m, '') : '';
+  const curYM = () => S.ym || todayS().slice(0, 7);   /* the current calendar month, also while its attendance has not been uploaded yet */
+  const ymOpts = () => { const s = new Set(haveAt() ? at.rows.map(r => r.date.slice(0, 7)) : []); s.add(todayS().slice(0, 7)); s.add(curYM()); return [...s].sort().reverse(); };
   function bar() { const L = mine(), ym = curYM();
     return `<div class="wot-bar"><label>Month <select data-wot="ym">${ymOpts().map(m => `<option value="${m}"${m === ym ? ' selected' : ''}>${mlab(m)}</option>`).join('')}</select></label>${S.tab === 'my' || S.tab === 'ob' || S.tab === 'st' || S.tab === 'tm' ? `<label>Warehouse <select data-wot="wh">${L.map(n => `<option${n === S.wh ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}<button type="button" class="secondary small" data-wot="refresh">🔄 Refresh attendance</button></div>`; }
   const dr = (k, n, a) => ` data-dr="${k}|${esc(n)}|${esc(a || '')}" title="Double-click to see the source"`;
@@ -128,7 +130,7 @@
       ${tile('Pace today', (R.otVs > 0 ? '+' : '') + fN(R.otVs) + ' h', `vs the ${fN(R.paceT)} h planned up to ${R.lastD ? dmy(R.lastD) : '—'}`, 'wot-s-' + st[0], dr('calc', n))}
       ${tile('Normal hours', fN(R.mtdN) + ' / ' + fN(R.nT), `${fN(R.remN)} h remaining`, '', dr('nh', n))}
       ${tile('Projected month-end OT', fN(R.proj) + ' h', `${R.projVs > 0 ? '+' : ''}${fN(R.projVs * 100, 0)}% vs target at the current daily rate`, R.projVs > .05 ? 'wot-s-miss' : R.projVs > 0 ? 'wot-s-near' : 'wot-s-ok', dr('calc', n))}</div>
-      <div class="wot-note">${bdg(st)} Attendance data up to <b>${R.lastD ? dmy(R.lastD) : 'no day uploaded'}</b>. Calendar ${R.days} days · ${R.nWd} working + ${R.nWe} week-off (${R.we.map(d => DOWN[d]).join('/')}) · <b>${R.left}</b> days left (${R.remWd} working, ${R.remWe} week-off). Week-off days carry ${fN(R.weShare * 100, 0)}% of the OT (from the last 30 days).</div>
+      <div class="wot-note">${bdg(st)} Attendance data up to <b>${R.lastD ? dmy(R.lastD) : 'no day uploaded for ' + mlab(R.ym)}</b>${!R.hasData && lastAtt() ? ' (the latest uploaded day is ' + dmy(lastAtt()) + ')' : ''}. Calendar ${R.days} days · ${R.nWd} working + ${R.nWe} week-off (${R.we.map(d => DOWN[d]).join('/')}) · <b>${R.left}</b> days left (${R.remWd} working, ${R.remWe} week-off). Week-off days carry ${fN(R.weShare * 100, 0)}% of the OT (from the last 30 days).</div>
       <div class="wot-h">🧭 What to plan for the remaining ${R.left} day(s)</div>
       <div class="wot-w wot-dr" ${dr('calc', n)}><table class="wot-t"><thead><tr><th>Day type</th><th>Days left</th><th>Normal h / day</th><th>OT h / day</th><th>Total h / day</th><th>Staff needed (normal)</th><th>Staff on OT</th></tr></thead><tbody>
       <tr><td><b>Working day</b></td><td class="n">${R.remWd}</td><td class="n">${fN(R.wdN, 1)}</td><td class="n">${fN(R.wdOT, 1)}</td><td class="n"><b>${fN(R.wdN + R.wdOT, 1)}</b></td><td class="n"><b>${R.remWd ? R.sN : '—'}</b> <small>(${R.std} h shift)</small></td><td class="n"><b>${R.remWd ? R.sOw : '—'}</b> <small>(max ${CFG.wdCap} h each)</small></td></tr>
