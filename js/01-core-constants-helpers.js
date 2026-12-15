@@ -628,6 +628,8 @@ window.ORBFR = (function () {
   const kick = () => { if (!q) q = setTimeout(scan, 400); };
   const start = () => { new MutationObserver(ms => { if (ms.some(m => ![...m.addedNodes].every(n => n.nodeType === 1 && (n.classList.contains('orbfr') || n.classList.contains('orb-cr'))))) kick(); }).observe(document.body, { childList: true, subtree: true }); kick(); };
   window.ORBFR.scan = scan;
+  /* ORBFR.preset(table, [{col:'Machine', op:'eq', v:'Pallet Conveyer'}, …]) — open the Filter Results panel of a table with these filters already set (user can change, add or remove them) */
+  window.ORBFR.preset = (t, list) => { try { const hs = heads(t); if (!hs) return; const k = sig(t, hs), st = STATE[k] || (STATE[k] = { rows: [] }); st.rows = (list || []).map(r => { const h = hs.find(x => x.h.toLowerCase() === String(r.col).toLowerCase()); return h ? { f: h.k, op: r.op || 'eq', v: r.v } : null; }).filter(Boolean); t.__frs = st; if (t.__frHost) { t.__frHost.remove(); t.__frHost = null; } scan(); } catch (e) { } };
   /* "select all" in a filtered table ticks ONLY the rows that pass the filter (so bulk actions run on the filtered rows, not the whole table) */
   const hdrAll = e => { const c = e.target; if (!c || c.tagName !== 'INPUT' || c.type !== 'checkbox' || !c.closest) return null; const th = c.closest('thead th'); if (!th || c.dataset.stc || c.dataset.orbfrSkip) return null; const t = th.closest('table'); if (!t || !t.__frs || !window.ORBFR.active(t.__frs)) return null; return { c, t }; };
   const hdrSet = (c, t) => { const want = c.checked, key = t.__frHost && t.__frHost.dataset.k; let guard = 0;
