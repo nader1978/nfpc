@@ -37,9 +37,15 @@
     try { if (getGlobalAccessToken() && getGlobalSiteUrl()) { const cfg = typeof atSpCfg === 'function' ? atSpCfg() : { mode: 'list' }; if (cfg.mode === 'file') { if (typeof atSpSync === 'function') await atSpSync(true); } else { const C = await atListCtx(); await atListLoad(C, force ? 'replace' : undefined); } } }
     catch (e) { if (!haveAt()) S.err = 'Could not read the attendance from SharePoint: ' + (e.message || e); }
     for (let i = 0; i < 120 && !haveAt() && typeof atSpSync === 'function' && atSpSync.busy; i++) await new Promise(r => setTimeout(r, 500));
-    try { if (window.AEM && (force || !(AEM.E.emp && AEM.E.emp.length))) { S.msg = '⏳ Reading Employees_tbl (WHs_Link) from Attendance by Employees…'; render(); for (let i = 0; i < 120 && AEM.E.loading; i++) await new Promise(r => setTimeout(r, 500)); if (!(AEM.E.emp && AEM.E.emp.length)) await AEM.load(!!force); S.msg = ''; } } catch (e) { S.msg = '⚠ Employees_tbl not read: ' + (e.message || e); }
     if (!haveAt() && !S.err) S.err = 'No attendance data was found. Upload the daily attendance in Attendance Analytics (or check the SharePoint connection) and press Refresh.';
   }
+  /* Employees_tbl (with the chosen field) is read through the Attendance by Employees page, whether or not the attendance is already in memory */
+  async function ensureEmp(force) {
+    if (!window.AEM) { S.msg = '⚠ The Attendance by Employees module is not available.'; return; }
+    try { for (let i = 0; i < 120 && AEM.E.loading; i++) await new Promise(r => setTimeout(r, 500));
+      if (force || !(AEM.E.emp && AEM.E.emp.length)) { S.msg = '⏳ Reading Employees_tbl…'; render(); await AEM.load(!!force); }
+      S.msg = (AEM.E.emp && AEM.E.emp.length) ? '' : '⚠ Employees_tbl could not be read' + (AEM.E.err ? ': ' + AEM.E.err : ' — check the SharePoint connection') + '. Press Refresh attendance to try again.'; }
+    catch (e) { S.msg = '⚠ Employees_tbl not read: ' + (e.message || e); } }
   /* ---------- warehouse mapping: KPI name → attendance warehouse ---------- */
   /* the warehouse of an attendance row = the WHs_Link of the employee in Employees_tbl, exactly as the Attendance by Employees page links them (by file number);
      where the employee has none, the Management-report link, then the location written in the attendance */
@@ -47,9 +53,11 @@
   const aemCol = () => { const E = window.AEM && AEM.E; if (!E || !E.cols) return ''; const f = re => E.cols.find(c => re.test(c.name) || re.test(c.label)); if (CFG.field) { const c = E.cols.find(c => c.name === CFG.field); if (c) return c.name; } const c = f(/^region$/i) || f(/^whs.?_?location$/i) || f(/^whs.?_?link$/i) || f(/warehouse/i); return c ? c.name : ''; };
   const kF = v => { try { return atKey(v); } catch (e) { return String(v == null ? '' : v).trim().replace(/^0+/, '').toUpperCase(); } };
   const keyOf = r => { try { const E = window.AEM && AEM.E, c = aemCol(); if (E && c && E.map && E.map.size) { const o = E.map.get(kF(r.id)), w = o && o.v[c]; return w ? String(w).trim() : ''; } } catch (e) { }
+    if (window.AEM) return '';
     let w = ''; try { w = a2MngtWh(r); } catch (e) { } if (w) return w; try { return String(a2StoreRaw(r) || r.loc || r.sec || '').trim(); } catch (e) { return String(r.loc || r.sec || '').trim(); } };
   /* the choices = the values of the chosen Employees_tbl field (the same values the Attendance by Employees filter shows), nothing else */
   const attWhs = () => { const s = new Map(); try { const E = window.AEM && AEM.E, c = aemCol(); if (E && c && E.emp && E.emp.length) { E.emp.forEach(o => { const w = o.v[c]; if (w) s.set(String(w).trim(), 1); }); return [...s.keys()].sort((a, b) => a.localeCompare(b)); } } catch (e) { }
+    if (window.AEM) return [];   /* Employees_tbl not read yet: no guessed names */
     if (haveAt()) at.rows.forEach(r => { const w = keyOf(r); if (w && w !== '(blank)') s.set(w, 1); }); return [...s.keys()].sort(); };
   const autoMaps = name => { const c = core(name), A = attWhs().filter(a => core(a).length >= 2); let r = A.filter(a => nk(a) === nk(name) || core(a) === c || (c.length >= 3 && core(a).startsWith(c))); if (!r.length && c.length >= 3) r = A.filter(a => core(a).length >= 3 && (core(a).includes(c) || c.includes(core(a)))); return r; };
   const whList = () => Object.keys(CFG.wh).sort((a, b) => a.localeCompare(b));
@@ -189,7 +197,7 @@
   function setupPage() {
     if (!isAdm()) return '<div class="wot-empty">Only an administrator can change the targets. They are published for every warehouse in-charge.</div>';
     const KP = window.WHKPI, hasK = KP && KP.D && Object.keys(KP.D().k).length, ms = hasK ? KP.months() : [], names = whList();
-    return (haveAt() ? '' : '<div class="wot-note" style="color:#b45309">⚠ The attendance is not loaded, so the attendance warehouses cannot be listed. <button type="button" class="secondary small" data-wot="refresh">🔄 Refresh attendance</button> or check the SharePoint connection.</div>') + `<div class="wot-note">Each warehouse gets a <b>monthly hours target</b> from its last-month KPI hours: <b>total hours × OT-rate target × (1 − margin)</b> = OT target; the rest are normal hours. The margin (default ${CFG.adj}%) and every figure can be changed. Press <b>Publish</b> to make the targets visible to the warehouse in-charges.</div>
+    return ((window.AEM && AEM.E.emp && AEM.E.emp.length) ? '' : '<div class="wot-note" style="color:#b45309">⚠ Employees_tbl is not loaded, so the choices cannot be listed. <button type="button" class="secondary small" data-wot="refresh">🔄 Load Employees_tbl</button></div>') + (haveAt() ? '' : '<div class="wot-note" style="color:#b45309">⚠ The attendance is not loaded, so the attendance warehouses cannot be listed. <button type="button" class="secondary small" data-wot="refresh">🔄 Refresh attendance</button> or check the SharePoint connection.</div>') + `<div class="wot-note">Each warehouse gets a <b>monthly hours target</b> from its last-month KPI hours: <b>total hours × OT-rate target × (1 − margin)</b> = OT target; the rest are normal hours. The margin (default ${CFG.adj}%) and every figure can be changed. Press <b>Publish</b> to make the targets visible to the warehouse in-charges.</div>
     <div class="wot-bar"><label>Baseline month (KPI)<select data-wot="kmonth" ${hasK ? '' : 'disabled'}>${ms.slice().reverse().map(m => `<option value="${m}">${mlab(m)}</option>`).join('') || '<option>Load the KPI file first</option>'}</select></label><button type="button" class="small" data-wot="import" ${hasK ? '' : 'disabled'}>⬇ Import from KPI file</button>
       <label>Link staff to warehouses by (Employees_tbl field)<select data-wot="field">${(window.AEM && AEM.E && AEM.E.cols || []).map(c => `<option value="${esc(c.name)}"${c.name === aemCol() ? ' selected' : ''}>${esc(c.label || c.name)}</option>`).join('') || '<option>Employees_tbl not loaded</option>'}</select></label><label>Default buffer (points below the OT-rate target)<input type="number" step="0.5" data-wot="adj" value="${CFG.adj}" style="width:80px"></label><label>Max OT h / person (working day)<input type="number" step="0.5" data-wot="wdCap" value="${CFG.wdCap}" style="width:80px"></label><label>Hours / person (week-off)<input type="number" step="0.5" data-wot="weCap" value="${CFG.weCap}" style="width:80px"></label>
       <label>Week-off days<span class="wot-dows">${DOWN.map((d, i) => `<label class="wot-ck"><input type="checkbox" data-wot="we" value="${i}" ${CFG.we && CFG.we.includes(i) ? 'checked' : ''}>${d}</label>`).join('')}</span></label><button type="button" class="success" data-wot="publish">📤 Publish for everybody</button></div>
@@ -242,7 +250,7 @@
     const head = `<div class="wot-bar">${TABS.map(t => `<button type="button" class="wot-tab${S.tab === t[0] ? ' on' : ''}" data-wot="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>`;
     let body = S.busy ? '<div class="wot-empty">⏳ Reading the attendance…</div>' : S.err && !haveAt() ? `<div class="wot-empty">${esc(S.err)}</div>` : ({ my: myPage, all: allPage, tm: tmPage, st: stPage, ob: obPage, set: setupPage })[S.tab]();
     if (st) st.textContent = S.msg || ''; b.innerHTML = head + (S.tab === 'set' ? '' : bar()) + body; }
-  async function init(force) { S.busy = true; render(); try { await pull(); await loadAtt(force); } catch (e) { S.err = e.message || String(e); } S.busy = false; S.loaded = true; render(); }
+  async function init(force) { S.busy = true; render(); try { await pull(); await loadAtt(force); await ensureEmp(force); } catch (e) { S.err = e.message || String(e); } S.busy = false; S.loaded = true; render(); }
   document.addEventListener('click', async e => { const v = Q('#view-whot'); if (!v || !v.contains(e.target)) return; const t = e.target.closest('[data-wot]'); if (!t) return; const a = t.dataset.wot;
     if (a === 'tab') { S.tab = t.dataset.t; render(); } else if (a === 'refresh') init(true);
     else if (a === 'import') { const sel = Q('select[data-wot="kmonth"]'); importKpi(sel && sel.value); render(); }
