@@ -39,17 +39,16 @@
       const rk = !blank(out.Location_Code) ? find(out.Location_Code) : null;
       const slRack = !blank(out.Storage_Location) && !!find(out.Storage_Location);   /* mobile rows keep the rack code in Storage_Location — leave them as they are */
       if (slRack && T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr)) { const r2 = find(out.Storage_Location); if (r2 && r2.r3d) out.PLT_Rack_Nr = r2.r3d; }
-      if (!isUpdate && T.PLT_Position && blank(out.PLT_Position) && /bulk/i.test(out.Move_Mode || '')) out.PLT_Position = 0;   /* PLT_Position is mandatory in the list — bulk has no pallet position → 0 */
       if (rk && !slRack) { if (blank(out.Storage_Location)) out.Storage_Location = rk.loc || ''; if (T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr) && rk.r3d) out.PLT_Rack_Nr = rk.r3d; }
       if (!LC) { const code = !blank(out.Location_Code) ? out.Location_Code : ''; delete out.Location_Code;   /* the column does not exist in this list */
         if (isUpdate && !['Storage_Location', 'PLT_Rack_Nr', 'PLT_Position'].some(k => has(out, k))) return out; const m = [];
         if ((!isUpdate || has(out, 'Storage_Location')) && blank(out.Storage_Location)) m.push('location (Storage_Location)');
         if ((!isUpdate || has(out, 'PLT_Rack_Nr')) && blank(out.PLT_Rack_Nr)) m.push('rack no. (PLT_Rack_Nr)');
-        if ((!isUpdate || has(out, 'PLT_Position')) && !/bulk/i.test(out.Move_Mode || '') && !(Number(String(out.PLT_Position == null ? '' : out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position (PLT_Position)');
+        if ((!isUpdate || has(out, 'PLT_Position')) && !(Number(String(out.PLT_Position == null ? '' : out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position (PLT_Position)');
         if (m.length) fail(out, m, 'a location (Storage_Location), a rack no. (PLT_Rack_Nr) and a pallet position (PLT_Position)'); return out; }
-      if (isUpdate) { const m = []; if (has(out, 'Location_Code') && blank(out.Location_Code)) m.push('rack code'); if (has(out, 'Storage_Location') && blank(out.Storage_Location)) m.push('location'); if (has(out, 'PLT_Rack_Nr') && T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr)) m.push('rack no.'); if (has(out, 'PLT_Position') && blank(out.PLT_Position) && !/bulk/i.test(out.Move_Mode || '')) m.push('pallet position'); if (m.length) fail(out, m, 'its rack code, location, rack no. and pallet position'); return out; }
+      if (isUpdate) { const m = []; if (has(out, 'Location_Code') && blank(out.Location_Code)) m.push('rack code'); if (has(out, 'Storage_Location') && blank(out.Storage_Location)) m.push('location'); if (has(out, 'PLT_Rack_Nr') && T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr)) m.push('rack no.'); if (has(out, 'PLT_Position') && !(Number(String(out.PLT_Position == null ? '' : out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position'); if (m.length) fail(out, m, 'its rack code, location, rack no. and pallet position'); return out; }
       const m = []; if (blank(out.Location_Code)) m.push('rack code (Location_Code)'); if (blank(out.Storage_Location)) m.push('location (Storage_Location)'); if (T.PLT_Rack_Nr && blank(out.PLT_Rack_Nr)) m.push('rack no. (PLT_Rack_Nr)');
-      if (!/bulk/i.test(out.Move_Mode || '') && !(Number(String(out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position (PLT_Position)');
+      if (!(Number(String(out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position (PLT_Position)');
       if (!blank(out.Location_Code) && typeof SRK !== 'undefined' && SRK.ok && !rk) m.push('a rack code that exists in the rack setup (“' + out.Location_Code + '” not found)');
       if (m.length) fail(out, m, 'a rack code, a location, a rack no. and a pallet position');
       return out; }
@@ -57,7 +56,7 @@
     if (T.Location_Code && T.Rack_Code && T.PLT_Position) {
       if (isUpdate || !qty) return fields;
       if (blank(out.Rack_Code) && !blank(out.Location_Code)) out.Rack_Code = out.Location_Code; if (blank(out.Location_Code) && !blank(out.Rack_Code)) out.Location_Code = out.Rack_Code;
-      const m = []; if (blank(out.Location_Code)) m.push('location code'); if (blank(out.Rack_Code)) m.push('rack code'); if (blank(out.PLT_Position) && !/bulk/i.test(out.Move_Mode || '')) m.push('pallet position');
+      const m = []; if (blank(out.Location_Code)) m.push('location code'); if (blank(out.Rack_Code)) m.push('rack code'); if (!(Number(String(out.PLT_Position == null ? '' : out.PLT_Position).replace(/\D/g, '')) > 0)) m.push('pallet position');
       if (m.length) fail(out, m, 'a location code, a rack code and a pallet position'); return out; }
     /* ---- RMPM movements (Item_Code + Location, Qty_In / Qty_Out) ---- */
     if (T.Location && T.Item_Code && (has(out, 'Qty_In') || has(out, 'Qty_Out')) && !isUpdate) {
@@ -115,8 +114,8 @@
   const NEEDED = ['Storage_Location', 'PLT_Rack_Nr', 'PLT_Position'];
   function ledgerOf(url) { const m = /\/lists\/([0-9a-f-]{36}|[^/?]+)\/items/i.exec(String(url || '')) || /lists\(guid'([0-9a-f-]{36})'\)\/items/i.exec(String(url || '')); const id = m ? decodeURIComponent(m[1]) : '', T = id && (window.SP_COLT || {})[id]; return { id, T, led: T ? !!(T.PLT_Position && T.Storage_Location && T.PLT_Rack_Nr) : null }; }
   function badFields(url, method, f) { if (!f || typeof f !== 'object') return ''; const L = ledgerOf(url); if (!L.id) return '';
-    if (/POST/i.test(method)) { const led = L.led === null ? shaped(f) : L.led; if (!led) return ''; const m = NEEDED.filter(k => blank(f[k])); return m.length ? label(f) + ' missing ' + m.join(', ') : ''; }
-    if (/PATCH|PUT|MERGE/i.test(method)) { if (!L.led) return ''; const m = NEEDED.filter(k => has(f, k) && blank(f[k])); return m.length ? 'it would blank ' + m.join(', ') : ''; }
+    if (/POST/i.test(method)) { const led = L.led === null ? shaped(f) : L.led; if (!led) return ''; const m = NEEDED.filter(k => k === 'PLT_Position' ? !(Number(String(f[k] == null ? '' : f[k]).replace(/\D/g, '')) > 0) : blank(f[k])); return m.length ? label(f) + ' missing ' + m.join(', ') : ''; }
+    if (/PATCH|PUT|MERGE/i.test(method)) { if (!L.led) return ''; const m = NEEDED.filter(k => has(f, k) && (k === 'PLT_Position' ? !(Number(String(f[k] == null ? '' : f[k]).replace(/\D/g, '')) > 0) : blank(f[k]))); return m.length ? 'it would blank ' + m.join(', ') : ''; }
     return ''; }
   function netCheck(url, method, bodyText) { let b; try { b = JSON.parse(bodyText); } catch (e) { return ''; }
     if (/\$batch/i.test(url) && b && Array.isArray(b.requests)) { for (const r of b.requests) { const m = String(r.method || ''), u = String(r.url || ''); if (!/\/items/i.test(u) || /^(GET|DELETE)$/i.test(m)) continue; const e = badFields(u, m, /^POST$/i.test(m) ? (r.body && r.body.fields) : r.body); if (e) return e; } return ''; }
