@@ -1,5 +1,5 @@
 /* ---------- new-version check: the page compares its own build with version.json (never cached) and offers a one-click refresh ---------- */
-const APP_BUILD = '804', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + String(Math.max(1, +APP_BUILD - 472)).padStart(2, '0'); // APP_SERIAL = the version shown to people; APP_BUILD = the file build the update check compares
+const APP_BUILD = '805', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + String(Math.max(1, +APP_BUILD - 472)).padStart(2, '0'); // APP_SERIAL = the version shown to people; APP_BUILD = the file build the update check compares
 (function () { const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = n => String(n).padStart(2, '0');
   const tick = () => { const c = document.getElementById('sbClock'); if (c) { const d = new Date(); c.textContent = '🕒 ' + D[d.getDay()] + ' ' + d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); }
     const a = document.getElementById('sbAi'); if (a) { let k = null; try { k = window.LIM && LIM.aiCfg ? LIM.aiCfg() : null; } catch (e) {} const t = k && k.key ? '✦ AI · Google Gemini (' + (k.model || '') + ')' : '✦ AI · not switched on'; if (a.textContent !== t) a.textContent = t; a.style.opacity = k && k.key ? '1' : '.7'; } };
@@ -21,14 +21,27 @@ const APP_BUILD = '804', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + 
     if (!pol) { try { pol = JSON.parse(localStorage.getItem(PK) || '{}') || {}; } catch (e) { pol = {}; } } return pol; }
   const modeFor = async b => { const P = await getPol(); return (P.per && P.per[b]) || P.def || 'mandatory'; };
   const uaShort = () => { const u = navigator.userAgent || ''; const br = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'Browser', os = /Windows/.test(u) ? 'Windows' : /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Mac OS/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : ''; return br + (os ? ' · ' + os : ''); };
+  /* session tracking: li = when this sign-in began (kept across page reloads of the same tab), lo = last sign-out on this device, on = 1 while signed in, at = last heartbeat */
+  const SSK = 'orbit_uvsess', LOK = 'orbit_uvlo'; let lastAct = Date.now(); ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+  const getSess = () => { try { return JSON.parse(sessionStorage.getItem(SSK) || 'null'); } catch (e) { return null; } };
+  const sess = u => { let x = getSess(); if (!x || x.u !== u) { x = { u, li: new Date().toISOString() }; try { sessionStorage.setItem(SSK, JSON.stringify(x)); } catch (e) {} } return x; };
+  const loOf = u => { try { return (JSON.parse(localStorage.getItem(LOK) || '{}') || {})[u] || ''; } catch (e) { return ''; } };
+  async function write(who, ex) {
+    const c = await tpCtx(); if (!c) return false; const u = who.u, now = new Date().toISOString();
+    const val = JSON.stringify(Object.assign({ u, n: who.n || '', r: who.r || '', b: APP_BUILD, s: APP_SERIAL, p: pend || '', at: now, ua: uaShort(), m: /mobile\.html/i.test(location.pathname) ? 'phone' : 'desktop' }, ex)), title = 'UserVer:' + u; let ids = {}; try { ids = JSON.parse(localStorage.getItem(UVK) || '{}') || {}; } catch (e) {} let id = ids[u] || '';
+    if (id) { try { await updateItem(c.siteId, c.listId, id, spCoerceFields(c.listId, { Config_Value: val }), c.token); return true; } catch (e) { id = ''; } }
+    const ex2 = (await fetchAllItems(c.siteId, c.listId, c.token)).find(x => String((x.fields || {}).Title || '').trim() === title);
+    if (ex2) { id = ex2.id; await updateItem(c.siteId, c.listId, id, spCoerceFields(c.listId, { Config_Value: val }), c.token); } else { const r = await createItem(c.siteId, c.listId, { Title: title, Config_Value: val }, c.token); id = r && r.id; }
+    if (id) { ids[u] = id; try { localStorage.setItem(UVK, JSON.stringify(ids)); } catch (e) {} } return true; }
   async function report(force) {
     if (!signed() || typeof tpCtx !== 'function' || typeof updateItem !== 'function') return; const u = String(currentUser.username || '').toLowerCase(); if (!u) return;
-    const sig = APP_BUILD + '|' + pend; if (!force && lastRep.u === u && lastRep.sig === sig && Date.now() - lastRep.at < 15 * 60e3) return; lastRep = { sig, at: Date.now(), u };
-    try { const c = await tpCtx(); if (!c) return; const val = JSON.stringify({ u, n: currentUser.displayName || '', r: currentUser.role || '', b: APP_BUILD, s: APP_SERIAL, p: pend || '', at: new Date().toISOString(), ua: uaShort(), m: /mobile\.html/i.test(location.pathname) ? 'phone' : 'desktop' }), title = 'UserVer:' + u; let ids = {}; try { ids = JSON.parse(localStorage.getItem(UVK) || '{}') || {}; } catch (e) {} let id = ids[u] || '';
-      if (id) { try { await updateItem(c.siteId, c.listId, id, spCoerceFields(c.listId, { Config_Value: val }), c.token); return; } catch (e) { id = ''; } }
-      const ex = (await fetchAllItems(c.siteId, c.listId, c.token)).find(x => String((x.fields || {}).Title || '').trim() === title);
-      if (ex) { id = ex.id; await updateItem(c.siteId, c.listId, id, spCoerceFields(c.listId, { Config_Value: val }), c.token); } else { const r = await createItem(c.siteId, c.listId, { Title: title, Config_Value: val }, c.token); id = r && r.id; }
-      if (id) { ids[u] = id; try { localStorage.setItem(UVK, JSON.stringify(ids)); } catch (e) {} } } catch (e) { lastRep.at = Date.now() - 12 * 60e3; } }
+    const sig = APP_BUILD + '|' + pend, first = lastRep.u !== u;
+    if (!force && !first && lastRep.sig === sig && (Date.now() - lastRep.at < 5 * 60e3 || Date.now() - lastAct > 10 * 60e3)) return;   /* heartbeat every 5 min while the user is working */
+    lastRep = { sig, at: Date.now(), u };
+    try { await write({ u, n: currentUser.displayName, r: currentUser.role }, { li: sess(u).li, on: 1, lo: loOf(u) }); } catch (e) { lastRep.at = Date.now() - 4 * 60e3; } }
+  document.addEventListener('click', e => { try { if (!(e.target.closest && e.target.closest('#logoutBtn')) || !signed()) return; const who = { u: String(currentUser.username || '').toLowerCase(), n: currentUser.displayName, r: currentUser.role }, sl = getSess();
+    setTimeout(async () => { if (signed()) return; const now = new Date().toISOString(); try { const m = JSON.parse(localStorage.getItem(LOK) || '{}') || {}; m[who.u] = now; localStorage.setItem(LOK, JSON.stringify(m)); } catch (x) {} try { sessionStorage.removeItem(SSK); } catch (x) {} lastRep = { sig: '', at: 0, u: '' };
+      try { await write(who, { li: (sl && sl.u === who.u && sl.li) || '', on: 0, lo: now }); } catch (x) {} }, 1200); } catch (x) {} }, true);
   window.ORBUPD = { report, getPol, serialOf, uaShort };
   /* Update now: refresh the browser's copy of the page and of every script / style it uses (cache: 'reload'), then check that the server really sends the new build before reloading */
   async function go(b, d) { const msg = d.querySelector('[data-msg]') || d.querySelector('span'), bt = d.querySelectorAll('button'); bt.forEach(x => x.disabled = true); msg.textContent = 'Updating to build ' + b + '…';
