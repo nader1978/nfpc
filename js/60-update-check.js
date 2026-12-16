@@ -1,5 +1,5 @@
 /* ---------- new-version check: the page compares its own build with version.json (never cached) and offers a one-click refresh ---------- */
-const APP_BUILD = '803', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + String(Math.max(1, +APP_BUILD - 472)).padStart(2, '0'); // APP_SERIAL = the version shown to people; APP_BUILD = the file build the update check compares
+const APP_BUILD = '804', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + String(Math.max(1, +APP_BUILD - 472)).padStart(2, '0'); // APP_SERIAL = the version shown to people; APP_BUILD = the file build the update check compares
 (function () { const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = n => String(n).padStart(2, '0');
   const tick = () => { const c = document.getElementById('sbClock'); if (c) { const d = new Date(); c.textContent = '🕒 ' + D[d.getDay()] + ' ' + d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); }
     const a = document.getElementById('sbAi'); if (a) { let k = null; try { k = window.LIM && LIM.aiCfg ? LIM.aiCfg() : null; } catch (e) {} const t = k && k.key ? '✦ AI · Google Gemini (' + (k.model || '') + ')' : '✦ AI · not switched on'; if (a.textContent !== t) a.textContent = t; a.style.opacity = k && k.key ? '1' : '.7'; } };
@@ -9,6 +9,27 @@ const APP_BUILD = '803', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + 
   if (location.protocol === 'file:') return; let shown = false; const SK = 'orbUpd';
   const ss = { get: k => { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
   const page = () => location.href.split('#')[0].split('?')[0];
+  /* ---- build 804: update control. The administrator decides per update whether it is MANDATORY (blocking popup, as before) or applies at the user's NEXT LOGIN (nobody is interrupted).
+     The choice is published in SharePoint (App_Config_tbl › UpdatePolicy). Every signed-in browser also reports its running version (App_Config_tbl › UserVer:<user>) so the administrator can see who runs what. ---- */
+  const PK = 'orbit_updpol_v1', UVK = 'orbit_uvid_v1', serialOf = b => APP_START + '.' + String(Math.max(1, +b - 472)).padStart(2, '0');
+  const signed = () => { try { return typeof currentUser !== 'undefined' && !!currentUser; } catch (e) { return false; } };
+  let pol = null, polAt = 0, pend = '', lastRep = { sig: '', at: 0, u: '' };
+  const chip = () => { try { const e = document.querySelector('#sbBuild'); if (e) e.textContent = 'ORBIT · version ' + APP_SERIAL + (pend ? ' · ⟳ update ' + serialOf(pend) + ' at your next login' : ''); } catch (e) {} };
+  async function getPol() {
+    if (pol && Date.now() - polAt < 90000) return pol;
+    try { const c = typeof tpCtx === 'function' ? await tpCtx() : null; if (c) { const it = (await fetchAllItems(c.siteId, c.listId, c.token)).find(x => String((x.fields || {}).Title || '').trim() === 'UpdatePolicy'); pol = it ? (JSON.parse(String((it.fields || {}).Config_Value || '{}')) || {}) : {}; polAt = Date.now(); try { localStorage.setItem(PK, JSON.stringify(pol)); } catch (e) {} return pol; } } catch (e) {}
+    if (!pol) { try { pol = JSON.parse(localStorage.getItem(PK) || '{}') || {}; } catch (e) { pol = {}; } } return pol; }
+  const modeFor = async b => { const P = await getPol(); return (P.per && P.per[b]) || P.def || 'mandatory'; };
+  const uaShort = () => { const u = navigator.userAgent || ''; const br = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'Browser', os = /Windows/.test(u) ? 'Windows' : /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Mac OS/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : ''; return br + (os ? ' · ' + os : ''); };
+  async function report(force) {
+    if (!signed() || typeof tpCtx !== 'function' || typeof updateItem !== 'function') return; const u = String(currentUser.username || '').toLowerCase(); if (!u) return;
+    const sig = APP_BUILD + '|' + pend; if (!force && lastRep.u === u && lastRep.sig === sig && Date.now() - lastRep.at < 15 * 60e3) return; lastRep = { sig, at: Date.now(), u };
+    try { const c = await tpCtx(); if (!c) return; const val = JSON.stringify({ u, n: currentUser.displayName || '', r: currentUser.role || '', b: APP_BUILD, s: APP_SERIAL, p: pend || '', at: new Date().toISOString(), ua: uaShort(), m: /mobile\.html/i.test(location.pathname) ? 'phone' : 'desktop' }), title = 'UserVer:' + u; let ids = {}; try { ids = JSON.parse(localStorage.getItem(UVK) || '{}') || {}; } catch (e) {} let id = ids[u] || '';
+      if (id) { try { await updateItem(c.siteId, c.listId, id, spCoerceFields(c.listId, { Config_Value: val }), c.token); return; } catch (e) { id = ''; } }
+      const ex = (await fetchAllItems(c.siteId, c.listId, c.token)).find(x => String((x.fields || {}).Title || '').trim() === title);
+      if (ex) { id = ex.id; await updateItem(c.siteId, c.listId, id, spCoerceFields(c.listId, { Config_Value: val }), c.token); } else { const r = await createItem(c.siteId, c.listId, { Title: title, Config_Value: val }, c.token); id = r && r.id; }
+      if (id) { ids[u] = id; try { localStorage.setItem(UVK, JSON.stringify(ids)); } catch (e) {} } } catch (e) { lastRep.at = Date.now() - 12 * 60e3; } }
+  window.ORBUPD = { report, getPol, serialOf, uaShort };
   /* Update now: refresh the browser's copy of the page and of every script / style it uses (cache: 'reload'), then check that the server really sends the new build before reloading */
   async function go(b, d) { const msg = d.querySelector('[data-msg]') || d.querySelector('span'), bt = d.querySelectorAll('button'); bt.forEach(x => x.disabled = true); msg.textContent = 'Updating to build ' + b + '…';
     try { if (window.caches && caches.keys) { const k = await caches.keys(); await Promise.all(k.map(x => caches.delete(x))); } } catch (e) {}
@@ -18,7 +39,9 @@ const APP_BUILD = '803', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + 
     if (srv && srv !== b) { ss.set(SK, b); bt.forEach(x => x.disabled = false); msg.innerHTML = '⚠ version.json says build <b>' + b + '</b>, but the server still sends the build <b>' + srv + '</b> page. Upload <b>all</b> files of ORBIT_Version_' + b + '_split.zip (index.html, mobile.html and the js / css folders) — then press Ctrl+F5.'; bt[0].style.display = 'none'; bt[1].style.display = ''; bt[1].textContent = 'OK'; return; }
     ss.set(SK, b); const u = new URL(location.href); u.searchParams.set('r', b + '-' + Date.now()); location.replace(u.toString()); }
   async function chk() {
-    try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(), b = String(j.build || ''); if (!b || b === APP_BUILD || shown) return;
+    try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(), b = String(j.build || ''); if (!b || b === APP_BUILD) { if (pend) { pend = ''; chip(); } return; } if (shown) return;
+      if (!signed()) { /* nobody is working yet (login screen) = the "next login" moment: update quietly */ const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && ae.value) return; if (ss.get(SK) !== b) { shown = true; const dm = document.createElement('div'); dm.innerHTML = '<span data-msg></span><button></button><button></button>'; go(b, dm); return; } }
+      else { const m = await modeFor(b); if (m === 'nextlogin') { if (pend !== b) { pend = b; chip(); report(true); } return; } if (pend) { pend = ''; chip(); } }
       if (ss.get(SK + '_later') === b) return;   /* "Later" / "OK": not again for this build until the browser is closed */
       const tried = ss.get(SK) === b; shown = true;
       /* ⛔ MANDATORY UPDATE (build 787): a newer build blocks the whole screen until it is loaded — there is no "Later". It also starts by itself after 15 s.
@@ -42,4 +65,6 @@ const APP_BUILD = '803', APP_START = '02.78.26', APP_SERIAL = APP_START + '.' + 
       document.body.appendChild(W); } catch (e) {}
   }
   setTimeout(chk, 1500); setInterval(chk, 2 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) chk(); });
+  setInterval(() => { try { report(false); } catch (e) {} }, 30 * 1000); setTimeout(() => { try { report(false); } catch (e) {} }, 8000);
+  document.addEventListener('click', e => { try { if (e.target.closest && e.target.closest('#logoutBtn')) setTimeout(chk, 1500); } catch (x) {} });
 })();
