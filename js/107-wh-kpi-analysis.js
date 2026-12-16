@@ -26,7 +26,11 @@
 
   /* ---------------- files → merged data ---------------- */
   const load = () => { try { return JSON.parse(localStorage.getItem(LSK) || '[]') || []; } catch (e) { return []; } };
-  const save = () => { try { localStorage.setItem(LSK, JSON.stringify(D.files)); } catch (e) { S.msg = '⚠ The browser storage is full — the data is kept only until the page is closed.'; } };
+  /* IndexedDB: several years of KPI files are far bigger than the ~5 MB localStorage allows (that is why only one year used to survive a reload) */
+  const idb = () => new Promise((res, rej) => { try { const q = indexedDB.open('orbit_whk', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } });
+  const idbGet = async () => { const d = await idb(); return new Promise((res, rej) => { const r = d.transaction('kv').objectStore('kv').get('files'); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); };
+  const idbSet = async v => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, 'files'); t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  const save = async () => { try { await idbSet(D.files); try { localStorage.removeItem(LSK); } catch (e) { } return true; } catch (e) { try { localStorage.setItem(LSK, JSON.stringify(D.files)); return true; } catch (e2) { S.msg = '⚠ The browser could not store the files — they are kept only until the page is closed.'; return false; } } };
   function build() { const k = {}, order = [];
     D.files.forEach(f => f.recs.forEach(r => { if (!k[r.loc]) { k[r.loc] = {}; order.push(r.loc); } const d = k[r.loc][r.kpi] || (k[r.loc][r.kpi] = { u: '', t: {}, v: {}, y: {} }); if (r.u) d.u = r.u; if (r.t != null) d.t[r.yr] = r.t; for (const ym in r.v) if (r.v[ym] != null) d.v[ym] = r.v[ym]; if (r.ytd != null) d.y[r.yr] = r.ytd; }));
     D.k = k; D.order = order; }
@@ -36,7 +40,7 @@
     return d && !isNaN(d) ? d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') : ''; }
   function parse(wb, fname) {
     const nm = wb.SheetNames.find(n => /performance/i.test(n)) || wb.SheetNames.find(n => { const r = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null, raw: true })[0] || []; return r.some(c => String(c || '').trim().toUpperCase() === 'KPI'); });
-    if (!nm) throw new Error('“' + fname + '” has no “Performance summary” sheet (a sheet with the columns Location · KPI · Unit · Target · months).');
+    if (!nm) { const lg = legacySheet(wb); if (lg) return parseLegacy(wb, fname, lg); throw new Error('“' + fname + '” is not a known KPI layout (expected a “Performance summary” sheet, or an older “Productivity” sheet with Stores · Details · months).'); }
     const A = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: null }), H = A[0] || [], ik = H.findIndex(c => String(c || '').trim().toUpperCase() === 'KPI'); if (ik < 0) throw new Error('“' + fname + '”: the KPI column was not found.');
     const iu = ik + 1, it = ik + 2, months = [], iy = H.findIndex(c => /^ytd$/i.test(String(c || '').trim())); H.forEach((c, j) => { if (j > it) { const ym = hdrYM(c); if (ym) months.push({ j, ym }); } });
     if (!months.length) throw new Error('“' + fname + '”: no month columns were found in the header row.');
@@ -45,10 +49,34 @@
       recs.push({ loc, kpi: k, u: String(r[iu] || '').trim(), t: numv(r[it]), yr, v, ytd: iy >= 0 ? numv(r[iy]) : null }); });
     return { name: fname, years: [...new Set(months.map(m => m.ym.slice(0, 4)))], months: months.length, rows: recs.length, at: new Date().toISOString().slice(0, 16).replace('T', ' '), recs };
   }
+  /* ---- older layouts (2022 / 2023 / 2024 workbooks): sheet "Productivity" / "WH Productivity" with one block per store ---- */
+  const legLoc = n => { n = String(n || '').replace(/\s+/g, ' ').trim(); if (!n || /^(note|`|additional|•)/i.test(n)) return ''; if (/modern plastic|\bmpc\b/i.test(n)) return 'Overall MPC'; if (/gulf\s*&?\s*safa/i.test(n)) return ''; if (/maqta|milco/i.test(n)) return 'Maqtaa'; if (/al\s*ain|alain/i.test(n)) return 'Al Ain'; if (/musaffah|mussafah|arla/i.test(n)) return 'Musaffah'; if (/tarif|tariff/i.test(n)) return 'Tarif'; if (/jebel|dxb/i.test(n)) return 'DXB'; if (/ras al khaimah|\brak\b/i.test(n)) return 'RAK'; if (/fuj/i.test(n)) return 'FUJ'; if (/sharjah|shj|complex/i.test(n)) return 'SHJ'; return ''; };
+  function legacySheet(wb) { return wb.SheetNames.find(n => { const A = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }).slice(0, 6); return A.some(r => /^stores$/i.test(String(r[0] || '').trim()) && /^details$/i.test(String(r[2] || '').trim())); }); }
+  function parseLegacy(wb, fname, nm) {
+    const A = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: null }), hr = A.findIndex(r => /^stores$/i.test(String(r[0] || '').trim()) && /^details$/i.test(String(r[2] || '').trim())), months = [];
+    A[hr].forEach((c, j) => { if (j > 2) { const ym = hdrYM(c); if (ym) months.push({ j, ym }); } }); if (!months.length) throw new Error('“' + fname + '”: no month columns were found in the header row.');
+    const cnt = {}; months.forEach(m => { const y = m.ym.slice(0, 4); cnt[y] = (cnt[y] || 0) + 1; }); const yr = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x] || y - x)[0], mm = months.filter(m => m.ym.slice(0, 4) === yr);
+    const blocks = []; let cur = null; A.slice(hr + 1).forEach(r => { if (r[0] != null && String(r[0]).trim()) { cur = { loc: legLoc(r[0]), rows: [] }; blocks.push(cur); } if (cur) cur.rows.push(r); });
+    const lab = r => String(r[2] || '').replace(/\s+/g, ' ').trim(), isDisp = blocks.some(b => b.rows.some(r => /^total dispatched/i.test(lab(r)))), hasOT = blocks.some(b => b.rows.some(r => /^total overtime hours/i.test(lab(r)))), acc = {};
+    blocks.filter(b => b.loc).forEach(b => {
+      const one = re => b.rows.find(r => re.test(lab(r))), hc = one(/^(total staff|ttl staffs)/i), nh = one(/^total hours worked \((regular|normal) working day/i), ot = one(/^total overtime hours/i), sun = one(/^total hours worked on sunday/i), mh = one(/^(total actual hours worked|total hours worked)\s*:?$/i);
+      let outRows = []; if (isDisp) { const i0 = b.rows.findIndex(r => /^total dispatched/i.test(lab(r))); if (i0 >= 0) { const i1 = b.rows.findIndex((r, i) => i > i0 && /productivity\s*$/i.test(lab(r))); outRows = b.rows.slice(i0, i1 < 0 ? i0 + 8 : i1).filter(r => /liter|ltr|\bkg\b/i.test(String(r[3] || '') + ' ' + String(r[4] || ''))); } }
+      const otr = hasOT ? ot : null, nhr = hasOT ? nh : null;
+      mm.forEach(m => { const g = r => r ? numv(r[m.j]) : null, H = g(hc), M = g(mh); if (!(M > 0) && !(H > 0)) return; const o = outRows.map(r => numv(r[m.j])).filter(x => x != null), c = (acc[b.loc] = acc[b.loc] || {})[m.ym] = (acc[b.loc][m.ym] || {});
+        [['hc', H], ['nh', g(nhr)], ['ot', g(otr)], ['mh', M], ['out', o.length ? o.reduce((x, y) => x + y, 0) : null]].forEach(([k, v]) => { if (v != null) c[k] = (c[k] || 0) + v; }); }); });
+    const recs = [], put = (loc, kpi, u, v) => { if (Object.keys(v).length) recs.push({ loc, kpi, u, t: null, yr, v, ytd: null }); };
+    Object.keys(acc).forEach(loc => { const S2 = {}; ['Total headcount', 'Total normal hours', 'Total overtime', 'Total manhours', 'Overtime rate', 'Total outbound', 'Productivity'].forEach(k => S2[k] = {});
+      Object.keys(acc[loc]).forEach(ym => { const c = acc[loc][ym]; if (c.hc != null) S2['Total headcount'][ym] = c.hc; if (c.nh != null) S2['Total normal hours'][ym] = c.nh; if (c.ot != null) S2['Total overtime'][ym] = c.ot; if (c.mh != null) S2['Total manhours'][ym] = c.mh; if (c.ot != null && c.mh > 0) S2['Overtime rate'][ym] = c.ot / c.mh; if (c.out != null) { S2['Total outbound'][ym] = c.out; if (c.mh > 0) S2['Productivity'][ym] = c.out / c.mh; } });
+      put(loc, 'Total headcount', '#', S2['Total headcount']); put(loc, 'Total normal hours', 'hrs', S2['Total normal hours']); put(loc, 'Total overtime', 'hrs', S2['Total overtime']); put(loc, 'Total manhours', 'hrs', S2['Total manhours']); put(loc, 'Overtime rate', '%', S2['Overtime rate']); put(loc, 'Total outbound', 'ltr', S2['Total outbound']); put(loc, 'Productivity', 'ltr/hr', S2['Productivity']); });
+    /* picking accuracy (2024 file) and inventory accuracy (2023 file) per warehouse, from the "WH KPI 20xx" sheet */
+    wb.SheetNames.forEach(sn => { const K = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null }), kh = K.findIndex(r => /^kpi \/ measure$/i.test(String(r[2] || '').trim())); if (kh < 0 || sn === nm) return; const km = []; K[kh].forEach((c, j) => { if (j > 4) { const ym = hdrYM(c); if (ym && ym.slice(0, 4) === yr) km.push({ j, ym }); } });
+      K.slice(kh + 1).forEach(r => { const t = lab(r), m = t.match(/^(.+?)\s*-\s*(picking|inventory) accuracy$/i); if (!m || /calculate/i.test(String(r[1] || '')) || /^(mpc|nfpc)/i.test(m[1].trim())) return; const loc = legLoc(m[1]); if (!loc) return; const v = {}; km.forEach(x => { const n = numv(r[x.j]); if (n != null) v[x.ym] = n; }); const kpi = /^pick/i.test(m[2]) ? 'Picking accuracy' : 'Inventory accuracy'; if (Object.keys(v).length && !recs.some(z => z.loc === loc && z.kpi === kpi)) recs.push({ loc, kpi, u: '%', t: null, yr, v, ytd: null }); }); });
+    return { name: fname, years: [yr], months: mm.length, rows: recs.length, at: new Date().toISOString().slice(0, 16).replace('T', ' '), recs, fmt: 'older layout', note: 'older layout' + (hasOT ? '' : ' — no overtime figure in this layout (only headcount and total man-hours imported)') + (isDisp ? '' : (hasOT ? ', ' : ', ') + 'no litre volumes (outbound/productivity not available)') };
+  }
   async function addFiles(list) {
     if (typeof XLSX === 'undefined') { S.msg = '⚠ The Excel reader is not available (no internet access to its library). Try again when online.'; return render(); }
-    const ok = []; for (const f of list) { try { const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellDates: true }), p = parse(wb, f.name); D.files = D.files.filter(x => x.name !== p.name); D.files.push(p); ok.push(p.name + ' (' + p.years.join('/') + ', ' + p.rows + ' rows)'); } catch (e) { S.msg = '⚠ ' + e.message; } }
-    if (ok.length) { S.msg = '✔ Loaded: ' + ok.join(' · '); save(); build(); S.ym = ''; ensure(); } render(); }
+    const ok = []; for (const f of list) { try { const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellDates: true }), p = parse(wb, f.name); D.files = D.files.filter(x => !(x.name === p.name && x.years.join() === p.years.join())); D.files.push(p); ok.push(p.name + ' (' + p.years.join('/') + ', ' + p.rows + ' rows' + (p.note ? ', ' + p.note : '') + ')'); } catch (e) { S.msg = '⚠ ' + e.message; } }
+    if (ok.length) { S.msg = '✔ Loaded: ' + ok.join(' · '); build(); S.ym = ''; ensure(); render(); const sv = await save(); if (sv) S.msg = '✔ Loaded and stored in this browser: ' + ok.join(' · '); } render(); }
 
   /* ---------------- data access ---------------- */
   const kd = (loc, k) => D.k[loc] && D.k[loc][k];
@@ -99,21 +127,22 @@
     const lines = S2.map((s, si) => { let d = '', pen = false; s.v.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; }); const dots = s.v.map((v, i) => v == null ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="${COL[si % 8]}"><title>${esc(s.l)} · ${mlab(M[i])}: ${fv(k, v)}</title></circle>`).join(''); return `<path d="${d}" fill="none" stroke="${COL[si % 8]}" stroke-width="2.2"/>${dots}`; }).join('');
     const tl = tg != null && KM[k].dir ? `<line x1="${P.l}" x2="${W - P.r}" y1="${y(tg)}" y2="${y(tg)}" stroke="#dc2626" stroke-dasharray="6 4"/><text x="${W - P.r}" y="${y(tg) - 4}" text-anchor="end" font-size="11" fill="#dc2626">target ${fv(k, tg)}</text>` : '';
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto">${g}${tl}${lines}</svg><div class="whk-leg">${S2.map((s, i) => `<span><i style="background:${COL[i % 8]}"></i>${esc(s.l)}</span>`).join('')}</div>`; }
-  const mm2 = i => String(i + 1).padStart(2, '0'), YCOL = ['#cbd5e1', '#94a3b8', '#60a5fa', '#4f46e5'];
+  const mm2 = i => String(i + 1).padStart(2, '0'), YCOL = ['#cbd5e1', '#94a3b8', '#7dd3fc', '#60a5fa', '#4f46e5'], DASH = ['', '6 4', '3 3', '8 3 2 3', '1 4'];
+  const yearsOf = (k, locs) => [...new Set(months().map(m => m.slice(0, 4)))].filter(y => locs.some(l => MON.some((_, i) => val(l, k, y + '-' + mm2(i)) != null))).slice(-5);
   function yoyChart(k, locs) {
-    const cy = +S.ym.slice(0, 4), py = cy - 1, W = 940, H = 290, P = { l: 70, r: 18, t: 14, b: 34 }, ser = [];
-    locs.forEach((l, li) => [py, cy].forEach(y => ser.push({ l, y, li, v: MON.map((_, i) => val(l, k, y + '-' + mm2(i))) })));
-    const all = ser.flatMap(s => s.v).filter(x => x != null), tg = locs.length === 1 ? tgt(locs[0], k, S.ym) : null; if (tg != null && KM[k].dir) all.push(tg);
+    const ys = yearsOf(k, locs), cy = ys[ys.length - 1], W = 940, H = 290, P = { l: 70, r: 18, t: 14, b: 34 }, ser = [];
+    locs.forEach((l, li) => ys.forEach((y, yi) => ser.push({ l, y, yi, li, cur: y === cy, v: MON.map((_, i) => val(l, k, y + '-' + mm2(i))) })));
+    const all = ser.flatMap(z => z.v).filter(x => x != null), tg = locs.length === 1 ? tgt(locs[0], k, S.ym) : null; if (tg != null && KM[k].dir) all.push(tg);
     if (!all.length) return '<div class="whk-empty">No data for this KPI.</div>'; let mn = Math.min(...all), mx = Math.max(...all); if (mn === mx) { mn -= 1; mx += 1; } const pd = (mx - mn) * .1; mn -= pd; mx += pd;
-    const x = i => P.l + i * (W - P.l - P.r) / 11, y = v => P.t + (H - P.t - P.b) * (1 - (v - mn) / (mx - mn)), si = +S.ym.slice(5) - 1;
+    const x = i => P.l + i * (W - P.l - P.r) / 11, y = v => P.t + (H - P.t - P.b) * (1 - (v - mn) / (mx - mn)), si = +S.ym.slice(5) - 1, dsh = z => DASH[(ys.length - 1 - z.yi) % 5];
     let g = `<rect x="${x(si) - 18}" y="${P.t}" width="36" height="${H - P.t - P.b}" fill="#eef2ff"/>`; for (let i = 0; i <= 4; i++) { const v = mn + (mx - mn) * i / 4; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e7eb"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7280">${fv(k, v)}</text>`; }
     MON.forEach((m, i) => { g += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="${i === si ? '#4338ca' : '#6b7280'}" font-weight="${i === si ? 700 : 400}">${m}</text>`; });
-    const lines = ser.map(s => { const c = COL[s.li % 8], prev = s.y === py; let d = '', pen = false; s.v.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; });
-      const dots = s.v.map((v, i) => v == null ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${prev ? 2.6 : 3.4}" fill="${prev ? '#fff' : c}" stroke="${c}" stroke-width="${prev ? 1.6 : 1}"><title>${esc(s.l)} · ${MON[i]} ${s.y}: ${fv(k, v)}</title></circle>`).join('');
-      return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${prev ? 1.8 : 2.6}"${prev ? ' stroke-dasharray="6 4" opacity=".75"' : ''}/>${dots}`; }).join('');
+    const lines = ser.map(z => { const c = COL[z.li % 8]; let d = '', pen = false; z.v.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; });
+      const dots = z.v.map((v, i) => v == null ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${z.cur ? 3.4 : 2.4}" fill="${z.cur ? c : '#fff'}" stroke="${c}" stroke-width="${z.cur ? 1 : 1.5}"><title>${esc(z.l)} · ${MON[i]} ${z.y}: ${fv(k, v)}</title></circle>`).join('');
+      return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${z.cur ? 2.6 : 1.7}"${z.cur ? '' : ` stroke-dasharray="${dsh(z)}" opacity="${(.45 + .5 * z.yi / Math.max(1, ys.length - 1)).toFixed(2)}"`}/>${dots}`; }).join('');
     const tl = tg != null && KM[k].dir ? `<line x1="${P.l}" x2="${W - P.r}" y1="${y(tg)}" y2="${y(tg)}" stroke="#dc2626" stroke-dasharray="2 4"/><text x="${W - P.r}" y="${y(tg) - 4}" text-anchor="end" font-size="11" fill="#dc2626">target ${fv(k, tg)}</text>` : '';
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto">${g}${tl}${lines}</svg><div class="whk-leg">${ser.map(s => `<span><svg width="30" height="8"><line x1="0" x2="30" y1="4" y2="4" stroke="${COL[s.li % 8]}" stroke-width="${s.y === py ? 1.8 : 2.6}"${s.y === py ? ' stroke-dasharray="6 4"' : ''}/></svg>${esc(s.l)} · ${s.y}</span>`).join('')}</div>`; }
-  function monthYears(k, locs) { const mi = +S.ym.slice(5) - 1; return [...new Set(months().map(m => m.slice(0, 4)))].filter(y => locs.some(l => val(l, k, y + '-' + mm2(mi)) != null)).slice(-4); }
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto">${g}${tl}${lines}</svg><div class="whk-leg">${ser.map(z => `<span><svg width="30" height="8"><line x1="0" x2="30" y1="4" y2="4" stroke="${COL[z.li % 8]}" stroke-width="${z.cur ? 2.6 : 1.7}"${z.cur ? '' : ` stroke-dasharray="${dsh(z)}"`}/></svg>${esc(z.l)} · ${z.y}</span>`).join('')}</div>`; }
+  function monthYears(k, locs) { const mi = +S.ym.slice(5) - 1; return [...new Set(months().map(m => m.slice(0, 4)))].filter(y => locs.some(l => val(l, k, y + '-' + mm2(mi)) != null)).slice(-5); }
   function monthBars(k, locs) {
     const mi = +S.ym.slice(5) - 1, ys = monthYears(k, locs), W = 940, H = 280, P = { l: 70, r: 18, t: 22, b: 40 };
     if (!ys.length) return '<div class="whk-empty">No data for this KPI in ' + MON[mi] + '.</div>';
@@ -126,13 +155,14 @@
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto">${g}${tl}${bars}</svg><div class="whk-leg">${ys.map((yr, i) => `<span><i style="background:${cols[i]}"></i>${MON[mi]} ${yr}</span>`).join('')}</div>${tb}`; }
   function trPage() {
     const cy = +S.ym.slice(0, 4), py = cy - 1, L8 = S.sel.slice(0, 8), mi = +S.ym.slice(5) - 1, k = S.kpi;
-    const th = L8.map((l, i) => `<th class="n" style="border-left:2px solid #e5e7eb">${esc(l)} · ${cy}</th><th class="n">${esc(l)} · ${py}</th><th class="n">Δ</th>`).join('');
-    const rows = MON.map((mn, i) => `<tr${i === mi ? ' style="background:#eef2ff"' : ''}><td><b>${mn}</b></td>${L8.map(l => { const a = val(l, k, cy + '-' + mm2(i)), b = val(l, k, py + '-' + mm2(i)), d = dl(k, a, b); return `<td class="n" style="border-left:2px solid #e5e7eb"><b>${fv(k, a)}</b></td><td class="n">${fv(k, b)}</td><td class="n ${d.c}">${d.t}</td>`; }).join('')}</tr>`).join('');
+    const ys = yearsOf(k, L8).reverse(), nY = Math.max(1, ys.length);
+    const th = L8.map(l => ys.map((y, i) => `<th class="n"${i === 0 ? ' style="border-left:2px solid #e5e7eb"' : ''}>${esc(l)} · ${y}</th>`).join('') + (ys.length > 1 ? `<th class="n">Δ ${ys[0]} vs ${ys[1]}</th>` : '')).join('');
+    const rows = MON.map((mn, i) => `<tr${i === mi ? ' style="background:#eef2ff"' : ''}><td><b>${mn}</b></td>${L8.map(l => { const vs = ys.map(y => val(l, k, y + '-' + mm2(i))), d = ys.length > 1 ? dl(k, vs[0], vs[1]) : null; return vs.map((v, j) => `<td class="n"${j === 0 ? ' style="border-left:2px solid #e5e7eb"' : ''}>${j === 0 ? '<b>' + fv(k, v) + '</b>' : fv(k, v)}</td>`).join('') + (d ? `<td class="n ${d.c}">${d.t}</td>` : ''); }).join('')}</tr>`).join('');
     return `<div class="whk-bar"><label>KPI <select data-whk="kpi">${Object.keys(KM).map(x => `<option${x === k ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><label>Warehouses (Ctrl / ⌘ + click for several, up to 8) <select data-whk="sel" multiple size="6" style="min-width:230px">${D.order.map(l => `<option${S.sel.includes(l) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
       <div class="whk-h">📈 ${esc(k)} — ${esc(L8.join(', '))} · all months</div>${chartSvg(k, L8)}
-      <div class="whk-h">🔁 ${cy} vs ${py} — month by month <small style="font-weight:400;color:#64748b">(solid = ${cy}, dashed = ${py}; the selected month is shaded)</small></div>${yoyChart(k, L8)}
+      <div class="whk-h">🔁 Year by year — month by month <small style="font-weight:400;color:#64748b">(solid = latest year, dashed = earlier years; the selected month is shaded)</small></div>${yoyChart(k, L8)}
       <div class="whk-h">📊 Same month, year over year — ${MON[mi]}</div>${monthBars(k, L8)}
-      <div class="whk-h">📋 ${cy} beside ${py} — ${esc(k)}</div>
+      <div class="whk-h">📋 Years side by side — ${esc(k)}</div>
       <div class="whk-w"><table class="whk-t"><thead><tr><th>Month</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>`; }
   function rkPage() {
     const k = S.kpi, ym = S.ym, c = cmpYM(), m = KM[k]; let R = D.order.filter(l => val(l, k, ym) != null).map(l => ({ l, v: val(l, k, ym), t: tgt(l, k, ym), p: val(l, k, c) })); R.sort((a, b) => m.dir < 0 ? a.v - b.v : b.v - a.v); const mx = Math.max(...R.map(r => Math.abs(r.v)), 1e-12);
@@ -172,9 +202,9 @@
     return `<div class="whk-h">🧾 Summary — ${mlab(ym)}</div><ul class="whk-ul"><li>${ss.length} warehouses with activity were measured on ${KEYS.length} key KPIs. <span class="whk-b-ok">${ok} on target (${fN(ok / tot * 100, 0)}%)</span> <span class="whk-b-near">${nr} near (${fN(nr / tot * 100, 0)}%)</span> <span class="whk-b-miss">${ms} off target (${fN(ms / tot * 100, 0)}%)</span>.</li>${ag.length ? `<li>Group outbound vs ${mlab(prevYM(ym))}: ${ag.join(' · ')}.</li>` : ''}</ul>
     <div class="whk-h">🔎 Findings — all warehouses</div>${findingsFor(sites().concat(aggs()), true)}`; }
   function flPage() {
-    return `<div class="whk-note">Load the monthly KPI workbook of each year — for example the 2026 file and the 2025 file. The files are merged by month: a newer upload of the same file name replaces the older one, and a month present in two files takes the value of the file loaded last. Targets are taken per year.</div>
+    return `<div class="whk-note">Load the monthly KPI workbook of each year — up to 5 years (for example 2026, 2025, 2024, 2023 and 2022). Both the current “Performance summary” layout and the older layout (sheet “Productivity” / “WH Productivity”) are read. The files are merged by month: uploading the same file again replaces it, and a month present in two files takes the value of the file loaded last. Targets are taken per year.</div>
     <div class="whk-bar"><button type="button" class="success" data-whk="pick">⬆ Add KPI file(s)…</button><button type="button" class="secondary" data-whk="clear" ${D.files.length ? '' : 'disabled'}>🗑 Remove all</button><input type="file" id="whkFile" accept=".xlsx,.xlsm,.xls" multiple style="display:none"></div>
-    <div class="whk-w"><table class="whk-t"><thead><tr><th>File</th><th>Year(s)</th><th>Months</th><th>Rows</th><th>Loaded</th><th></th></tr></thead><tbody>${D.files.map((f, i) => `<tr><td><b>${esc(f.name)}</b></td><td>${esc(f.years.join(', '))}</td><td class="n">${f.months}</td><td class="n">${f.rows}</td><td>${esc(f.at)}</td><td><button type="button" class="secondary small" data-whk="rm" data-i="${i}">✕ Remove</button></td></tr>`).join('') || '<tr><td colspan="6">No file loaded yet.</td></tr>'}</tbody></table></div>
+    <div class="whk-w"><table class="whk-t"><thead><tr><th>File</th><th>Year(s)</th><th>Layout</th><th>Months</th><th>Rows</th><th>Loaded</th><th></th></tr></thead><tbody>${D.files.map((f, i) => `<tr><td><b>${esc(f.name)}</b></td><td>${esc(f.years.join(', '))}</td><td>${esc(f.fmt || 'Performance summary')}</td><td class="n">${f.months}</td><td class="n">${f.rows}</td><td>${esc(f.at)}</td><td><button type="button" class="secondary small" data-whk="rm" data-i="${i}">✕ Remove</button></td></tr>`).join('') || '<tr><td colspan="7">No file loaded yet.</td></tr>'}</tbody></table></div>
     <div class="whk-note">Months available: ${months().map(mlab).join(' · ') || '—'} · Warehouses: ${D.order.length} · KPIs per warehouse: ${Object.keys(D.k[D.order[0]] || {}).length}</div>`; }
 
   /* ---------------- shell ---------------- */
@@ -214,6 +244,7 @@
     try { const el = Q('.nav-item[data-view="whk"]'); if (el && typeof navOrig !== 'undefined' && navOrig && !navMeta.whk) { navMeta.whk = { el, name: 'WH Monthly KPI Analysis' }; const g = navOrig.groups.find(x => x.items.includes('whtmp') || x.items.includes('whdu') || x.items.includes('mgw')); if (g && !g.items.includes('whk')) { const r = g.items.includes('whtmp') ? 'whtmp' : g.items.includes('whdu') ? 'whdu' : 'mgw'; g.items.splice(g.items.indexOf(r) + 1, 0, 'whk'); } navApply(true); } } catch (e) {}
     const nav = Q('.nav-item[data-view="whk"]'); if (nav && !nav._wk) { nav._wk = 1; nav.addEventListener('click', () => { if (nav.classList.contains('locked')) return; document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); nav.classList.add('active'); document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); const v = Q('#view-whk'); if (v) v.classList.add('active'); try { Q('#topbarTitle').textContent = VIEW_META.whk.title; Q('#topbarSub').textContent = VIEW_META.whk.sub; } catch (e) { } render(); }); }
   }
-  D.files = load(); build(); ensure(); mount(); render();
+  mount(); render();
+  (async () => { let f = null; try { f = await idbGet(); } catch (e) { } const ls = load(); if ((!f || !f.length) && ls.length) { f = ls; D.files = f; await save(); } D.files = f || []; build(); ensure(); render(); })();
   window.WHKPI = { S, D: () => D, render, parse, addFiles, val, tgt, stat, months, findingsFor, build };
 })();
