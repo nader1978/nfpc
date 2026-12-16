@@ -218,8 +218,8 @@ const A2E_FIELDS = [
   { key: 'region', label: 'Regions (BU_Decs) — optional', al: ['budecs', 'budesc', 'bu', 'regions', 'region'] },
   { key: 'name', label: 'Employee name — optional', al: ['employeename', 'fullname', 'staffname', 'name', 'title'] }];
 const a2E = { rows: new Map(), cols: [], loaded: 0, busy: false };
-function a2ELoadCache() { try { const d = JSON.parse(localStorage.getItem(A2E_KEY) || 'null'); if (d && d.rows && d.v === 2) { a2E.rows = new Map(d.rows); a2E.loaded = d.t || 0; } } catch (e) {} }
-function a2ESaveCache() { try { localStorage.setItem(A2E_KEY, JSON.stringify({ v: 2, t: a2E.loaded, rows: [...a2E.rows.entries()] })); } catch (e) {} }
+function a2ELoadCache() { try { const d = JSON.parse(BIGKV.get(A2E_KEY) || localStorage.getItem(A2E_KEY) || 'null'); if (d && d.rows && d.v === 2) { a2E.rows = new Map(d.rows); a2E.loaded = d.t || 0; } } catch (e) {} }
+function a2ESaveCache() { try { const s = JSON.stringify({ v: 2, t: a2E.loaded, rows: [...a2E.rows.entries()] }); BIGKV.set(A2E_KEY, s).then(ok => { if (!ok) { try { localStorage.setItem(A2E_KEY, s); } catch (x) { } } }); } catch (e) {} }
 const a2EOn = () => a2E.rows.size > 0;
 const a2EWh = v => a2.cfg.empWhMap[v] || a2Auto(v) || v;
 const a2AKey = r => atKey(a2.cfg.attKey === 'name' ? r.name : r.id);
@@ -331,7 +331,7 @@ function a2Init() {
   if (a2.inited) return; a2.inited = true; a2Load(); a2RulesInit(); a2StInit(); a2TyInit(); a2LkInit(); PLQ('#atSyncRo').checked = a2.cfg.syncRoster !== false; PLQ('#atSyncRo').addEventListener('change', e => { a2.cfg.syncRoster = e.target.checked; a2Save(); }); PLQ('#atSyncNow').addEventListener('click', () => { const r = a2SyncRoster(); if (r) { sectionToast(a2SyncText(r), 'success'); PLQ('#atUpMsg').className = 'status-msg ok'; PLQ('#atUpMsg').textContent = '✓ ' + a2SyncText(r); } });
   window.addEventListener('resize', () => { if (!document.querySelector('#view-att.active')) return; if (at.tab === 'ot') atDrawGrid(PLQ('#a2Grid'), A2_DEFS, { rows: () => atView() }); else if (at.tab === 'st') atDrawGrid(PLQ('#stGrid'), ST_DEFS, { rows: () => atView() }); else if (at.tab === 'ty' && a2TyCache) atDrawGrid(PLQ('#tyGrid'), TY_DEFS, { rows: () => a2TyCache.rows }); else if (at.tab === 'lk' && a2LkCache) atDrawGrid(PLQ('#lkGrid'), LK_DEFS, { rows: () => a2LkCache.rows }); });
 }
-a2Load(); a2ELoadCache();
+a2Load(); a2ELoadCache(); if (!a2E.rows.size) BIGKV.load(A2E_KEY).then(v => { if (v && !a2E.rows.size) { a2ELoadCache(); try { a2Bump(); } catch (x) { } } });
 (function a2Boot() {
   const go = () => {
     const b = document.querySelector('#roAtFill'); if (b) b.addEventListener('click', a2FillOpen);

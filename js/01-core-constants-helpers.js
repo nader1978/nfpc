@@ -56,6 +56,26 @@
    ============================================================ */
 const LS_BASE = "sp_dashboard_secure_v12";
 const SKIP_VALUE = "__skip__";
+/* ============================================================
+   BIG DATA STORE (build 812) — the browser's localStorage holds only 5 MB for the WHOLE app; a year of attendance / a full roster fills it
+   ("Browser storage is full"). Large working data now lives in IndexedDB (hundreds of MB): BIGKV keeps a copy in memory (read synchronously, as before)
+   and writes it to IndexedDB in the background. A localStorage copy of the same key is removed so the 5 MB is left for the settings.
+   Safety net: if ANY localStorage write still hits the limit, the regenerable caches (attendance copies) are cleared and the write is retried once.
+   ============================================================ */
+const BIGKV = (() => { const mem = new Map(), tm = {}; let dbp = null, wanted = [];
+  const open = () => dbp || (dbp = new Promise((res, rej) => { try { const q = indexedDB.open('orbit_bigkv', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }));
+  const put = async (k, v) => { try { const db = await open(); return await new Promise(res => { const t = db.transaction('kv', 'readwrite'); if (v == null) t.objectStore('kv').delete(k); else t.objectStore('kv').put(v, k); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); }); } catch (e) { return false; } };
+  const load = async k => { try { const db = await open(); const v = await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); if (v !== undefined && !mem.has(k)) mem.set(k, v); return mem.has(k) ? mem.get(k) : null; } catch (e) { return null; } };
+  const api = { mem, load, has: k => mem.has(k), get: k => mem.has(k) ? mem.get(k) : null,
+    set(k, v) { mem.set(k, v); clearTimeout(tm[k]); return new Promise(res => { tm[k] = setTimeout(async () => { const ok = await put(k, v); if (ok) { try { if (typeof localStorage !== 'undefined' && localStorage.getItem(k) != null) localStorage.removeItem(k); } catch (e) { } } res(ok); }, 300); }); },
+    del(k) { mem.delete(k); clearTimeout(tm[k]); return put(k, null); }, want(keys) { wanted = wanted.concat(keys); return Promise.all(keys.map(load)); } };
+  return api; })();
+(function () { try { if (typeof Storage === 'undefined' || Storage.prototype.__orbQ) return; const s0 = Storage.prototype.setItem; let busy = 0;
+  Storage.prototype.setItem = function (k, v) { try { return s0.call(this, k, v); } catch (e) { if (this !== window.localStorage || !/quota|full/i.test(String(e && (e.name + ' ' + e.message))) || busy) throw e;
+      busy = 1; try { let freed = 0; const drop = [LS_BASE + '_att', LS_BASE + '_att2_emp', LS_BASE + '_ro'].filter(x => x !== k); if (BIGKV.has(LS_BASE + '_ro') === false) drop.splice(drop.indexOf(LS_BASE + '_ro'), 1);
+        drop.forEach(x => { try { const o = this.getItem(x); if (o != null) { freed += o.length; this.removeItem(x); } } catch (z) { } });
+        if (!freed) { /* any other big cache-like key (never settings) */ for (let i = 0; i < this.length; i++) { const x = this.key(i); if (x && /_cache|_tmp$/i.test(x) && x !== k) { try { freed += (this.getItem(x) || '').length; this.removeItem(x); i--; } catch (z) { } } } }
+        if (freed) { try { if (typeof sectionToast === 'function') sectionToast('Browser storage was full — old cached copies were cleared (the attendance and roster are kept safely in the large store).', 'warn'); } catch (z) { } return s0.call(this, k, v); } } finally { busy = 0; } throw e; } }; Storage.prototype.__orbQ = 1; } catch (e) { } })();
 const MAX_ACTIVITY = 200;
 const MAX_HISTORY = 500;
 const LISTS_CACHE_TTL = 5 * 60 * 1000;

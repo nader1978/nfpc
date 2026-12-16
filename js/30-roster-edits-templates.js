@@ -131,7 +131,7 @@ function roPMClose() { document.querySelectorAll('#roPM').forEach(x => x.remove(
 /* ---------- wiring ---------- */
 let roInited = false;
 function roInit() {
-  if (roInited) return; roInited = true; roLoad(); const q = PLQ; if (!ro.date) ro.date = roIsoLocal(new Date()); ro.week = roMonday(ro.date);
+  if (roInited) return; roInited = true; roLoad(); if (!ro.staff.length) BIGKV.load(RO_KEY).then(v => { if (v && !ro.staff.length) { roLoad(); try { roRender(); } catch (e) { } } }); const q = PLQ; if (!ro.date) ro.date = roIsoLocal(new Date()); ro.week = roMonday(ro.date);
   const dz = q('#roDrop'), inp = q('#roFile'); dz.addEventListener('click', () => inp.click()); dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
   ['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); })); ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
   dz.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) roImport(f); }); inp.addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) roImport(f); });
