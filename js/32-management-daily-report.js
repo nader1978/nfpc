@@ -621,13 +621,23 @@ async function atListLoad(C, mode) {
   if (mode === 'all') { items = await atListRead(C, say); rep = true; how = 'full'; }
   else { const mx = await atListMaxDate(C);
     if (mode === 'older' && cur) { b = isoAdd2(cur.from, -1); a = isoAdd2(b, -(AT_WIN - 1)); }
-    else if (mode === 'replace' && cur) { a = cur.from; b = mx && mx > cur.to ? mx : cur.to; rep = true; }
+    else if (mode === 'replace' && cur) { a = cur.from; b = '2099-12-31'; rep = true; }   /* open-ended: everything from the loaded window onward (it used to stop at the loaded end when the list could not answer 'newest day', so the NEW days never arrived) */
     else { const top = mx || new Date().toISOString().slice(0, 10); b = top; a = isoAdd2(top, -(AT_WIN - 1)); rep = true; }
     if (mx === null && mode === 'latest') { const all = await atListRead(C, say), dd = all.map(x => String(x.f.Att_Date || '').slice(0, 10)).filter(Boolean).sort(), top = dd[dd.length - 1] || b; b = top; a = isoAdd2(top, -(AT_WIN - 1)); items = all.filter(x => { const d = String(x.f.Att_Date || '').slice(0, 10); return d >= a && d <= b; }); }   /* list would not answer the newest-day question: read once, keep only the last 31 days */
     else items = await atListReadRange(C, say, a, b); }
   const rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow), rr = rows.map(atIndex);
   if (rep || !at.rows.length) { if (rep && a && b && mode === 'replace') { const keep = at.rows.filter(r => r.date < a || r.date > b); at.rows = keep.concat(rr); } else at.rows = rr; } else atMergeRows(rr);
   at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '', dl: '', dlL: '' }); at._lastHow = how; at._lastN = rows.length; a2Bump(); return rows.length;
+}
+/* FRESHNESS: read only the last days (from 2 days before the newest day held in this browser, up to the end of the list) and merge them in.
+   Small and cheap, and it does not depend on the list's 'last modified' stamp or on a 'newest day' query — so days added to SharePoint after this browser loaded are always picked up. */
+async function atListTail(C, say) {
+  C = C || await atListCtx(); const w = atWinSpan(); if (!w) return { n: 0, from: '', to: '', add: 0 };
+  const a = isoAdd2(w.to, -2), items = await atListReadRange(C, say, a, '2099-12-31'), rr = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow).map(atIndex);
+  const mx = items.map(x => String(x.f.Att_Date || '').slice(0, 10)).filter(Boolean).sort().pop() || '';
+  if (!rr.length) return { n: 0, from: a, to: w.to, add: 0, listTo: mx };
+  const before = at.rows.length; at.rows = at.rows.filter(r => r.date < a).concat(rr); atSave(); a2Bump(); try { atSpCfgSave({ mod: (await atListRemoteMod(C)) || '' }); } catch (e) { }
+  return { n: rr.length, from: a, to: mx, add: at.rows.length - before, listTo: mx, was: w.to };
 }
 /* the 31-day window bar (Attendance Analytics + Attendance by Employees) */
 function atWinBar() { const w = atWinSpan(); if (!w) return ''; return `<span class="atwin" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px"><b>📅 Loaded ${plF(w.days)} day(s):</b> ${atDateLabel(w.from)} → ${atDateLabel(w.to)} · ${plF(at.rows.length)} records <button type="button" class="secondary small" data-atwin="older" title="Add the 31 days before ${atDateLabel(w.from)}">◀ Older 31 days</button><button type="button" class="secondary small" data-atwin="latest" title="Back to the newest 31 days">⏭ Latest 31 days</button></span>`; }
@@ -653,6 +663,7 @@ atSpSync = async function (quiet) {
     if (!at.rows.length || mod !== c.mod) { const old = atDates().pop() || ''; atSpMsg('Loading the latest attendance from SharePoint…'); const n = await atListLoad(C), last = atDates().pop() || '';
       if (at.tab === 'up') at.tab = 'dash'; atSpMsg(`✓ ${at._lastHow === 'changes' ? plF(at._lastN) + ' new / changed record(s) added (total ' + plF(n) + ')' : plF(n) + ' record(s) read from the SharePoint list'} — attendance now up to ${last ? atDateLabel(last) : '—'}.`, 'ok');
       if (!quiet || last > old) sectionToast('Attendance loaded from SharePoint — up to ' + (last ? atDateLabel(last) : '—') + '.', 'success'); try { atRefresh(); } catch (e) {} }
+    else { const old = atDates().pop() || '', x = await atListTail(C), last = atDates().pop() || ''; if (x.add > 0 || last > old) { atSpMsg(`✓ ${plF(x.n)} recent record(s) read — attendance now up to ${last ? atDateLabel(last) : '—'}.`, 'ok'); try { atRefresh(); } catch (e) {} } }
   } catch (e) { atSpMsg('✘ SharePoint: ' + e.message, 'err'); } finally { atSpSync.busy = false; }
 };
 async function atListLoadBtn() {

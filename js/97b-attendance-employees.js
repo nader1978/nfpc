@@ -36,10 +36,18 @@
     let g = ''; try { g = localStorage.getItem(LSG) || ''; } catch (e) { } E.grp = E.sel.includes(g) ? g : (E.sel.find(c => /sect/i.test(c)) || E.sel[0] || '');
   }
   /* attendance is read here by itself (SharePoint list Attendance_Data_tbl, or the saved copy of this browser) — Attendance Analytics does not have to be opened */
+  const isoPlus = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   async function loadAtt(force) {
     const have = () => typeof at !== 'undefined' && at.rows && at.rows.length; if (typeof at === 'undefined') { E.atErr = 'The attendance module is not available.'; return; }
     if (!have() && typeof atIdbRestore === 'function') { try { await atIdbRestore(); } catch (e) { } }
-    if (have() && !force) return; if (!getGlobalAccessToken() || !getGlobalSiteUrl()) { if (!have()) E.atErr = 'Connect the SharePoint site first (Settings) so the attendance list can be read.'; return; }
+    if (have() && !force) {   /* the copy held in this browser may be OLDER than the list — read the newest days from SharePoint every time the page opens */
+      if (getGlobalAccessToken() && getGlobalSiteUrl() && typeof atListTail === 'function' && (!E._tailT || Date.now() - E._tailT > 60000) && ((typeof atSpCfg === 'function' ? atSpCfg() : {}).mode !== 'file')) {
+        E._tailT = Date.now(); status('⏳ Checking SharePoint for newer attendance days…');
+        try { const old = at.rows.map(r => r.date).sort().pop() || '', x = await atListTail(); E.freshInfo = x.n ? 'SharePoint list read up to ' + (x.listTo || '—') + ' · this page had data up to ' + old : ''; } catch (e) { E.freshInfo = ''; E.atWarn = 'Could not check SharePoint for newer days: ' + (e.message || e); }
+      }
+      return;
+    }
+    if (!getGlobalAccessToken() || !getGlobalSiteUrl()) { if (!have()) E.atErr = 'Connect the SharePoint site first (Settings) so the attendance list can be read.'; return; }
     status('⏳ Reading the attendance from SharePoint…');
     try {
       const cfg = typeof atSpCfg === 'function' ? atSpCfg() : { mode: 'list' };
@@ -523,7 +531,7 @@
     const S = scope(), A = aggregate(S), t = A.tot; E.agg = { S, A };
     if (!(typeof at !== 'undefined' && at.rows.length)) { b.innerHTML = '<div class="aem-warn">No attendance data was found. ' + (E.atErr ? esc(E.atErr) + ' ' : 'The page reads the SharePoint list <b>Attendance_Data_tbl</b> by itself — check the SharePoint connection and that the list has data, ') + 'then press <b>Refresh</b>. (You can also upload the file once in Attendance Analytics.)</div>'; return; }
     const tabs = [['dash', '📊 Dashboard'], ['grp', '🗂 By ' + (((E.cols.find(c => c.name === E.grp) || {}).label) || 'group')], ['staff', '👤 By staff'], ['ot', '⏱ Overtime'], ['otp', '📆 OT by period'], ['otc', '⚖ OT compare'], ['otr', '🔁 OT requests & recovery'], ['rec', '🧾 Records'], ['gap', '⚠ Not matched']];
-    let h = `<div class="aem-info">${f0(E.emp.length)} employee(s) in Employees_tbl · ${f0(S.emps.length)} match the filters · ${f0(A.byEmp.size)} with attendance · linked by file no. (<b>${esc((E.cols.find(c => c.name === E.fileCol) || {}).label || E.fileCol)}</b>) · period ${dmy(E.f.from)} → ${dmy(E.f.to)}${typeof atWinBar === 'function' ? ' · ' + atWinBar() : ''}</div>
+    let h = `<div class="aem-info">${f0(E.emp.length)} employee(s) in Employees_tbl · ${f0(S.emps.length)} match the filters · ${f0(A.byEmp.size)} with attendance · linked by file no. (<b>${esc((E.cols.find(c => c.name === E.fileCol) || {}).label || E.fileCol)}</b>) · period ${dmy(E.f.from)} → ${dmy(E.f.to)}${typeof atWinBar === 'function' ? ' · ' + atWinBar() : ''}</div>${(() => { const ds = (at.rows || []).map(r => r.date).sort(), last = ds[ds.length - 1] || ''; let m = ''; if (last && E.f.to && last < E.f.to) m = `⚠ The attendance held here ends on <b>${dmy(last)}</b> — there is no data for ${dmy(last < E.f.from ? E.f.from : isoPlus(last, 1))} → ${dmy(E.f.to)}. ${E.atWarn ? esc(E.atWarn) + ' ' : ''}Press <b>Refresh</b> (or “Latest 31 days”) to read it from SharePoint; if it is still missing, those days are not in the list yet.`; return m ? `<div class="aem-warn" style="margin:6px 0">${m}</div>` : (E.freshInfo ? `<div class="rpa-hint" style="margin:4px 0">✓ ${esc(E.freshInfo)}</div>` : ''); })()}
       <div class="aem-kpis">${kp('Employees', f0(S.emps.length), f0(A.byEmp.size) + ' with attendance · ' + f0(A.noAtt.length) + ' without', 'b')}${kp('Employee-days', f0(t.n), 'in the selected period', 'b')}${kp('Present', f0(t.Present), pf(pc(t.Present, t.n)) + ' of records', 'g')}${kp('One punch only', f0(t['One punch']), pf(pc(t['One punch'], t.n)), 'o')}${kp('Absent / no punch', f0(t.Absent), pf(pc(t.Absent, t.n)), 'r')}${kp('Leave / off', f0(t.Leave + t.Off), t.Leave + ' leave · ' + t.Off + ' off', 'p')}${kp('Attendance rate', pf(rate(t)), 'attended ÷ scheduled (excl. leave/off)', 'g')}${kp('Avg working h / day', t.hd ? f1(t.h / t.hd) + ' h' : '–', 'present days with hours', 'b')}${kp('Late arrivals', pf(pc(t.late, t.lb)), t.late + ' of ' + t.lb + ' vs shift code · grace ' + E.grace + ' min', 'o')}${kp('Overtime', f1(t.ot) + ' h', 'total OT hours', 'b')}</div>
       <div class="aem-tabs">${tabs.map(([k, l]) => `<button type="button" data-t="${k}" class="${E.tab === k ? 'on' : ''}">${l}</button>`).join('')}<span style="flex:1"></span><button class="secondary small" type="button" data-o="print">🖨 Print</button><button class="secondary small" type="button" data-o="excel">📊 Excel</button></div>`;
     if (E.tab === 'dash') {
