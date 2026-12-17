@@ -45,6 +45,8 @@
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null, blankrows: false }); let hi = -1, col = null;
       for (let i = 0; i < Math.min(rows.length, 40) && hi < 0; i++) { const hs = (rows[i] || []).map(normH), c = {}; hs.forEach((h, j) => { HMAP.forEach(([k, re]) => { if (c[k] == null && re.test(h)) c[k] = j; }); }); if (c.c != null && (c.rp != null || c.qoh != null || c.ph != null)) { hi = i; col = c; } }
       if (hi < 0) { info.push({ sheet: sn, type: 'skipped', n: 0 }); return; }
+      /* JDE “Stock List Report” (R5541021MO …): its “Quantity On Hand” is the JDE report quantity to compare with the physical count */
+      const jde = rows.slice(0, hi + 1).some(r => (r || []).some(c => /stock list report|r5541021/i.test(String(c == null ? '' : c)))); if (jde && col.ph == null && col.rp == null && col.qoh != null) { col.rp = col.qoh; col.qoh = null; }
       const isCount = col.ph != null || col.qoh != null; let n = 0;
       for (let i = hi + 1; i < rows.length; i++) {
         const r = rows[i] || [], code = str(r[col.c]); if (!code || /^(total|grand)/i.test(code)) continue;
@@ -64,8 +66,9 @@
     const mk = x => x[0] + '-' + pad(x[1]) + '-' + pad(x[2]); const t1 = addD(today(), 1);
     if (ok(...A) && mk(A) <= t1) return mk(A); if (ok(...B) && mk(B) <= t1) return mk(B); return '';
   }
+  const csvDate = buf => { try { const t = new TextDecoder().decode(new Uint8Array(buf).slice(0, 1500)), m = t.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\b/); if (!m) return ''; const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; return +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31 ? y + '-' + pad(+m[2]) + '-' + pad(+m[1]) : ''; } catch (e) { return ''; } };
   function readFile(file) {
-    return new Promise((res, rej) => { const r = new FileReader(); r.onerror = () => rej(new Error('cannot read ' + file.name)); r.onload = () => { try { if (typeof XLSX === 'undefined') throw new Error('the Excel reader is not loaded — check the internet connection'); const wb = XLSX.read(r.result, { type: 'array' }), p = parseWB(wb); if (!p.items.length) throw new Error('no item rows found — the file needs the columns “2nd Item Number”, “Description”, “UM” and Qty / Quantity On Hand / Physical'); res({ name: file.name, date: dateFromName(file.name) || today(), items: p.items, info: p.info, hasCount: p.hasCount, hasRep: p.hasRep }); } catch (e) { rej(e); } }; r.readAsArrayBuffer(file); });
+    return new Promise((res, rej) => { const r = new FileReader(); r.onerror = () => rej(new Error('cannot read ' + file.name)); r.onload = () => { try { if (typeof XLSX === 'undefined') throw new Error('the Excel reader is not loaded — check the internet connection'); const wb = XLSX.read(r.result, { type: 'array' }), p = parseWB(wb); if (!p.items.length) throw new Error('no item rows found — the file needs the columns “2nd Item Number”, “Description”, “UM” and Qty / Quantity On Hand / Physical'); res({ name: file.name, date: dateFromName(file.name) || (/\.csv$/i.test(file.name) ? csvDate(r.result) : '') || today(), items: p.items, info: p.info, hasCount: p.hasCount, hasRep: p.hasRep }); } catch (e) { rej(e); } }; r.readAsArrayBuffer(file); });
   }
 
   /* ---------------- snapshots: read / write ---------------- */
@@ -109,10 +112,17 @@
     async del(id) { const ids = await ensureIds(), token = getGlobalAccessToken(); return deleteItem(ids.siteId, ids.listId, id, token); } });
   function mapN(F) { const names = S.cols && S.cols.length ? S.cols : null, o = {}, miss = [], opt = ['Item_Count', 'Source_File', 'Uploaded_By']; Object.keys(F).forEach(k => { const n = names ? names.find(x => nz(x) === nz(k)) : k; if (n) o[n] = F[k]; else if (!opt.includes(k)) miss.push(k); }); if (miss.length) throw new Error('the list ' + LIST + ' has no column: ' + miss.join(', ')); return o; }
   function saveLocal(sn) { const L = locGet(); L[sn.date] = { items: sn.items.map(toArr), file: sn.file, by: meName(), at: Date.now() }; const keys = Object.keys(L).sort(); while (keys.length > 120) delete L[keys.shift()]; return locSet(L); }
+  /* a file that carries only the JDE report (or only the count) is ADDED to the file already saved for that date — nothing already there is lost */
+  function mergeItems(p) {
+    const ex = S.snaps.find(x => x.date === p.date); if (!ex || (p.hasCount && p.hasRep) || (!p.hasCount && !p.hasRep)) return { items: p.items, file: p.name };
+    const by = new Map(ex.items.map(o => [o.c, Object.assign({}, o)])), keys = p.hasRep && !p.hasCount ? ['rp'] : FLD.filter(k => k !== 'rp');
+    p.items.forEach(o => { let e = by.get(o.c); if (!e) { e = { c: o.c, d: o.d, u: o.u, qoh: null, rc: null, is: null, ph: null, vr: null, rp: null }; by.set(o.c, e); } if (!e.d) e.d = o.d; if (!e.u) e.u = o.u; keys.forEach(k => { if (o[k] != null) e[k] = o[k]; }); });
+    return { items: [...by.values()], file: (ex.file && ex.file !== p.name ? ex.file + ' + ' : '') + p.name };
+  }
   async function saveAll() {
     if (S.busy || !S.pend.length) return; if (!canUp()) return say('You need upload permission to save files.', 1); S.busy = true; let ok = 0, loc = 0; const errs = [];
     for (const p of S.pend.slice()) {
-      const sn = { date: p.date, file: p.name, items: p.items }; say('⏳ Saving ' + dmy(p.date) + '…');
+      const mg = mergeItems(p), sn = { date: p.date, file: mg.file, items: mg.items }; say('⏳ Saving ' + dmy(p.date) + '…');
       try { await saveSnap(sn, webOps()); ok++; try { addActivity('upload', 'RM & PM stock file ' + p.date); } catch (x) { } }
       catch (e) { const done = saveLocal(sn); if (done) { loc++; errs.push(dmy(p.date) + ': ' + (e.message || e) + ' — kept on this device'); } else errs.push(dmy(p.date) + ': ' + (e.message || e) + ' (and this device is full)'); }
       S.pend = S.pend.filter(x => x !== p);
@@ -186,7 +196,7 @@
   const kpi = (l, v, s, c) => `<div class="rpa-k${c ? ' ' + c : ''}"><div class="t">${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
 
   /* ---------------- web page ---------------- */
-  const TABS = [['dash', '📊 Dashboard'], ['cmp', '⚖ Today vs previous'], ['alr', '⚠ Abnormal changes'], ['trend', '📈 Trends'], ['up', '📥 Upload file']];
+  const TABS = [['dash', '📊 Dashboard'], ['cmp', '⚖ Today vs previous'], ['alr', '⚠ Abnormal changes'], ['trend', '📈 Trends'], ['jde', '🧾 JDE vs Count'], ['up', '📥 Upload file']];
   function ctrlHtml(R) {
     const sn = S.snaps, opt = (arr, v) => arr.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
     return `<div class="rpa-bar"><label>Today (file date)<select data-ra>${sn.slice().reverse().map(s => `<option value="${s.date}"${s.date === R.A.date ? ' selected' : ''}>${dmy(s.date)}</option>`).join('')}</select></label>
@@ -268,15 +278,45 @@
     let h = `<div class="rpa-c"><h4>📥 Upload the daily file</h4><div class="rpa-hint">Choose the Excel file (the JDE report and the count sheet “AC”). The date is taken from the file name (e.g. RM__PM<b>251126</b> = 25/11/2026) — check it before saving. You can pick several files at once to fill in earlier days.</div>
       <div class="rpa-drop" data-rdrop><input type="file" id="rpaFile" accept=".xlsx,.xls,.xlsm,.csv" multiple><span>📂 Choose file(s) or drop them here</span></div>`;
     if (S.pend.length) {
-      h += `<div class="rpa-wrap" style="margin-top:8px"><table class="rpa-t"><thead><tr><th>File</th><th>Date</th><th class="n">Items</th><th>Sheets read</th><th>Note</th><th></th></tr></thead><tbody>${S.pend.map((p, i) => { const ex = S.snaps.find(s => s.date === p.date); return `<tr><td>${esc(p.name)}</td><td><input type="date" data-rpd="${i}" value="${p.date}" max="${addD(today(), 1)}"></td><td class="n">${p.items.length}</td><td>${p.info.map(x => esc(x.sheet) + ' (' + x.type + (x.n ? ', ' + x.n : '') + ')').join('<br>')}</td><td>${ex ? '<span class="rpa-bad">replaces the file of this date</span>' : ''}${p.hasCount ? '' : ' <span class="rpa-hint">no count sheet — JDE report quantities only</span>'}</td><td><button class="secondary small" type="button" data-rrm="${i}">✕</button></td></tr>`; }).join('')}</tbody></table></div>
+      h += `<div class="rpa-wrap" style="margin-top:8px"><table class="rpa-t"><thead><tr><th>File</th><th>Date</th><th class="n">Items</th><th>Sheets read</th><th>Note</th><th></th></tr></thead><tbody>${S.pend.map((p, i) => { const ex = S.snaps.find(s => s.date === p.date); return `<tr><td>${esc(p.name)}</td><td><input type="date" data-rpd="${i}" value="${p.date}" max="${addD(today(), 1)}"></td><td class="n">${p.items.length}</td><td>${p.info.map(x => esc(x.sheet) + ' (' + x.type + (x.n ? ', ' + x.n : '') + ')').join('<br>')}</td><td>${ex ? (p.hasCount && p.hasRep ? '<span class="rpa-bad">replaces the file of this date</span>' : '<span class="rpa-hint">added to the file already saved for this date</span>') : ''}${p.hasRep && !p.hasCount ? ' <span class="rpa-hint">JDE report quantity</span>' : ''}${p.hasCount ? '' : p.hasRep ? '' : ' <span class="rpa-hint">no count sheet</span>'}</td><td><button class="secondary small" type="button" data-rrm="${i}">✕</button></td></tr>`; }).join('')}</tbody></table></div>
         <div class="rpa-foot"><button type="button" data-rsave ${canUp() && !S.busy ? '' : 'disabled'}>💾 Save ${S.pend.length} file(s)</button>${canUp() ? '' : '<span class="rpa-bad">You need upload permission to save.</span>'}<span class="rpa-hint">Saved to SharePoint (${LIST}); if that list is not ready the file is kept on this device.</span></div>`;
     }
     h += `</div><div class="rpa-c" style="margin-top:12px"><h4>History of the files</h4>${S.snaps.length ? `<div class="rpa-wrap" style="max-height:40vh"><table class="rpa-t"><thead><tr><th>Date</th><th>File</th><th class="n">Items</th><th>Uploaded by</th><th>Stored</th><th></th></tr></thead><tbody>${S.snaps.slice().reverse().map(s => `<tr><td>${dmy(s.date)}</td><td>${esc(s.file)}</td><td class="n">${s.items.length}</td><td>${esc(s.by)}</td><td>${s.src === 'sp' ? '☁ SharePoint' : '<span class="rpa-bad">💻 this device only</span>'}</td><td>${isAdmin() ? `<button class="secondary small" type="button" data-rdel="${s.date}">🗑</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="rpa-none">No file yet.</div>'}</div>
       <details class="rpa-c" style="margin-top:12px"><summary><b>Set-up (once)</b> — the SharePoint list</summary><div class="rpa-hint" style="margin-top:6px">Create a list named <b>${LIST}</b> with these columns (internal names exactly): <b>Title</b> (text, already there) · <b>Snap_Date</b> (date only) · <b>Part</b> (number) · <b>Items_JSON</b> (multiple lines of text — <u>plain text</u>) · <b>Item_Count</b> (number) · <b>Source_File</b> (single line of text) · <b>Uploaded_By</b> (single line of text). One row is saved per day (a second row only if the file is very large).</div></details>`;
     return h;
   }
+  /* ---------------- JDE report quantity vs physical count ---------------- */
+  S.j = { rd: '', pd: '', st: 'diff', cat: '', q: '', lim: 400 };
+  function jdeCalc() {
+    const rps = S.snaps.filter(x => x.items.some(o => o.rp != null)), phs = S.snaps.filter(x => x.items.some(o => o.ph != null)), J = S.j;
+    if (!rps.some(x => x.date === J.rd)) J.rd = rps.length ? rps[rps.length - 1].date : ''; if (!phs.some(x => x.date === J.pd)) { const le = phs.filter(x => !J.rd || x.date <= J.rd); J.pd = le.length ? le[le.length - 1].date : (phs.length ? phs[phs.length - 1].date : ''); }
+    const a = rps.find(x => x.date === J.rd), b = phs.find(x => x.date === J.pd), all = new Map();
+    (a ? a.items : []).forEach(o => { if (o.rp != null) all.set(o.c, { c: o.c, d: o.d, u: o.u, rp: o.rp, ph: null }); }); (b ? b.items : []).forEach(o => { if (o.ph == null) return; let r = all.get(o.c); if (!r) { r = { c: o.c, d: o.d, u: o.u, rp: null, ph: null }; all.set(o.c, r); } r.ph = o.ph; if (!r.d) r.d = o.d; if (!r.u) r.u = o.u; });
+    const rows = [...all.values()].map(r => { const [cat, grp] = catOf(r), diff = r.ph == null || r.rp == null ? null : r.ph - r.rp, pct = diff == null ? null : r.rp ? diff / Math.abs(r.rp) * 100 : (diff === 0 ? 0 : null);
+      const st = r.ph == null ? 'nc' : r.rp == null ? 'nj' : (Math.abs(diff) < 0.005 || (pct != null && Math.abs(pct) <= S.tol)) ? 'ok' : diff > 0 ? 'over' : 'short'; return Object.assign(r, { cat, grp, diff, pct, st }); }).sort((x, y) => (x.st === 'ok') - (y.st === 'ok') || Math.abs(y.diff || 0) - Math.abs(x.diff || 0) || x.c.localeCompare(y.c));
+    return { rps, phs, a, b, rows };
+  }
+  const JST = { ok: ['✔ Match', '#16a34a'], over: ['▲ Over', '#d97706'], short: ['▼ Short', '#dc2626'], nc: ['Not counted', '#7c3aed'], nj: ['Not in JDE report', '#0284c7'] };
+  function jdeView(C) { const J = S.j, q = J.q.toLowerCase().trim(); return C.rows.filter(r => (J.st === 'all' || (J.st === 'diff' ? r.st !== 'ok' : r.st === J.st)) && (!J.cat || r.cat === J.cat) && (!q || (r.c + ' ' + r.d).toLowerCase().includes(q))); }
+  function jdeHtml() {
+    const C = jdeCalc(), J = S.j, V = jdeView(C), cnt = k => C.rows.filter(r => r.st === k).length, net = C.rows.reduce((t, r) => t + (r.diff || 0), 0), cats = [...new Set(C.rows.map(r => r.cat))].sort();
+    if (!C.rps.length) return `<div class="rpa-warn">No JDE report quantity has been uploaded yet — open “Upload file” and choose the JDE <b>Stock List Report</b> (R5541021MO, Excel or CSV). Its “Quantity On Hand” is stored as the JDE report quantity.</div>`;
+    if (!C.phs.length) return `<div class="rpa-warn">The JDE report is loaded (${C.rps.length} file(s)), but no physical count has been uploaded yet — upload the count sheet “AC”.</div>`;
+    const opt = (arr, v) => arr.map(x => `<option value="${x.date}"${x.date === v ? ' selected' : ''}>${dmy(x.date)}</option>`).join(''), badge = (k, n) => `<span style="display:inline-block;margin:0 8px 6px 0;padding:6px 12px;border-radius:10px;background:${JST[k][1]}1a;color:${JST[k][1]};font-weight:700">${JST[k][0]} · ${n}</span>`;
+    let h = `<div class="rpa-bar"><label>JDE report of<select data-rj="rd">${opt(C.rps.slice().reverse(), J.rd)}</select></label><label>Physical count of<select data-rj="pd">${opt(C.phs.slice().reverse(), J.pd)}</select></label>
+      <label>Show<select data-rj="st">${[['diff', 'Differences only'], ['all', 'All lines'], ['ok', 'Match'], ['over', 'Over'], ['short', 'Short'], ['nc', 'Not counted'], ['nj', 'Not in JDE report']].map(([k, t]) => `<option value="${k}"${J.st === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Category<select data-rj="cat"><option value="">All</option>${cats.map(c => `<option${J.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label>Count tolerance<select data-rtol>${[['0', '0 %'], ['2', '2 %'], ['5', '5 %']].map(([k, t]) => `<option value="${k}"${String(S.tol) === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Search<input type="search" data-rjq value="${esc(J.q)}" placeholder="Code or description"></label></div>`;
+    h += `<div class="rpa-hint" style="margin:0 0 8px">Variance = physical count − JDE report quantity · JDE report <b>${dmy(J.rd)}</b> (${C.a ? C.a.items.filter(o => o.rp != null).length : 0} items) · physical count <b>${dmy(J.pd)}</b> (${C.b ? C.b.items.filter(o => o.ph != null).length : 0} items)${J.rd !== J.pd ? ' · <b>the two dates differ</b> — the stock may have moved in between' : ''}</div>`;
+    h += `<div>${['ok', 'over', 'short', 'nc', 'nj'].map(k => badge(k, cnt(k))).join('')}</div>`;
+    h += `<div class="rpa-wrap" style="max-height:68vh"><table class="rpa-t"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="n">JDE report qty</th><th class="n">Physical count</th><th class="n">Variance</th><th class="n">%</th><th>Status</th></tr></thead><tbody>${V.slice(0, J.lim).map(r => `<tr class="rpa-go" data-ritem="${esc(r.c)}"><td>${esc(r.c)}</td><td>${esc(r.d)}<div class="rpa-hint">${esc(r.cat)}</div></td><td>${esc(r.u)}</td><td class="n">${fq(r.rp)}</td><td class="n rpa-b">${fq(r.ph)}</td><td class="n" style="color:${r.diff > 0 ? '#d97706' : r.diff < 0 ? '#dc2626' : 'inherit'}">${r.diff == null ? '–' : sgn(r.diff)}</td><td class="n">${r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + f1(r.pct) + ' %'}</td><td><span style="color:${JST[r.st][1]};font-weight:700">${JST[r.st][0]}</span></td></tr>`).join('') || '<tr><td colspan="8" class="rpa-none">No line for this selection.</td></tr>'}</tbody></table></div>`;
+    h += `<div class="rpa-hint" style="margin-top:6px">${V.length} line(s) shown · net variance of all lines ${sgn(net)} (units differ between items, so this is only a rough indicator) · click a line for the item trend${V.length > J.lim ? ` · <a href="#" data-jmore>show more</a>` : ''}</div>`;
+    return h;
+  }
+  function jdeReport() { const C = jdeCalc(), V = jdeView(C), r0 = x => x == null ? '' : Math.round(x * 100) / 100; return { title: 'RM & PM — JDE report vs physical count', sheet: 'JDE vs count', note: 'JDE report ' + dmy(S.j.rd) + ' · physical count ' + dmy(S.j.pd), headers: ['Item', 'Description', 'Category', 'Unit', 'JDE report qty', 'Physical count', 'Variance', 'Variance %', 'Status'], rows: V.map(r => [r.c, r.d, r.cat, r.u, r0(r.rp), r0(r.ph), r0(r.diff), r.pct == null ? '' : Math.round(r.pct * 10) / 10, JST[r.st][0]]) }; }
   function viewHtml() {
-    if (S.tab === 'up') return upHtml(); const R = analyse(); if (!R) return `<div class="rpa-warn">No file has been uploaded yet — open “Upload file” and choose the daily RM &amp; PM Excel file.</div>`;
+    if (S.tab === 'up') return upHtml(); if (S.tab === 'jde') return jdeHtml(); const R = analyse(); if (!R) return `<div class="rpa-warn">No file has been uploaded yet — open “Upload file” and choose the daily RM &amp; PM Excel file.</div>`;
     return S.tab === 'cmp' ? cmpHtml(R) : S.tab === 'alr' ? alrHtml(R) : S.tab === 'trend' ? trendHtml(R) : dashHtml(R);
   }
   function render() {
@@ -286,7 +326,7 @@
     try { b.innerHTML = (S.err ? `<div class="rpa-warn">⚠ ${esc(S.err)}</div>` : '') + viewHtml(); } catch (e) { console.error(e); b.innerHTML = `<div class="rpa-warn">✘ ${esc(e.message)}</div>`; }
   }
   function report() {
-    const R = analyse(); if (!R) return { title: 'RM & PM', sheet: 'RMPM', note: '', headers: ['Item'], rows: [] };
+    if (S.tab === 'jde') return jdeReport(); const R = analyse(); if (!R) return { title: 'RM & PM', sheet: 'RMPM', note: '', headers: ['Item'], rows: [] };
     const note = 'Today ' + dmy(R.A.date) + (R.B ? ' vs ' + dmy(R.B.date) : '') + ' · stock = ' + (BASIS.find(b => b[0] === S.basis) || [])[1], r0 = x => x == null ? '' : Math.round(x * 100) / 100;
     if (S.tab === 'dash') return { title: 'RM & PM — by material group', sheet: 'RMPM groups', note, headers: ['Group', 'Category', 'Unit', 'Items', 'Previous', 'Current', 'Change', 'Change %', 'Consumed', 'Alerts'], rows: R.cats.map(c => [c.grp, c.cat, c.u, c.n, c.hasPrev ? r0(c.prev) : '', r0(c.cur), c.hasPrev ? r0(c.cur - c.prev) : '', c.hasPrev && c.prev ? r0((c.cur - c.prev) / Math.abs(c.prev) * 100) : '', c.hasPrev ? r0(c.cons) : '', c.al]) };
     if (S.tab === 'alr') return { title: 'RM & PM — abnormal changes', sheet: 'RMPM alerts', note, headers: ['Level', 'Item', 'Description', 'Category', 'Unit', 'Previous', 'Today', 'Change', 'Finding'], rows: alertItems(R).map(({ r, xs, lvl }) => [LVN[lvl], r.c, r.d, r.cat, r.u, r0(r.prev), r0(r.cur), r0(r.delta), xsTxt(xs)]) };
@@ -327,7 +367,7 @@ body.dark #view-rpa .rpa-t th{background:#2a2540}body.dark #view-rpa .rpa-gh td{
   function init() {
     const v = Q('#view-rpa'); if (!v) return; css();
     if (!v._i) { v._i = 1;
-      v.addEventListener('click', e => { const t = e.target.closest('[data-rt],[data-rgo],[data-ritem],[data-rsave],[data-rrm],[data-rdel],[data-rmore]'); if (!t) return; const d = t.dataset;
+      v.addEventListener('click', e => { const t = e.target.closest('[data-rt],[data-rgo],[data-ritem],[data-rsave],[data-rrm],[data-rdel],[data-rmore],[data-jmore]'); if (!t) return; const d = t.dataset; if (d.jmore !== undefined) { e.preventDefault(); S.j.lim += 400; return render(); }
         if (d.rt) { S.tab = d.rt; return render(); }
         if (d.ritem) { S.item = d.ritem; S.tab = 'trend'; return render(); }
         if (d.rmore !== undefined) { e.preventDefault(); S.lim += 300; return render(); }
@@ -344,8 +384,9 @@ body.dark #view-rpa .rpa-t th{background:#2a2540}body.dark #view-rpa .rpa-gh td{
         if (d.rpd !== undefined) { S.pend[+d.rpd].date = t.value || S.pend[+d.rpd].date; return render(); }
         if (d.ra !== undefined) { S.a = t.value; S.b = ''; return render(); } if (d.rb !== undefined) { S.b = t.value; return render(); }
         if (d.rbasis !== undefined) { S.basis = t.value; return render(); } if (d.rz !== undefined) { S.z = +t.value || 2; return render(); } if (d.rcov !== undefined) { S.cover = +t.value || 14; return render(); } if (d.rtol !== undefined) { S.tol = +t.value || 0; return render(); }
+        if (d.rj) { S.j[d.rj] = t.value; S.j.lim = 400; return render(); }
         if (d.raf) { S.af[d.raf] = t.value; return render(); } if (d.rf) { S.f[d.rf] = t.value; S.lim = 300; return render(); } if (d.ritemsel !== undefined) { S.item = t.value; return render(); } if (d.rcatsel !== undefined) { S.cat = t.value; return render(); } });
-      v.addEventListener('input', e => { const t = e.target; if (t.dataset.raf !== undefined && t.tagName === 'INPUT') { const k = t.dataset.raf, pos = t.selectionStart; S.af[k] = t.value; render(); const n = Q('#view-rpa [data-raf="' + k + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } return; } if (t.dataset.rq !== undefined) { S.f.q = t.value; S.lim = 300; const pos = t.selectionStart; render(); const n = Q('#view-rpa [data-rq]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } } });
+      v.addEventListener('input', e => { const t = e.target; if (t.dataset.rjq !== undefined) { const pos = t.selectionStart; S.j.q = t.value; render(); const n = Q('#view-rpa [data-rjq]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } return; } if (t.dataset.raf !== undefined && t.tagName === 'INPUT') { const k = t.dataset.raf, pos = t.selectionStart; S.af[k] = t.value; render(); const n = Q('#view-rpa [data-raf="' + k + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } return; } if (t.dataset.rq !== undefined) { S.f.q = t.value; S.lim = 300; const pos = t.selectionStart; render(); const n = Q('#view-rpa [data-rq]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } } });
       v.addEventListener('dragover', e => { if (e.target.closest('[data-rdrop]')) e.preventDefault(); });
       v.addEventListener('drop', e => { if (e.target.closest('[data-rdrop]')) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
     }
