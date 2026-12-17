@@ -277,9 +277,14 @@ function a2Sum(rows) {
 
 /* ---------- store link (attendance store ↔ Mngt WHs_Desc) ---------- */
 function a2Entered() { return (mg.sp && mg.sp.rows) || (mg.cfg.src === 'sp' ? mg.rows : []); }
-function a2WhNames() { const s = new Set(); a2Entered().forEach(r => r.wh && s.add(r.wh)); (mg.whs || []).forEach(h => h.wh && s.add(h.wh)); ((mg.sp && mg.sp.whs) || []).forEach(h => h.wh && s.add(h.wh)); return [...s].sort((a, b) => a.localeCompare(b)); }
+/* speed: the warehouse-name list and every store→warehouse match are cached per data version — they used to be rebuilt for EVERY attendance row (55k rows × all Mngt rows = the page froze) */
+let _wnC = { k: '', v: null }, _auC = { k: '', m: new Map() };
+const a2WnKey = () => a2.ver + '|' + a2Entered().length + '|' + (mg.whs || []).length + '|' + ((mg.sp && mg.sp.whs) || []).length;
+function a2WhNames() { const k = a2WnKey(); if (_wnC.k !== k || !_wnC.v) _wnC = { k, v: a2WhNames0() }; return _wnC.v; }
+function a2WhNames0() { const s = new Set(); a2Entered().forEach(r => r.wh && s.add(r.wh)); (mg.whs || []).forEach(h => h.wh && s.add(h.wh)); ((mg.sp && mg.sp.whs) || []).forEach(h => h.wh && s.add(h.wh)); return [...s].sort((a, b) => a.localeCompare(b)); }
 const a2Core = v => a2nk(v).replace(/warehouse|store|wh$/g, '');
-function a2Auto(store) {
+function a2Auto(store) { const k = a2WnKey(); if (_auC.k !== k) _auC = { k, m: new Map() }; const kk = String(store); if (_auC.m.has(kk)) return _auC.m.get(kk); const r = a2Auto0(store); _auC.m.set(kk, r); return r; }
+function a2Auto0(store) {
   const names = a2WhNames(); if (!names.length) return '';
   const k = a2nk(store); let hit = names.find(n => a2nk(n) === k); if (hit) return hit;
   const c = a2Core(store); if (c) { hit = names.find(n => a2Core(n) === c); if (hit) return hit; const cand = names.filter(n => { const x = a2Core(n); return x && (x.includes(c) || c.includes(x)); }); if (cand.length === 1) return cand[0]; } return '';
@@ -305,8 +310,8 @@ const a2Stack = (id, title, sub, span, keyFn, top, byDate) => A2_DEFS.push({ id,
   const col = A2_OT_COL(c.T), S = [['Normal OT', 'not'], ['Week-off OT', 'wo'], ['Public OT', 'po']], gm = new Map();
   c.rows.forEach(r => { const k = keyFn(r); if (k == null) return; let o = gm.get(k); if (!o) gm.set(k, o = { k, rows: [] }); o.rows.push(r); });
   let g = [...gm.values()]; const val = (x, f) => x.rows.reduce((a, r) => a + a2Calc(r)[f], 0), tot = x => S.reduce((a, s) => a + val(x, s[1]), 0);
-  if (byDate) g.sort((a, b) => a.k.localeCompare(b.k)); else { g.sort((a, b) => tot(b) - tot(a)); g = g.filter(x => tot(x) > 0).slice(0, top || 12); }
-  if (!g.length || !g.some(x => tot(x) > 0)) { plEmpty(host, 'No overtime under the current rules and filters.'); return {}; }
+  g.forEach(x => { x._t = tot(x); }); if (byDate) g.sort((a, b) => a.k.localeCompare(b.k)); else { g.sort((a, b) => b._t - a._t); g = g.filter(x => x._t > 0).slice(0, top || 12); }
+  if (!g.length || !g.some(x => x._t > 0)) { plEmpty(host, 'No overtime under the current rules and filters.'); return {}; }
   const lab = x => byDate ? atDateLabel(x.k) : x.k;
   if (byDate) plcCols(host, { cats: g.map(x => ({ label: lab(x), key: x.k, vals: S.map(s => val(x, s[1])), tip: S.map((s, i) => ({ c: col[i], k: s[0], v: plF(val(x, s[1]), 1) + ' h' })) })), series: S.map((s, i) => ({ name: s[0], color: col[i] })), fmt: v => plF(v, 1), labelFn: (cat, v) => v ? plF(v, 0) : '', height: 260 });
   else plcBarsH(host, { rows: g.map(x => ({ label: lab(x), key: x.k, vals: S.map(s => val(x, s[1])), tip: S.map((s, i) => ({ c: col[i], k: s[0], v: plF(val(x, s[1]), 1) + ' h' })) })), series: S.map((s, i) => ({ name: s[0], color: col[i] })), stacked: true, fmt: v => plF(v, 1), tickFmt: v => plF(v), thick: 14 });
