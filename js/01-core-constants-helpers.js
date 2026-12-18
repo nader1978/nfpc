@@ -676,3 +676,24 @@ window.ORBFR = (function () {
   ['click', 'change'].forEach(ev => document.addEventListener(ev, e => { const h = hdrAll(e); if (!h) return; e.stopImmediatePropagation(); if (ev === 'click') { const { c, t } = h; try { hdrSet(c, t); } catch (x) { } } }, true));
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+/* ===== ORBDRAFT — draft of the data a user is typing by hand (movement entry, stock movement entry …). Kept per user and per area: in this browser at once, and in SharePoint (App_Config_tbl row "ORBIT_DRAFT|user|area") a moment later, so the draft is still there when he comes back — on any device. Emptying the table (posting, Clear) removes the draft. ===== */
+(function () {
+  const PRE = 'orbit_draft_v1|', LIM = 60000, T = {}, P = {};
+  const uid = () => { try { return String((currentUser && (currentUser.id || currentUser.email || currentUser.name)) || 'anon').toLowerCase(); } catch (e) { return 'anon'; } };
+  const lk = a => PRE + uid() + '|' + a, title = a => 'ORBIT_DRAFT|' + uid() + '|' + a;
+  const rd = a => { try { return JSON.parse(localStorage.getItem(lk(a)) || 'null'); } catch (e) { return null; } };
+  async function item(a) { if (typeof tpCtx !== 'function') return null; const c = await tpCtx(); if (!c) return null; const its = await fetchAllItems(c.siteId, c.listId, c.token); return Object.assign(c, { it: its.find(x => String((x.fields || {}).Title || '').trim() === title(a)) || null }); }
+  async function spPut(a, doc) { const c = await item(a); if (!c) return; const v = doc ? JSON.stringify(doc) : ''; if (doc && v.length > LIM) { ORBDRAFT.note[a] = 'too big for SharePoint — kept on this device'; return; } ORBDRAFT.note[a] = '';
+    if (c.it) await updateItem(c.siteId, c.listId, c.it.id, spCoerceFields(c.listId, { Config_Value: v }), c.token); else if (doc) await createItem(c.siteId, c.listId, { Title: title(a), Config_Value: v }, c.token); }
+  const ORBDRAFT = window.ORBDRAFT = {
+    note: {},
+    /* data = what to keep; has = false when the table is empty (then the draft is removed) */
+    save(a, data, has) { clearTimeout(T[a]); T[a] = setTimeout(() => { try { if (!has) return ORBDRAFT.clear(a); const doc = { at: new Date().toISOString(), by: uid(), data }; try { localStorage.setItem(lk(a), JSON.stringify(doc)); } catch (e) { } ORBDRAFT.known[a] = true; clearTimeout(P[a]); P[a] = setTimeout(() => { spPut(a, doc).catch(() => { }); }, 3000); } catch (e) { } }, 600); },
+    local(a) { return rd(a); },
+    async remote(a) { const a2 = a; try { const c = await item(a); if (!c || !c.it) return null; const v = String((c.it.fields || {}).Config_Value || ''); if (v) ORBDRAFT.known[a2] = true; return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+    clear(a) { clearTimeout(T[a]); clearTimeout(P[a]); const had = !!rd(a); try { localStorage.removeItem(lk(a)); } catch (e) { } if (had || ORBDRAFT.known[a]) spPut(a, null).catch(() => { }); ORBDRAFT.known[a] = false; },
+    known: {},
+    when(doc) { try { return new Date(doc.at).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  };
+})();
