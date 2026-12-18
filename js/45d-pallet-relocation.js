@@ -43,8 +43,8 @@ body.dark .prl .prl-p{background:#374151;color:#e5e7eb}body.dark .prl .prl-p.g{b
   /* volume (% of a pallet position) taken by the quantity being moved */
   function volOf(L) { const e = L.e, m = Math.min(num(L.move), e.qty); if (!(m > 0)) return 0; if (e.vol > 0) return e.vol * m / e.qty; if (e.upp > 0) return Math.min(100, m / e.upp * 100); return 100; }
   /* ---------- plan: checks every line against the positions as they will be after the whole move ---------- */
-  function simBase(st, P, skipId) { const H = hist(), sim = new Map(H ? H.pocc : []); const occ = k => sim.get(k) || 0;
-    st.lines.forEach((L, i) => { const e = L.e, v = volOf(L); if (e.pos > 0 && e.vol > 0 && v > 0) { const k = String(e.loc).toUpperCase() + '#' + e.pos; sim.set(k, Math.max(0, occ(k) - v)); } });   /* every old position is freed first, so pallets can swap / shuffle in any order */
+  function simBase(st, P, skipId) { const H = hist(), sim = new Map(H ? H.pocc : []); if (H && H.pfill) H.pfill.forEach(k => { if ((sim.get(k) || 0) <= .5) sim.set(k, 100); }); const occ = k => sim.get(k) || 0;
+    st.lines.forEach((L, i) => { const e = L.e, v = volOf(L); if (e.pos > 0 && v > 0) { const k = String(e.loc).toUpperCase() + '#' + e.pos; sim.set(k, Math.max(0, occ(k) - v)); } });   /* every old position is freed first, so pallets can swap / shuffle in any order */
     if (P) P.forEach((r, i) => { if (r.to && st.lines[i].id !== skipId) { const k = r.to.loc.toUpperCase() + '#' + r.to.pos; sim.set(k, occ(k) + r.v); } }); return sim; }
   function plan(st) { const sim = simBase(st, null, 0), occ = k => sim.get(k) || 0, taken = new Map(), P = [];
     st.lines.forEach(L => { const e = L.e, r = { err: '', warn: '', v: volOf(L), to: null }; P.push(r); const m = num(L.move), sk = e.k, rem = e.qty - reservedOf(e) - (taken.get(sk) || 0);
@@ -138,7 +138,7 @@ body.dark .prl .prl-p{background:#374151;color:#e5e7eb}body.dark .prl .prl-p.g{b
       const er = status(ctl); ctl.say(er || '✔ ' + n + ' line(s) → ' + t.rack.code + ' P' + t.p, !!er); ctl.refresh(true); return ''; };
     const ctl = Wm.mover3d({ title: '🏗 Relocate pallets in 3D', hint: 'drag a pallet onto an empty position — or click the pallet, then click the destination',
       items: () => { const P = plan(st), it = []; st.lines.forEach((L, i) => { const e = L.e, v = volOf(L); if (!(v > 0)) return; it.push({ lc: String(e.loc).toUpperCase(), pos: e.pos, d: -v, q: -num(L.move), sku: e.sku, batch: e.batch }); const r = P[i]; if (r.to) it.push({ lc: String(r.to.loc).toUpperCase(), pos: r.to.pos, d: v, q: num(L.move), sku: e.sku, batch: e.batch }); }); return it; },
-      where: () => { const L = st.lines.find(x => x.id === sel) || st.lines[0]; return L ? L.e.loc : (st.rk && srkFind(st.rk.trim().toUpperCase()) ? st.rk.trim() : (EN.list[0] || {}).loc || ''); },
+      where: () => { const w = []; st.lines.forEach(L => { w.push(L.e.loc); if (L.toLoc) w.push(L.toLoc); }); if (!w.length) w.push(st.rk && srkFind(st.rk.trim().toUpperCase()) ? st.rk.trim() : (EN.list[0] || {}).loc || ''); return w; },
       sel: () => { const L = st.lines.find(x => x.id === sel); return L ? String(L.e.loc).toUpperCase() + '#' + L.e.pos : null; },
       canDrag: c => toLines(c).length > 0 || at(c).length > 0, tgtOk: (s0, t) => (t.cur > .5 ? '#ef4444' : '#22c55e'), onDrop: drop,
       onCell: (c, k) => { const tl = toLines(c); if (tl.length) { sel = tl[0].id; k.refresh(true); return ''; } const en = at(c); if (en.length) { en.forEach(e => addLine(st, e)); const L = lineFor(en[0]); if (L) sel = L.id; k.say('Now click — or drag it to — the destination position.', false); k.refresh(true); return ''; }
