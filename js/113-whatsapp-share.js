@@ -129,18 +129,29 @@
   async function jfetch(url, opt) { let r, j = null, t = ''; try { r = await fetch(url, opt); } catch (e) { throw new Error('Could not reach ' + (url.split('/')[2] || 'the server') + ' — ' + (e.message || 'network / CORS') + '. Check the connection and the registration.'); }
     try { t = await r.text(); j = t ? JSON.parse(t) : {}; } catch (e) { j = { raw: t }; } if (!r.ok) { const m = errOf(j) || (j && (j.message || j.error)) || ('HTTP ' + r.status); const er = new Error(typeof m === 'string' ? m : JSON.stringify(m)); er.code = j && j.error && j.error.code; throw er; } return j; }
   /* Meta Cloud API: upload the file once, then send it to the number */
+  async function sendTpl(reg, to, title) {
+    const base = 'https://graph.facebook.com/' + (reg.ver || 'v21.0') + '/' + encodeURIComponent(reg.pid), H = { Authorization: 'Bearer ' + reg.token };
+    const tp = { name: reg.tpl, language: { code: reg.tplLang || 'en' } }; if (reg.tplVar) tp.components = [{ type: 'body', parameters: [{ type: 'text', text: String(title || 'Report').slice(0, 60) }] }];
+    const j = await jfetch(base + '/messages', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'template', template: tp }) }); return { id: j.messages && j.messages[0] && j.messages[0].id, how: 'template' };
+  }
+  /* plain text message (used by the Inbox reply) */
+  async function sendText(reg, to, text) {
+    if (!regOk(reg)) throw new Error('Register your WhatsApp number first (💬 Send via WhatsApp → ⚙ My WhatsApp number).'); to = normPhone(to) || String(to).replace(/\D/g, '');
+    if (reg.mode === 'gateway') { const h = { 'Content-Type': 'application/json' }; if (reg.token) h.Authorization = 'Bearer ' + reg.token; const j = await jfetch(reg.url, { method: 'POST', headers: h, body: JSON.stringify({ from: reg.num, to, message: text }) }); return { id: j && (j.id || j.messageId) }; }
+    const j = await jfetch('https://graph.facebook.com/' + (reg.ver || 'v21.0') + '/' + encodeURIComponent(reg.pid) + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + reg.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'text', text: { body: String(text).slice(0, 4000), preview_url: false } }) }); return { id: j.messages && j.messages[0] && j.messages[0].id };
+  }
   async function sendCloud(reg, to, f, text, title) {
+    /* the Inbox knows who wrote to this number in the last 24 h: outside that window WhatsApp delivers nothing but a template */
+    const win = window.ORBINBOX && ORBINBOX.windowOpen ? ORBINBOX.windowOpen(to) : null; if (win === false && reg.tpl) return Object.assign(await sendTpl(reg, to, title), { closed: true });
     const base = 'https://graph.facebook.com/' + (reg.ver || 'v21.0') + '/' + encodeURIComponent(reg.pid), H = { Authorization: 'Bearer ' + reg.token };
     if (!f.mediaId || f.mediaFor !== reg.pid) { const fd = new FormData(); fd.append('messaging_product', 'whatsapp'); fd.append('type', f.file.type); fd.append('file', f.file, f.name);
       const u = await jfetch(base + '/media', { method: 'POST', headers: H, body: fd }); if (!u.id) throw new Error('The file upload gave no media id.'); f.mediaId = u.id; f.mediaFor = reg.pid; }
     const img = f.fmt === 'png', cap = String(text || '').slice(0, 1000), obj = img ? { id: f.mediaId, caption: cap } : { id: f.mediaId, filename: f.name, caption: cap };
-    try { const j = await jfetch(base + '/messages', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: img ? 'image' : 'document', [img ? 'image' : 'document']: obj }) }); return { id: j.messages && j.messages[0] && j.messages[0].id, how: 'file' }; }
+    try { const j = await jfetch(base + '/messages', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: img ? 'image' : 'document', [img ? 'image' : 'document']: obj }) }); return { id: j.messages && j.messages[0] && j.messages[0].id, how: 'file', warn: win === false }; }
     catch (e) {
       /* outside the 24-hour window WhatsApp only accepts an approved template */
-      if ((e.code === 131047 || e.code === 131026 || /re-?engage|24 ?hour|template/i.test(e.message)) && reg.tpl) {
-        const tp = { name: reg.tpl, language: { code: reg.tplLang || 'en' } }; if (reg.tplVar) tp.components = [{ type: 'body', parameters: [{ type: 'text', text: String(title || 'Report').slice(0, 60) }] }];
-        const j = await jfetch(base + '/messages', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'template', template: tp }) }); return { id: j.messages && j.messages[0] && j.messages[0].id, how: 'template' };
-      } throw e; }
+      if ((e.code === 131047 || e.code === 131026 || /re-?engage|24 ?hour|template/i.test(e.message)) && reg.tpl) return sendTpl(reg, to, title);
+      throw e; }
   }
   /* own gateway / relay: POST json { from, to, message, fileName, mimeType, fileBase64 } */
   async function sendGateway(reg, to, f, text) {
@@ -185,17 +196,17 @@
     const todo = S.rec.map((r, i) => ({ r, i, n: normPhone(r.phone) })).filter(x => x.r.on && x.n); if (!todo.length) { st('<span style="color:#b45309">⚠ Select at least one recipient with a valid number.</span>'); return; }
     const f = await prepare(); if (!f) return; const text = Q('#waMsg').value, btn = Q('#waSend'); S.sending = true; if (btn) btn.disabled = true; const book = jget(BK, {}); let ok = 0, bad = 0;
     for (const x of todo) { S.res[x.i] = { s: 'wait' }; paint(); st('🚀 Sending to <b>' + esc(x.r.name) + '</b> (' + (ok + bad + 1) + ' of ' + todo.length + ')…');
-      try { const o = await sendOne(reg, x.n, f, text, f.d.title); S.res[x.i] = { s: 'ok', how: o.how }; ok++; book[keyOf(x.r.tok)] = x.r.phone; try { addActivity('whatsapp', (f.d.title || 'Report') + ' → WhatsApp ' + x.r.name + ' (' + FMT[S.fmt][1] + ')'); } catch (e) { } }
+      try { const o = await sendOne(reg, x.n, f, text, f.d.title); S.res[x.i] = { s: 'ok', how: o.how, warn: o.warn }; if (o.how === 'template') { x.r.on = true; } ok++; book[keyOf(x.r.tok)] = x.r.phone; try { addActivity('whatsapp', (f.d.title || 'Report') + ' → WhatsApp ' + x.r.name + ' (' + FMT[S.fmt][1] + ')'); } catch (e) { } }
       catch (e) { S.res[x.i] = { s: 'err', m: e.message }; bad++; } paint(); await sleep(500); }
     jset(BK, book); S.sending = false; if (btn) btn.disabled = false;
-    st((ok ? '<span style="color:#16a34a">✔ ' + ok + ' sent</span>' : '') + (ok && bad ? ' · ' : '') + (bad ? '<span style="color:#dc2626">✘ ' + bad + ' failed — see the red notes; fix and press Send again (only unsent ones are repeated).</span>' : '') + (ok && !bad ? ' — from +' + esc(normPhone(reg.num)) + '.' : ''));
-    S.rec.forEach((r, i) => { if (S.res[i] && S.res[i].s === 'ok') r.on = false; }); paint();
+    st((ok ? '<span style="color:#16a34a">✔ ' + ok + ' accepted by WhatsApp</span>' : '') + (ok && bad ? ' · ' : '') + (bad ? '<span style="color:#dc2626">✘ ' + bad + ' failed — see the red notes; fix and press Send again (only unsent ones are repeated).</span>' : '') + (ok && !bad ? ' — from +' + esc(normPhone(reg.num)) + '.' : ''));
+    S.rec.forEach((r, i) => { if (S.res[i] && S.res[i].s === 'ok' && S.res[i].how !== 'template') r.on = false; }); paint();
   }
 
   /* ---------------- the window ---------------- */
   const st = t => { const e = Q('#waStatus'); if (e) { e.innerHTML = t || ''; } };
   function tokens() { const o = [], seen = new Set(); ['#wMailTo', '#wMailCc'].forEach(id => { const e = Q(id); if (e) String(e.value || '').split(/[;,\s]+/).forEach(x => { x = x.trim(); if (x && !seen.has(keyOf(x))) { seen.add(keyOf(x)); o.push(x); } }); }); return o; }
-  function resHtml(i, n) { const q = S.res[i]; if (q) { if (q.s === 'wait') return '<span class="wa-s">⏳ sending…</span>'; if (q.s === 'ok') return '<span style="color:#16a34a;font-weight:700">✔ Sent</span>' + (q.how === 'template' ? '<div class="wa-s">notice template sent — the file follows when they reply</div>' : ''); return '<span style="color:#dc2626;font-weight:700">✘ Failed</span><div class="wa-s" style="color:#dc2626">' + esc(q.m) + '</div>'; }
+  function resHtml(i, n) { const q = S.res[i]; if (q) { if (q.s === 'wait') return '<span class="wa-s">⏳ sending…</span>'; if (q.s === 'ok') return '<span style="color:#16a34a;font-weight:700">✔ Accepted by WhatsApp</span>' + (q.how === 'template' ? '<div class="wa-s" style="color:#b45309">only your notice template was sent — they have not written to your number in 24 h. When they reply, press Send now again to deliver the file.</div>' : q.warn ? '<div class="wa-s" style="color:#b45309">they have not written in 24 h — WhatsApp may not deliver the file</div>' : '<div class="wa-s">delivery is confirmed on their phone</div>'); return '<span style="color:#dc2626;font-weight:700">✘ Failed</span><div class="wa-s" style="color:#dc2626">' + esc(q.m) + '</div>'; }
     return `<button type="button" class="ghost small" data-wa="open"${n ? '' : ' disabled'} title="open this chat in WhatsApp and send by hand">💬 Open chat</button>${S.sent.has(i) ? ' <span title="opened">✔</span>' : ''}`; }
   function recHtml() {
     return S.rec.map((r, i) => { const n = normPhone(r.phone), bad = r.phone && !n;
@@ -262,5 +273,5 @@
   /* the button in the "Share by email" window */
   function addBtn() { const row = Q('#wMailModal .btn-row'); if (!row || Q('#wMailWa')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'wMailWa'; b.className = 'secondary'; b.style.cssText = 'background:#16a34a;color:#fff;border-color:#16a34a'; b.textContent = '💬 Send via WhatsApp'; b.addEventListener('click', open); row.appendChild(b); }
   if (typeof wMail_open === 'function') { const orig = wMail_open; window.wMail_open = function () { const r = orig.apply(this, arguments); try { addBtn(); } catch (e) { } return r; }; }
-  window.ORBWA = { register: () => regDialog(), getReg, sendOne, open, normPhone, lookup, textOf, build, makeDocx, makePdfBytes, makePng };
+  window.ORBWA = { register: () => regDialog(), getReg, sendOne, sendText, open, normPhone, lookup, textOf, build, makeDocx, makePdfBytes, makePng };
 })();

@@ -397,6 +397,7 @@ const VIEW_META = {
   otapp: { title: 'OT Approvals', sub: 'Review the overtime requests of the locations — approve or reject with remarks' },
   otr: { title: 'OT Approved vs Recovered', sub: 'Approved OT hours vs the hours given back as days off — by location, in-charge and staff' },
   fla: { title: 'Forklift Activity', sub: 'Start / end activities of the forklift operators — by unit, by operator, units × dates and idle units' },
+  inb: { title: 'Inbox', sub: 'Incoming WhatsApp messages and your e-mails — read and reply without leaving ORBIT' },
   tt: { title: 'Team Tasks', sub: 'Assign, monitor and update team tasks from the Power App — on-time delivery KPIs' },
   opa: { title: 'Oasis Production Daily', sub: 'Daily analysis of the Oasis AUH Daily Report — efficiency, production, rejection, stoppages, trends and repeating issues' },
   stc: { title: 'Stock Count', sub: 'Physical stock count compared with the ledger balance — variance per rack / SKU / batch, with admin-only adjustment' },
