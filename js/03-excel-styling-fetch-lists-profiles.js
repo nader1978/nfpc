@@ -38,7 +38,7 @@ async function roXlBuild(wb, fileName) {
         if (big) continue;
         const bc = 'FF' + P.b, ac = 'FF' + P.ac; cell.border = P.bo === 'row' ? { bottom: thin(bc) } : box(bc); cell.font = tot ? { bold: true, size: 10 } : { size: 10 };
         if (tot) { cell.fill = fill('FF' + P.s); cell.border = { top: { style: 'medium', color: { argb: ac } }, bottom: { style: 'medium', color: { argb: ac } } }; } else if (band && P.a) cell.fill = fill('FF' + P.a);
-        if (typeof v === 'number') { cell.alignment = { horizontal: colFmt[c] === '0' ? 'left' : 'right', vertical: 'middle' }; cell.numFmt = colFmt[c] === '0' ? '0' : (Number.isInteger(v) ? '#,##0' : '#,##0.00#'); } else if (v instanceof Date) { cell.numFmt = 'yyyy-mm-dd'; cell.alignment = { horizontal: 'center', vertical: 'middle' }; } else cell.alignment = { vertical: 'middle', wrapText: String(v).length > 60 };
+        if (typeof v === 'number') { cell.alignment = { horizontal: colFmt[c] === '0' ? 'left' : 'right', vertical: 'middle' }; cell.numFmt = colFmt[c] === '0' ? '0' : (Number.isInteger(v) ? '#,##0' : Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? '#,##0.0' : '#,##0.00#'); } else if (v instanceof Date) { cell.numFmt = 'yyyy-mm-dd'; cell.alignment = { horizontal: 'center', vertical: 'middle' }; } else cell.alignment = { vertical: 'middle', wrapText: String(v).length > 60 };
       }
     }
     widths.forEach((w, c) => { ws.getColumn(c + 1).width = Math.max(10, Math.min(46, w)); });
