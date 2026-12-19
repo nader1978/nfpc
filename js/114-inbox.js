@@ -157,21 +157,23 @@
   /* ---------------- write a new e-mail ---------------- */
   const MAXATT = 3 * 1024 * 1024;
   function compose(pre) {
-    pre = pre || {}; const old = Q('#ibNew'); if (old) old.remove();
+    css(); pre = pre || {}; const old = Q('#ibNew'); if (old) old.remove();
     const me = (() => { try { return (typeof orbMyEmail === 'function' && orbMyEmail()) || ''; } catch (e) { return ''; } })();
     const opts = (() => { try { return ((typeof users !== 'undefined' && users.list) || []).filter(u => u.email && /@/.test(u.email)).map(u => `<option value="${esc(u.email)}">${esc(u.displayName || u.username || '')}</option>`).join(''); } catch (e) { return ''; } })();
-    const m = document.createElement('div'); m.id = 'ibNew'; m.dataset.modal = '1'; m.dataset.nohc = '1'; m.dataset.noct = '1'; m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px';
-    const inp = 'width:100%;box-sizing:border-box;border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:7px 9px;font:inherit;background:var(--card,#fff);color:inherit;margin:0';
-    m.innerHTML = `<div class="ib-card" data-nohc data-noct style="background:var(--card,#fff);color:var(--text,#0f172a);border-radius:14px;width:min(720px,100%);max-height:94vh;overflow:auto;padding:16px 20px;font-size:13px"><div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:16px">✉ New e-mail</b><button type="button" class="ghost small" data-n="x">✖ Close</button></div>
-      <div class="ib-s" style="margin-bottom:6px">From <b>${esc(me || 'your Microsoft 365 account')}</b> — it also appears in your Outlook Sent Items.</div>
+    /* same window as every other ORBIT pop-up (overlay > .card > .card-header): the global window decorator adds the blue title bar with — ☐ ✕, moving and resizing */
+    const m = document.createElement('div'); m.id = 'ibNew'; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2147483450;display:flex;align-items:center;justify-content:center;padding:20px';
+    m.innerHTML = `<div class="card" style="max-width:780px;width:100%;max-height:92vh;overflow:auto;margin:0"><div class="card-header"><div class="card-title">✉ New e-mail</div><button id="ibNewClose" class="ghost small" type="button">✖ Close</button></div>
+      <div class="ib-from"><span>From</span><b>${esc(me || 'your Microsoft 365 account')}</b><i>saved in your Outlook Sent Items</i></div>
       <datalist id="ibDl">${opts}</datalist>
-      <label class="ib-s">To <span style="font-weight:400">(separate with ; — names of ORBIT users are found automatically)</span></label><input type="text" id="inTo" list="ibDl" style="${inp}" value="${esc(pre.to || '')}">
-      <label class="ib-s" style="display:block;margin-top:8px">Cc</label><input type="text" id="inCc" list="ibDl" style="${inp}" value="${esc(pre.cc || '')}">
-      <label class="ib-s" style="display:block;margin-top:8px">Subject</label><input type="text" id="inSb" style="${inp}" value="${esc(pre.subject || '')}">
-      <label class="ib-s" style="display:block;margin-top:8px">Message</label><textarea id="inBd" rows="10" style="${inp}">${esc(pre.body || '')}</textarea>
-      <label class="ib-s" style="display:block;margin-top:8px">Attachments <span style="font-weight:400">(up to 3 MB in total)</span></label><input type="file" id="inFl" multiple style="${inp}">
-      <div id="inSt" style="margin:8px 0;min-height:18px;font-size:12.5px"></div>
-      <div style="display:flex;gap:8px"><button type="button" class="success" data-n="send">✉ Send</button><button type="button" class="ghost" data-n="x">Cancel</button></div></div>`;
+      <div class="form-grid">
+        <div class="form-group"><label>To <span class="hint">— separate with ; · ORBIT users are found by name</span></label><input type="text" id="inTo" list="ibDl" autocomplete="off" value="${esc(pre.to || '')}"></div>
+        <div class="form-group"><label>Cc</label><input type="text" id="inCc" list="ibDl" autocomplete="off" value="${esc(pre.cc || '')}"></div>
+        <div class="form-group" style="grid-column:1/-1"><label>Subject</label><input type="text" id="inSb" value="${esc(pre.subject || '')}"></div>
+        <div class="form-group" style="grid-column:1/-1"><label>Message</label><textarea id="inBd" rows="9" style="min-height:140px;resize:vertical">${esc(pre.body || '')}</textarea></div>
+        <div class="form-group" style="grid-column:1/-1"><label>Attachments <span class="hint">— up to 3 MB in total</span></label><input type="file" id="inFl" multiple><div id="inFiles" class="ib-s"></div></div>
+      </div>
+      <div id="inSt" style="margin:6px 0;min-height:18px;font-size:12.5px"></div>
+      <div class="btn-row"><button type="button" class="success" data-n="send">✉ Send</button><button type="button" class="ghost" data-n="x">Cancel</button><span class="ib-s" style="margin-left:auto">Ctrl + Enter sends</span></div></div>`;
     document.body.appendChild(m); const q = i => m.querySelector(i), say = (t, bad) => { q('#inSt').innerHTML = t ? `<span style="color:${bad ? '#dc2626' : '#16a34a'}">${t}</span>` : ''; };
     const addrs = v => { const out = [], bad = []; String(v || '').split(/[;,]+/).map(x => x.trim()).filter(Boolean).forEach(t => { const a = typeof orbEmailOf === 'function' ? orbEmailOf(t) : (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t) ? t : ''); if (a) out.push(a); else bad.push(t); }); return { out: [...new Set(out)], bad }; };
     const send = async () => {
@@ -185,8 +187,10 @@
         if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) { } throw new Error('Microsoft Graph said HTTP ' + r.status + (t ? ': ' + t : '') + (r.status === 403 ? ' — the Mail.Send permission is missing.' : '')); }
         try { addActivity('email', 'E-mail → ' + to.out.join('; ') + ' · ' + (sb || '(no subject)')); } catch (e) { } say('✔ Sent to ' + esc(to.out.join(', '))); S.sentLoaded = false; setTimeout(() => { m.remove(); toast('✔ E-mail sent', 'ok'); if (S.tab === 'sent') refresh(true); }, 900); }
       catch (e) { btn.disabled = false; say('✘ ' + esc(e.message), true); } };
-    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-n="x"]')) return m.remove(); if (e.target.closest('[data-n="send"]')) send(); });
-    m.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } if (e.key === 'Escape') m.remove(); }); q(pre.to ? '#inSb' : '#inTo').focus();
+    const dirty = () => !!(q('#inTo').value.trim() || q('#inSb').value.trim() || q('#inBd').value.trim() || q('#inFl').files.length), shut = () => { if (dirty() && !confirm('Discard this e-mail?')) return; m.remove(); };
+    m.addEventListener('click', e => { if (e.target.closest('[data-n="x"],#ibNewClose')) return shut(); if (e.target.closest('[data-n="send"]')) send(); });
+    m.addEventListener('change', e => { if (e.target.id === 'inFl') { const f = [...e.target.files], t = f.reduce((a, x) => a + x.size, 0); q('#inFiles').innerHTML = f.length ? f.map(x => '📎 ' + esc(x.name) + ' (' + Math.max(1, Math.round(x.size / 1024)) + ' KB)').join(' · ') + (t > MAXATT ? ' <span style="color:#dc2626">— over 3 MB</span>' : '') : ''; } });
+    m.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } if (e.key === 'Escape' && !dirty()) m.remove(); }); q(pre.to ? '#inSb' : '#inTo').focus();
   }
   function setup() {
     const old = Q('#ibSetup'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'ibSetup'; m.dataset.modal = '1'; m.dataset.nohc = '1'; m.dataset.noct = '1'; m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -211,6 +215,7 @@
   }
   function css() {
     if (Q('#ibCss')) return; const s = document.createElement('style'); s.id = 'ibCss'; s.textContent = `#view-inb .ib-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}#view-inb .ib-tabs button{border-radius:999px}#view-inb .ib-tabs button[data-tab]{background:var(--gray-100,#f1f5f9);color:inherit;border:1px solid var(--border);padding:6px 14px;cursor:pointer;font-weight:600}#view-inb .ib-tabs button.on{background:var(--primary,#0e7490);color:#fff;border-color:transparent}#view-inb .ib-tabs input[type=search]{flex:1;min-width:140px;max-width:260px;margin:0;padding:6px 10px;border:1px solid var(--border);border-radius:8px}
+#ibNew .ib-from{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:0 0 10px;border-radius:10px;background:rgba(14,116,144,.08);font-size:12.5px}#ibNew .ib-from span{color:#64748b;font-weight:700}#ibNew .ib-from i{color:#64748b;font-size:11.5px;margin-left:auto}#ibNew .ib-s{font-size:11.5px;color:#64748b}#ibNew input[type=file]{padding:6px}#ibNew input[list]::-webkit-calendar-picker-indicator{opacity:0;width:0;padding:0}
 #view-inb .ib-g{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:12px;height:68vh;min-height:380px}#view-inb .ib-l,#view-inb .ib-r{border:1px solid var(--border);border-radius:12px;overflow:auto;background:var(--card,#fff)}#view-inb .ib-r{display:flex;flex-direction:column}
 #view-inb .ib-it{display:flex;gap:9px;padding:9px 11px;border-bottom:1px solid var(--border);cursor:pointer;align-items:flex-start}#view-inb .ib-it:hover{background:rgba(14,116,144,.06)}#view-inb .ib-it.on{background:rgba(14,116,144,.13)}#view-inb .ib-tx{flex:1;min-width:0}#view-inb .ib-t1{display:flex;gap:8px;justify-content:space-between}#view-inb .ib-t1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#view-inb .ib-t1 span{font-size:11px;color:#64748b;white-space:nowrap}#view-inb .ib-t2{font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#view-inb .ib-it.un .ib-t2,#view-inb .ib-it.un .ib-t1 b{color:inherit;font-weight:800}
 #view-inb .ib-n{background:#16a34a;color:#fff;border-radius:999px;font-size:11px;font-style:normal;min-width:18px;text-align:center;padding:1px 6px;font-weight:700}#view-inb .ib-empty{padding:24px;color:#64748b;text-align:center}
