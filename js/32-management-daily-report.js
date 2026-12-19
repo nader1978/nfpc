@@ -694,12 +694,12 @@ async function usrSpRefresh(btn) {
       const ak = lulAllowKey(f, c.allow), on = ak ? lulTrue(f[ak]) : true, k = un.toLowerCase(), o = by.get(k); if (!o || (on && !o.on)) by.set(k, { un, f, on, created: f.Created || it.createdDateTime || '' }); });
     let add = 0, upd = 0, off = 0; const added = [];
     by.forEach(({ un, f, on, created }, k) => {
-      const name = pick(f, /^(employee_?name|display_?name|full_?name|name)$/i), email = pick(f, /^(e-?mail(_?id)?|mail)$/i), rk = lulAllowKey(f, c.role), role0 = rk ? String(lulVals(f[rk])[0] || '').trim().toLowerCase() : '';
+      const name = pick(f, /^(employee_?name|display_?name|full_?name|name)$/i), email = pick(f, /^(e-?mail(_?id)?|mail)$/i), phone = pick(f, /mobile|phone|whats_?app|contact_?(no|num)/i), rk = lulAllowKey(f, c.role), role0 = rk ? String(lulVals(f[rk])[0] || '').trim().toLowerCase() : '';
       let prof = {}; try { prof = locProfile(f); } catch (e) {}
       let u = users.list.find(x => x.username.toLowerCase() === k) || (email ? users.list.find(x => x.email && x.email.toLowerCase() === email.toLowerCase() && !x.builtin && !by.has(x.username.toLowerCase())) : null);   /* same e-mail only joins an old local user — never merges two different User_Names of the list (e.g. Gamal.M and Gamal.L share one e-mail) */
       if (u && u.builtin) return;
-      if (!u) { if (!on) return; u = { id: uid(), username: un, displayName: name || un, role: ['viewer', 'operator', 'admin'].includes(role0) ? role0 : 'operator', salt: '', hash: '', email, managerEmail: '', mustChangePassword: false, allowedLists: [], editableLists: [], createdAt: Date.parse(created) || Date.now(), lastLogin: null, fromSP: true }; users.list.push(u); add++; added.push(name || un); }
-      else { upd++; if (name) u.displayName = name; if (email) u.email = email; if (['viewer', 'operator', 'admin'].includes(role0)) u.role = role0; u.fromSP = true; }
+      if (!u) { if (!on) return; u = { id: uid(), username: un, displayName: name || un, role: ['viewer', 'operator', 'admin'].includes(role0) ? role0 : 'operator', salt: '', hash: '', email, phone, managerEmail: '', mustChangePassword: false, allowedLists: [], editableLists: [], createdAt: Date.parse(created) || Date.now(), lastLogin: null, fromSP: true }; users.list.push(u); add++; added.push(name || un); }
+      else { upd++; if (name) u.displayName = name; if (email) u.email = email; if (phone) u.phone = phone; if (['viewer', 'operator', 'admin'].includes(role0)) u.role = role0; u.fromSP = true; }
       Object.assign(u, prof); if (!on) off++; u.spOff = !on;
       if (u.lineMngr && !u.managerEmail && typeof orbEmailOf === 'function') { const m = orbEmailOf(u.lineMngr); if (m) u.managerEmail = m; }
     });
