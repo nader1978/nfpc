@@ -17,7 +17,8 @@
   const meK = () => { try { return lc((typeof orbMyEmail === 'function' && orbMyEmail()) || (currentUser && (currentUser.email || currentUser.username)) || 'user').replace(/[^a-z0-9@._-]/g, '_'); } catch (e) { return 'user'; } };
   const SEEN = () => LSB + '_inb_seen_' + meK(), OUT = () => LSB + '_inb_out_' + meK(), LN = LSB + '_inb_list', MK = () => LSB + '_inb_mail_' + meK();
   const listName = () => { try { return localStorage.getItem(LN) || 'WA_Inbox'; } catch (e) { return 'WA_Inbox'; } };
-  const S = { tab: 'all', wa: [], mail: [], sentMail: [], sentLoaded: false, sel: null, waLoaded: false, mailLoaded: false, loading: false, waErr: '', mailErr: '', q: '', all: false, body: {}, known: null, t: 0 };
+  const WK = LSB + '_inb_w';
+  const S = { mode: 'in', pop: null, w: 0, tab: 'all', wa: [], mail: [], sentMail: [], sentLoaded: false, sel: null, waLoaded: false, mailLoaded: false, loading: false, waErr: '', mailErr: '', q: '', all: false, body: {}, known: null, t: 0 };
   const toast = (t, k) => { try { sectionToast(t, k || 'info'); } catch (e) { } };
   const getF = (f, n) => { if (f[n] !== undefined) return f[n]; const t = lc(n).replace(/_/g, ''); for (const k in f) if (lc(k).replace(/_/g, '') === t) return f[k]; return undefined; };
   const reg = () => { try { return window.ORBWA && ORBWA.getReg ? ORBWA.getReg() : null; } catch (e) { return null; } };
@@ -81,7 +82,7 @@
   async function refresh(quiet) {
     if (S.loading) return; S.loading = true; if (!quiet) paint();
     try { await loadWA(); } catch (e) { S.waErr = e.message || String(e); }
-    if (S.tab !== 'wa' && (jget(MK(), 0) || S.mailLoaded || S.tab === 'mail')) { try { if (S.tab === 'sent') await loadSent(); else await loadMail(); } catch (e) { S.mailErr = e.message || String(e); } }
+    if (S.tab !== 'wa' && (jget(MK(), 0) || S.mailLoaded || S.tab === 'mail')) { try { if (S.mode === 'sent') await loadSent(); else await loadMail(); } catch (e) { S.mailErr = e.message || String(e); } }
     S.loading = false; S.t = Date.now(); badge(); if (Q('#view-inb.active') || !quiet) paint();
   }
   function unreadN() { const sn = seen(); return convs().reduce((a, c) => a + c.unread, 0) + S.mail.filter(m => !m.read && !sn.has('m' + m.id)).length; }
@@ -90,9 +91,9 @@
   /* ---------------- screen ---------------- */
   function items() {
     const sn = seen(), q = lc(S.q); let L = [];
-    if (S.tab === 'sent') {
+    if (S.mode === 'sent') {
       L = jget(OUT(), []).map(o => ({ k: 'wo', id: String(o.t), title: 'To: ' + (o.name || nameOf(o.to) || '+' + o.to), sub: (o.ok === false ? '✘ not sent — ' : '') + (o.file ? '📎 ' + o.file + ' · ' : '') + (o.body || ''), t: new Date(o.t), unread: 0, ic: '💬' }))
-        .concat(S.sentMail.map(m => ({ k: 'ms', id: m.id, title: m.from, sub: m.subject + ' — ' + m.prev, t: m.t, unread: 0, ic: '✉' })));
+        .filter(() => S.tab !== 'mail').concat(S.tab === 'wa' ? [] : S.sentMail.map(m => ({ k: 'ms', id: m.id, title: m.from, sub: m.subject + ' — ' + m.prev, t: m.t, unread: 0, ic: '✉' })));
       if (q) L = L.filter(x => lc(x.title + ' ' + x.sub).includes(q)); return L.sort((a, b) => b.t - a.t);
     }
     if (S.tab !== 'mail') L = L.concat(convs().map(c => ({ k: 'wa', id: c.id, title: c.title, sub: (c.last ? (c.last.dir === 'out' ? 'You: ' : '') + (c.last.body || typeLbl(c.last) || '…') : ''), t: c.t, unread: c.unread })));
@@ -130,13 +131,15 @@
   let _pn = 0;
   async function paint() {
     const v = Q('#ibBody'); if (!v) return; const ps = ++_pn;
-    const tabs = [['all', '📥 All'], ['wa', '💬 WhatsApp'], ['mail', '✉ E-mail'], ['sent', '📤 Sent']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
-    const err = [(S.tab === 'all' || S.tab === 'wa') && S.waErr ? 'WhatsApp: ' + S.waErr + ' — open 📘 Receiving setup if the WA_Inbox list does not exist yet.' : '', S.tab !== 'wa' && S.mailErr ? 'E-mail: ' + S.mailErr : ''].filter(Boolean);
-    const mailHint = S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) && !S.mailErr ? '<div class="ib-hint">✉ Press <b>Load my e-mails</b> — Microsoft asks once for permission to read your mailbox.</div>' : '';
-    const hd = `<div class="ib-tabs"><button type="button" class="success small" data-a="new">✉ New e-mail</button>${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button><button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
+    const tabs = [['all', '📥 All'], ['wa', '💬 WhatsApp'], ['mail', '✉ E-mail']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
+    const err = [S.mode !== 'sent' && (S.tab === 'all' || S.tab === 'wa') && S.waErr ? 'WhatsApp: ' + S.waErr + ' — open 📘 Receiving setup if the WA_Inbox list does not exist yet.' : '', S.tab !== 'wa' && S.mailErr ? 'E-mail: ' + S.mailErr : ''].filter(Boolean);
+    const mailHint = S.tab !== 'wa' && !(S.mode === 'sent' ? S.sentLoaded : S.mailLoaded) && !S.mailErr ? '<div class="ib-hint">✉ Press <b>Load my e-mails</b> — Microsoft asks once for permission to read your mailbox.</div>' : '';
+    const hd = `<div class="ib-tabs"><button type="button" class="success small" data-a="new">✉ New e-mail</button>${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !(S.mode === 'sent' ? S.sentLoaded : S.mailLoaded) ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}${S.mode === 'sent' ? '' : '<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button>'}<button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
     const right = await paneHtml(); if (ps !== _pn) return;
-    const keepQ = document.activeElement && document.activeElement.id === 'ibQ', tx = Q('#ibTx') ? Q('#ibTx').value : '';
-    v.innerHTML = hd + `<div class="ib-g"><div class="ib-l" id="ibL">${listHtml()}</div><div class="ib-r" id="ibR">${right}</div></div>`;
+    const keepQ = document.activeElement && document.activeElement.id === 'ibQ', tx = Q('#ibTx') ? Q('#ibTx').value : '', pb = S.pop && Q('#ibPopBody');
+    if (pb) { pb.innerHTML = right; const h = pb.querySelector('.ib-ph b'); const t = Q('#ibPopT'); if (t && h) t.textContent = (S.pop.k === 'wa' ? '💬 ' : S.pop.k === 'wo' ? '📤 ' : '✉ ') + h.textContent; }
+    const ttl = Q('#ibTtl'); if (ttl) ttl.innerHTML = S.mode === 'sent' ? '📤 Sent box <span class="text-sm" style="font-weight:400">— what you sent by WhatsApp and e-mail · double-click a message to open it in a window</span>' : '📥 Inbox <span class="text-sm" style="font-weight:400">— incoming WhatsApp messages and your e-mails · double-click a message to open it in a window</span>';
+    v.innerHTML = hd + `<div class="ib-g"><div class="ib-l" id="ibL">${listHtml()}</div><div class="ib-sp" id="ibSp" title="Drag to resize the list · double-click to reset"></div><div class="ib-r" id="ibR">${pb ? '<div class="ib-empty">This message is open in its own window.<br><button type="button" class="secondary small" data-a="popfocus" style="margin-top:8px">Bring the window to front</button></div>' : right}</div></div>`;
     if (tx && Q('#ibTx')) Q('#ibTx').value = tx; if (keepQ && Q('#ibQ')) { const x = Q('#ibQ'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }
     const ms = Q('#ibMs'); if (ms) ms.scrollTop = ms.scrollHeight;
   }
@@ -216,39 +219,63 @@
   function css() {
     if (Q('#ibCss')) return; const s = document.createElement('style'); s.id = 'ibCss'; s.textContent = `#view-inb .ib-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}#view-inb .ib-tabs button{border-radius:999px}#view-inb .ib-tabs button[data-tab]{background:var(--gray-100,#f1f5f9);color:inherit;border:1px solid var(--border);padding:6px 14px;cursor:pointer;font-weight:600}#view-inb .ib-tabs button.on{background:var(--primary,#0e7490);color:#fff;border-color:transparent}#view-inb .ib-tabs input[type=search]{flex:1;min-width:140px;max-width:260px;margin:0;padding:6px 10px;border:1px solid var(--border);border-radius:8px}
 #ibNew .ib-from{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:0 0 10px;border-radius:10px;background:rgba(14,116,144,.08);font-size:12.5px}#ibNew .ib-from span{color:#64748b;font-weight:700}#ibNew .ib-from i{color:#64748b;font-size:11.5px;margin-left:auto}#ibNew .ib-s{font-size:11.5px;color:#64748b}#ibNew input[type=file]{padding:6px}#ibNew input[list]::-webkit-calendar-picker-indicator{opacity:0;width:0;padding:0}
-#view-inb .ib-g{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:12px;height:68vh;min-height:380px}#view-inb .ib-l,#view-inb .ib-r{border:1px solid var(--border);border-radius:12px;overflow:auto;background:var(--card,#fff)}#view-inb .ib-r{display:flex;flex-direction:column}
+#view-inb .ib-g{display:grid;grid-template-columns:var(--ibw,360px) 10px minmax(0,1fr);gap:0;height:68vh;min-height:380px}#view-inb .ib-sp{cursor:col-resize;position:relative;touch-action:none}#view-inb .ib-sp::after{content:'';position:absolute;left:4px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--border,#cbd5e1)}#view-inb .ib-sp:hover::after,#view-inb .ib-sp.on::after{background:var(--primary,#0e7490);width:3px;left:3px}#view-inb .ib-l,#view-inb .ib-r{border:1px solid var(--border);border-radius:12px;overflow:auto;background:var(--card,#fff)}#view-inb .ib-r{display:flex;flex-direction:column}
 #view-inb .ib-it{display:flex;gap:9px;padding:9px 11px;border-bottom:1px solid var(--border);cursor:pointer;align-items:flex-start}#view-inb .ib-it:hover{background:rgba(14,116,144,.06)}#view-inb .ib-it.on{background:rgba(14,116,144,.13)}#view-inb .ib-tx{flex:1;min-width:0}#view-inb .ib-t1{display:flex;gap:8px;justify-content:space-between}#view-inb .ib-t1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#view-inb .ib-t1 span{font-size:11px;color:#64748b;white-space:nowrap}#view-inb .ib-t2{font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#view-inb .ib-it.un .ib-t2,#view-inb .ib-it.un .ib-t1 b{color:inherit;font-weight:800}
 #view-inb .ib-n{background:#16a34a;color:#fff;border-radius:999px;font-size:11px;font-style:normal;min-width:18px;text-align:center;padding:1px 6px;font-weight:700}#view-inb .ib-empty{padding:24px;color:#64748b;text-align:center}
 #view-inb .ib-ph{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:flex-start;justify-content:space-between}#view-inb .ib-s{font-size:11.5px;color:#64748b}#view-inb .ib-lk{font-size:12px;white-space:nowrap}
 #view-inb .ib-ms{flex:1;overflow:auto;padding:12px 14px;background:rgba(100,116,139,.06)}#view-inb .ib-m{display:flex;margin:5px 0}#view-inb .ib-m.out{justify-content:flex-end}#view-inb .ib-b{max-width:78%;padding:7px 10px;border-radius:12px;background:#fff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.12);font-size:13px;word-wrap:break-word}#view-inb .ib-m.out .ib-b{background:#dcf8c6}#view-inb .ib-b span{display:block;font-size:10.5px;color:#64748b;text-align:right;margin-top:2px}#view-inb .ib-ty{font-size:11px;font-weight:700;color:#0e7490}#view-inb .ib-er{color:#dc2626;font-size:11.5px}
 #view-inb .ib-rp{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--border);align-items:flex-end}#view-inb .ib-rp textarea{flex:1;margin:0;padding:7px 9px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--card,#fff);color:inherit}#view-inb .ib-r>.ib-s{padding:0 12px 8px}#view-inb .ib-fr{flex:1;border:0;width:100%;background:#fff;min-height:200px}
 #view-inb .ib-warn,#view-inb .ib-hint{background:#fef3c7;border:1px solid #f59e0b;color:#78350f;border-radius:10px;padding:7px 12px;margin:6px 0;font-size:12.5px}#view-inb .ib-hint{background:#e0f2fe;border-color:#38bdf8;color:#075985}
-@media(max-width:820px){#view-inb .ib-g{grid-template-columns:1fr;height:auto}#view-inb .ib-l{max-height:34vh}#view-inb .ib-r{min-height:48vh}}`; document.head.appendChild(s);
+@media(max-width:820px){#view-inb .ib-g{grid-template-columns:1fr;height:auto}#view-inb .ib-sp{display:none}#view-inb .ib-l{max-height:34vh}#view-inb .ib-r{min-height:48vh}}`; s.textContent = s.textContent.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => sel.indexOf('#view-inb') < 0 || /ib-g|ib-sp|ib-tabs|ib-l\b/.test(sel) ? m : sel + ',' + sel.split(',').filter(x => x.indexOf('#view-inb') >= 0).map(x => x.replace(/#view-inb/g, '#ibPop')).join(',') + '{' + body + '}');
+    document.head.appendChild(s);
   }
-  let _init = 0;
+  /* double-click a message → it opens in its own window (movable / resizable like every ORBIT window) */
+  function openPop() {
+    if (!S.sel) return; css(); const old = Q('#ibPop'); if (old) old.remove();
+    const m = document.createElement('div'); m.id = 'ibPop'; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2147483440;display:flex;align-items:center;justify-content:center;padding:20px';
+    m.innerHTML = '<div class="card" style="max-width:920px;width:100%;height:80vh;max-height:94vh;margin:0;display:flex;flex-direction:column;overflow:hidden"><div class="card-header"><div class="card-title" id="ibPopT">Message</div><button id="ibPopClose" class="ghost small" type="button">✖ Close</button></div><div class="ib-r" id="ibPopBody" style="flex:1;min-height:0;border:0;border-radius:0"></div></div>';
+    document.body.appendChild(m); S.pop = S.sel; m.addEventListener('click', e => { if (e.target.closest('#ibPopClose')) return closePop(); return onClick(e); });
+    m.addEventListener('keydown', e => { onKey(e); if (e.key === 'Escape' && !(Q('#ibTx') && Q('#ibTx').value.trim())) closePop(); }); paint();
+  }
+  function closePop() { const m = Q('#ibPop'); if (m) m.remove(); S.pop = null; paint(); }
+  function setMode(mode) { if (S.mode === mode) return; S.mode = mode; S.sel = null; S.tab = 'all'; S.q = ''; if (S.pop) closePop(); if (Q('#ibBody')) { paint(); if (mode === 'sent' && jget(MK(), 0) && !S.sentLoaded) refresh(true); } }
+  const onKey = e => { if (e.target.id === 'ibTx' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); S.sel && S.sel.k === 'wa' ? waSend() : mailSend(); } };
+  const onClick = async e => {
+    const it = e.target.closest('.ib-it'); if (it) { S.sel = { k: it.dataset.k, id: it.dataset.id }; const now = Date.now(), lc2 = S._lc; S._lc = { k: S.sel.k, id: S.sel.id, t: now };
+      /* the list is repainted after the first click, so a native dblclick never fires: two quick clicks on the same item open the window */
+      if (lc2 && lc2.k === S.sel.k && lc2.id === S.sel.id && now - lc2.t < 450 && !e.target.closest('#ibPop')) { S._lc = null; return openPop(); } if (S.pop) S.pop = S.sel; return paint(); }
+    const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; S.sel = null; if (S.pop) closePop(); if (S.tab !== 'wa' && !(S.mode === 'sent' ? S.sentLoaded : S.mailLoaded) && jget(MK(), 0)) { await refresh(); return; } return paint(); }
+    const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
+    if (k === 'popfocus') { const p = Q('#ibPop'); if (p) p.style.zIndex = '2147483449'; return; }
+    if (k === 'new') return compose(); if (k === 'refresh') return refresh(); if (k === 'setup') return setup(); if (k === 'wsend') return waSend(); if (k === 'msend') return mailSend();
+    if (k === 'reg') return window.ORBWA && ORBWA.register();
+    if (k === 'markall') { markSeen(S.wa.map(m => m.id).concat(S.mail.map(m => 'm' + m.id))); badge(); return paint(); }
+    if (k === 'loadmail') { S.mailErr = ''; try { if (S.mode === 'sent') await loadSent(); else await loadMail(); } catch (x) { S.mailErr = x.message || String(x); } badge(); return paint(); } };
   function init() {
     const v = Q('#view-inb'); if (!v || v._i) return; v._i = 1; css();
-    v.innerHTML = '<div class="card" id="inbCard"><div class="card-header"><div class="card-title">📥 Inbox <span class="text-sm" style="font-weight:400">— incoming WhatsApp messages and your e-mails, with replies</span></div></div><div id="ibBody"></div></div>';
-    v.addEventListener('click', async e => {
-      const it = e.target.closest('.ib-it'); if (it) { S.sel = { k: it.dataset.k, id: it.dataset.id }; return paint(); }
-      const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; S.sel = null; if (S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) && jget(MK(), 0)) { await refresh(); return; } return paint(); }
-      const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
-      if (k === 'new') return compose(); if (k === 'refresh') return refresh(); if (k === 'setup') return setup(); if (k === 'wsend') return waSend(); if (k === 'msend') return mailSend();
-      if (k === 'reg') return window.ORBWA && ORBWA.register();
-      if (k === 'markall') { markSeen(S.wa.map(m => m.id).concat(S.mail.map(m => 'm' + m.id))); badge(); return paint(); }
-      if (k === 'loadmail') { S.mailErr = ''; try { if (S.tab === 'sent') await loadSent(); else await loadMail(); } catch (x) { S.mailErr = x.message || String(x); } badge(); return paint(); } });
+    v.innerHTML = '<div class="card" id="inbCard"><div class="card-header"><div class="card-title" id="ibTtl">📥 Inbox</div></div><div id="ibBody"></div></div>';
+    v.addEventListener('click', onClick);
+    v.addEventListener('dblclick', e => { if (e.target.closest('#ibSp')) { v.style.removeProperty('--ibw'); try { localStorage.removeItem(WK); } catch (x) { } return; } });
+    v.addEventListener('pointerdown', e => { const sp = e.target.closest('#ibSp'); if (!sp) return; e.preventDefault(); const r = sp.parentElement.getBoundingClientRect(); try { sp.setPointerCapture(e.pointerId); } catch (x) { } sp.classList.add('on');
+      const mv = ev => { S.w = Math.max(220, Math.min(r.width - 340, ev.clientX - r.left)); v.style.setProperty('--ibw', S.w + 'px'); };
+      const up = () => { sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up); sp.classList.remove('on'); try { localStorage.setItem(WK, String(Math.round(S.w))); } catch (x) { } }; sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up); });
+    try { const w = localStorage.getItem(WK); if (w) v.style.setProperty('--ibw', Math.max(220, +w || 360) + 'px'); } catch (x) { }
     v.addEventListener('change', e => { if (e.target.dataset.a === 'all') { S.all = e.target.checked; badge(); paint(); } });
     v.addEventListener('input', e => { if (e.target.id === 'ibQ') { S.q = e.target.value; clearTimeout(S._q); S._q = setTimeout(paint, 250); } });
-    v.addEventListener('keydown', e => { if (e.target.id === 'ibTx' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); S.sel && S.sel.k === 'wa' ? waSend() : mailSend(); } });
+    v.addEventListener('keydown', onKey);
     paint(); refresh();
   }
+  const META = { in: { id: 'inb', title: 'Inbox', sub: 'Incoming WhatsApp messages and your e-mails — read and reply' }, sent: { id: 'snt', title: 'Sent box', sub: 'What you sent by WhatsApp and e-mail from ORBIT and your mailbox' } };
   function mount() {
     if (!Q('#view-inb')) { const ref = Q('#view-tt') || Q('#view-prj'), d = document.createElement('div'); d.className = 'view'; d.id = 'view-inb'; if (ref) ref.insertAdjacentElement('afterend', d); else document.body.appendChild(d); }
+    /* two menu items, one page: Inbox and Sent box */
     if (!Q('.nav-item[data-view="inb"]')) { const ref = Q('.nav-item[data-view="tt"]') || Q('.nav-item[data-view="prj"]'); if (ref) { const n = document.createElement('div'); n.className = 'nav-item'; n.dataset.view = 'inb'; n.innerHTML = '<span class="icon">📥</span><span>Inbox</span><span class="badge new" id="inbBadge" style="display:none"></span>'; ref.insertAdjacentElement('afterend', n); } }
-    try { const el = Q('.nav-item[data-view="inb"]'); if (el && typeof navOrig !== 'undefined' && navOrig && !navMeta.inb) { navMeta.inb = { el, name: 'Inbox' }; const g = navOrig.groups.find(x => x.items.includes('tt')) || navOrig.groups.find(x => x.items.includes('prj')); if (g && !g.items.includes('inb')) g.items.splice(g.items.indexOf(g.items.includes('tt') ? 'tt' : 'prj') + 1, 0, 'inb'); navApply(true); } } catch (e) { }
-    const nav = Q('.nav-item[data-view="inb"]'); if (nav && !nav._fe) { nav._fe = 1; try { VIEW_META.inb = { title: 'Inbox', sub: 'Incoming WhatsApp messages and your e-mails — read, reply and see what you sent' }; } catch (e) { }
+    if (!Q('.nav-item[data-view="snt"]')) { const ref = Q('.nav-item[data-view="inb"]'); if (ref) { const n = document.createElement('div'); n.className = 'nav-item'; n.dataset.view = 'snt'; n.innerHTML = '<span class="icon">📤</span><span>Sent box</span>'; ref.insertAdjacentElement('afterend', n); } }
+    ['inb', 'snt'].forEach(id => { try { const el = Q('.nav-item[data-view="' + id + '"]'); if (el && typeof navOrig !== 'undefined' && navOrig && !navMeta[id]) { navMeta[id] = { el, name: id === 'inb' ? 'Inbox' : 'Sent box' }; const g = navOrig.groups.find(x => x.items.includes('tt')) || navOrig.groups.find(x => x.items.includes('prj')); if (g && !g.items.includes(id)) { const at = id === 'inb' ? (g.items.includes('tt') ? 'tt' : 'prj') : 'inb'; g.items.splice(g.items.indexOf(at) + 1, 0, id); } } } catch (e) { } });
+    try { if (typeof navApply === 'function' && typeof navOrig !== 'undefined' && navOrig) navApply(true); } catch (e) { }
+    [['inb', 'in'], ['snt', 'sent']].forEach(([id, mode]) => { const nav = Q('.nav-item[data-view="' + id + '"]'); if (nav && !nav._fe) { nav._fe = 1; const meta = META[mode]; try { VIEW_META[id] = { title: meta.title, sub: meta.sub }; } catch (e) { }
       nav.addEventListener('click', () => { if (nav.classList.contains('locked')) return; document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); nav.classList.add('active'); document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); const v = Q('#view-inb'); if (v) v.classList.add('active');
-        try { Q('#topbarTitle').textContent = VIEW_META.inb.title; Q('#topbarSub').textContent = VIEW_META.inb.sub; } catch (e) { } init(); if (Date.now() - S.t > 15000) refresh(true); }); }
+        try { Q('#topbarTitle').textContent = meta.title; Q('#topbarSub').textContent = meta.sub; } catch (e) { } const first = !(v && v._i); init(); setMode(mode); if (!first && Date.now() - S.t > 15000) refresh(true); }); } });
   }
   /* background: the badge and the "new message" notice — only once the user is signed in */
   function bg() { if (document.hidden || !currentUser || typeof getGlobalAccessToken !== 'function' || !getGlobalAccessToken() || !getGlobalSiteUrl()) return; if (!Q('#inbBadge')) mount(); if (S.loading) return; refresh(true); }
