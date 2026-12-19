@@ -128,6 +128,12 @@
     if (S.sel.k === 'wo') return woPane(S.sel.id);
     const m = (S.sel.k === 'ms' ? S.sentMail : S.mail).find(x => x.id === S.sel.id); if (!m) return '<div class="ib-empty">Select a message on the left.</div>'; if (!m.sent) { markSeen(['m' + m.id]); badge(); } return mailPane(m);
   }
+  /* the big header band of the page (added by the page-heroes script from the menu item "Inbox") follows the mode */
+  function heroSync() {
+    const h = Q('#view-inb > .ph-hero .dst-hero'); if (!h) return; const sent = S.mode === 'sent', name = sent ? 'Sent box' : 'Inbox';
+    const ic = h.querySelector(':scope > .ic'); if (ic) ic.textContent = sent ? '📤' : '📥'; const b = h.querySelector(':scope > div > b'); if (b) b.textContent = name;
+    const sm = h.querySelector(':scope > div > small'); if (sm) { const w = document.createTreeWalker(sm, NodeFilter.SHOW_TEXT); let n, last = null; while ((n = w.nextNode())) last = n; if (last) last.nodeValue = last.nodeValue.replace(/(Inbox|Sent box)\s*$/, name); }
+  }
   let _pn = 0;
   async function paint() {
     const v = Q('#ibBody'); if (!v) return; const ps = ++_pn;
@@ -138,7 +144,7 @@
     const right = await paneHtml(); if (ps !== _pn) return;
     const keepQ = document.activeElement && document.activeElement.id === 'ibQ', tx = Q('#ibTx') ? Q('#ibTx').value : '', pb = S.pop && Q('#ibPopBody');
     if (pb) { pb.innerHTML = right; const h = pb.querySelector('.ib-ph b'); const t = Q('#ibPopT'); if (t && h) t.textContent = (S.pop.k === 'wa' ? '💬 ' : S.pop.k === 'wo' ? '📤 ' : '✉ ') + h.textContent; }
-    const ttl = Q('#ibTtl'); if (ttl) ttl.innerHTML = S.mode === 'sent' ? '📤 Sent box <span class="text-sm" style="font-weight:400">— what you sent by WhatsApp and e-mail · double-click a message to open it in a window</span>' : '📥 Inbox <span class="text-sm" style="font-weight:400">— incoming WhatsApp messages and your e-mails · double-click a message to open it in a window</span>';
+    heroSync(); const ttl = Q('#ibTtl'); if (ttl) ttl.innerHTML = S.mode === 'sent' ? '📤 Sent box <span class="text-sm" style="font-weight:400">— what you sent by WhatsApp and e-mail · double-click a message to open it in a window</span>' : '📥 Inbox <span class="text-sm" style="font-weight:400">— incoming WhatsApp messages and your e-mails · double-click a message to open it in a window</span>';
     v.innerHTML = hd + `<div class="ib-g"><div class="ib-l" id="ibL">${listHtml()}</div><div class="ib-sp" id="ibSp" title="Drag to resize the list · double-click to reset"></div><div class="ib-r" id="ibR">${pb ? '<div class="ib-empty">This message is open in its own window.<br><button type="button" class="secondary small" data-a="popfocus" style="margin-top:8px">Bring the window to front</button></div>' : right}</div></div>`;
     if (tx && Q('#ibTx')) Q('#ibTx').value = tx; if (keepQ && Q('#ibQ')) { const x = Q('#ibQ'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }
     const ms = Q('#ibMs'); if (ms) ms.scrollTop = ms.scrollHeight;
@@ -275,7 +281,7 @@
     try { if (typeof navApply === 'function' && typeof navOrig !== 'undefined' && navOrig) navApply(true); } catch (e) { }
     [['inb', 'in'], ['snt', 'sent']].forEach(([id, mode]) => { const nav = Q('.nav-item[data-view="' + id + '"]'); if (nav && !nav._fe) { nav._fe = 1; const meta = META[mode]; try { VIEW_META[id] = { title: meta.title, sub: meta.sub }; } catch (e) { }
       nav.addEventListener('click', () => { if (nav.classList.contains('locked')) return; document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); nav.classList.add('active'); document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); const v = Q('#view-inb'); if (v) v.classList.add('active');
-        try { Q('#topbarTitle').textContent = meta.title; Q('#topbarSub').textContent = meta.sub; } catch (e) { } const first = !(v && v._i); init(); setMode(mode); if (!first && Date.now() - S.t > 15000) refresh(true); }); } });
+        try { Q('#topbarTitle').textContent = meta.title; Q('#topbarSub').textContent = meta.sub; } catch (e) { } const first = !(v && v._i); init(); setMode(mode); heroSync(); setTimeout(heroSync, 120); setTimeout(heroSync, 600); if (!first && Date.now() - S.t > 15000) refresh(true); }); } });
   }
   /* background: the badge and the "new message" notice — only once the user is signed in */
   function bg() { if (document.hidden || !currentUser || typeof getGlobalAccessToken !== 'function' || !getGlobalAccessToken() || !getGlobalSiteUrl()) return; if (!Q('#inbBadge')) mount(); if (S.loading) return; refresh(true); }
