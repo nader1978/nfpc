@@ -165,16 +165,9 @@
       const rec = pairs.filter(p => p.date > addD(A.date, -14)), sg = rec.reduce((a, p) => a + p.g, 0), avg = sg ? rec.reduce((a, p) => a + p.cons, 0) / sg : null, cover = avg > 0 && cur > 0 ? cur / avg : null;
       const al = [], push = (lvl, t) => al.push({ lvl, t });
       const minAbs = Math.max(1, 0.02 * Math.abs(cur || 0));
-      if (oa && !ob && B) push(0, 'New in the file'); if (!oa && ob) push(1, 'Not in the file any more');
-      if (oa && oa.qoh != null && oa.qoh < 0) push(2, 'System on-hand is negative (' + fq(oa.qoh) + ') — issues posted without receipts');
+      if (oa && !ob && B) push(0, 'New in the file');
       if (cur != null && cur <= 0 && ((prev || 0) > 0 || (avg || 0) > 0)) push(2, 'Out of stock' + (prev > 0 ? ' (was ' + fq(prev) + ')' : ''));
       if (z != null && z >= zt && per - bm >= minAbs) push(z >= zt + 1 ? 2 : 1, 'Consumption ' + fq(cons) + ' in ' + gap + ' day(s) — usual ' + fq(bm * gap) + ' (' + (z > 20 ? 'far above' : f1(z) + '× the normal swing of') + (z > 20 ? ' the normal swing)' : ')'));
-      if (inc != null && inc >= Math.max(1, 0.05 * (prev || 0)) && prev > 0) push(inc >= prev ? 2 : 1, 'Stock rose by ' + fq(inc) + ' without a receipt in the file — unrecorded receipt or count correction?');
-      /* no system quantity in the file for a counted item = a finding of its own */
-      if (oa && oa.qoh == null && oa.ph != null && cur != null && Math.abs(cur) >= 1) push(cur > 0 ? 2 : 1, 'No system quantity in the file — ' + fq(cur) + ' counted');
-      /* count vs system: when the file carries a system quantity; not repeated when yesterday's file showed exactly the same difference (already reported, nothing changed) */
-      if (oa && oa.vr != null && oa.qoh != null && cur != null) { const av = Math.abs(oa.vr), lim = Math.max(1, tolf * Math.abs(cur)), same = ob && ob.vr != null && ob.qoh != null && Math.abs(ob.vr - oa.vr) < 0.5 && Math.abs((stockOf(ob) || 0) - cur) < 0.5, ex = cur - oa.vr;
-        if (cur > 0 && ex === 0 && av >= 1) push(2, 'No system quantity in the file — ' + fq(cur) + ' counted'); else if (av > lim && av >= 1 && !same) push(av > 0.1 * Math.max(Math.abs(cur), 1) || cur === 0 ? 2 : 1, (cur > 0 && ex < 0 ? 'System shows a negative quantity (' + fq(ex) + ') but ' + fq(cur) + ' counted' : 'Counted ' + fq(cur) + ' vs system ' + fq(ex)) + ' — difference ' + sgn(oa.vr) + (cur ? ' (' + f1(Math.abs(oa.vr) / Math.abs(cur) * 100) + '% of the count)' : '')); }
       if (cover != null && cover < S.cover) push(cover < 3 ? 2 : 1, 'Only ' + f1(cover) + ' day(s) of cover left at the recent usage (' + fq(avg) + '/day)');
       const idle = cur > 0 && rec.length >= 3 && rec.every(p => p.cons === 0 && p.inc === 0);
       rows.push({ c, d: meta.d, u: meta.u, cat, grp, cur, prev, delta, dp: hasCmp && prev ? delta / Math.abs(prev) * 100 : null, rc: oa ? oa.rc : null, is: oa ? oa.is : null, vr: oa ? oa.vr : null, qoh: oa ? oa.qoh : null, ph: oa ? oa.ph : null, cons, per, avg, cover, z, bm, series, pairs, idle, al, lvl: al.reduce((m, x) => Math.max(m, x.lvl), 0), isNew: !!(oa && !ob && B), gone: !!(!oa && ob) });
