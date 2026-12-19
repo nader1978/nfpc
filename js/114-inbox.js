@@ -287,16 +287,23 @@
   function bg() { if (document.hidden || !currentUser || typeof getGlobalAccessToken !== 'function' || !getGlobalAccessToken() || !getGlobalSiteUrl()) return; if (!Q('#inbBadge')) mount(); if (S.loading) return; refresh(true); }
   setInterval(() => { if (Q('#view-inb.active') || Date.now() - S.t > 150000) bg(); }, 60000); setTimeout(bg, 6000); setTimeout(bg, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.t > 60000) bg(); });
-  /* the page must never stay on screen under another page: whenever any other page becomes the active one, this page is switched off */
-  function guard() {
-    const v = Q('#view-inb'); if (!v) return; const others = [...document.querySelectorAll('.view.active')].filter(x => x !== v);
-    if (v.classList.contains('active') && others.length) v.classList.remove('active');
-    if (!v.classList.contains('active') && v.style.display) v.style.removeProperty('display');
+  /* This page decides for itself whether it is on screen: shown only while it is THE active page, hidden (inline !important, which beats any style sheet) in every other case.
+     So it can never stay above / below the next page you open, whatever else toggles the page classes. */
+  let lastNav = '';
+  function vis(why) {
+    const v = Q('#view-inb'); if (!v) return; if (!v.classList.contains('view')) v.classList.add('view');
+    if (v.classList.contains('po-view')) { if (v.style.display) v.style.removeProperty('display'); return; }   /* popped out into its own window */
+    const others = [...document.querySelectorAll('.view.active')].filter(x => x !== v && !x.classList.contains('po-view')), mine = lastNav === 'inb' || lastNav === 'snt';
+    if (v.classList.contains('active') && others.length) { if (mine) others.forEach(x => x.classList.remove('active')); else v.classList.remove('active'); try { console.warn('[Inbox] two pages were active at once — kept the one you opened last'); } catch (e) { } }
+    const on = v.classList.contains('active');
+    if (on) { if (v.style.display) v.style.removeProperty('display'); }
+    else if (v.style.display !== 'none' || v.style.getPropertyPriority('display') !== 'important') { v.style.setProperty('display', 'none', 'important'); if (why) { try { console.warn('[Inbox] page was left on screen (' + why + ') — hidden'); } catch (e) { } } }
   }
-  const gmo = new MutationObserver(guard), gseen = new WeakSet();
+  const gmo = new MutationObserver(() => vis('class change')), gseen = new WeakSet();
   function watchViews() { document.querySelectorAll('.view').forEach(x => { if (!gseen.has(x)) { gseen.add(x); gmo.observe(x, { attributes: true, attributeFilter: ['class', 'style'] }); } }); }
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-item')) { watchViews(); [0, 80, 400, 1200].forEach(t => setTimeout(guard, t)); } }, true);
-  watchViews(); setTimeout(watchViews, 3000);
+  document.addEventListener('click', e => { const n = e.target.closest && e.target.closest('.nav-item[data-view]'); if (!n) return; lastNav = n.dataset.view; watchViews(); [0, 60, 300, 900, 2000].forEach(t => setTimeout(() => vis('menu click'), t)); }, true);
+  setInterval(() => { if (!document.hidden) vis('check'); }, 1500);
+  watchViews(); setTimeout(watchViews, 3000); setTimeout(vis, 300);
   mount();
   window.ORBINBOX = { S, logOut, compose, refresh, windowOpen, convs, loadWA, loadMail };
 })();
