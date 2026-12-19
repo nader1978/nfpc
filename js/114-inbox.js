@@ -133,7 +133,7 @@
     const tabs = [['all', '📥 All'], ['wa', '💬 WhatsApp'], ['mail', '✉ E-mail'], ['sent', '📤 Sent']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
     const err = [(S.tab === 'all' || S.tab === 'wa') && S.waErr ? 'WhatsApp: ' + S.waErr + ' — open 📘 Receiving setup if the WA_Inbox list does not exist yet.' : '', S.tab !== 'wa' && S.mailErr ? 'E-mail: ' + S.mailErr : ''].filter(Boolean);
     const mailHint = S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) && !S.mailErr ? '<div class="ib-hint">✉ Press <b>Load my e-mails</b> — Microsoft asks once for permission to read your mailbox.</div>' : '';
-    const hd = `<div class="ib-tabs">${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button><button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
+    const hd = `<div class="ib-tabs"><button type="button" class="success small" data-a="new">✉ New e-mail</button>${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button><button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
     const right = await paneHtml(); if (ps !== _pn) return;
     const keepQ = document.activeElement && document.activeElement.id === 'ibQ', tx = Q('#ibTx') ? Q('#ibTx').value : '';
     v.innerHTML = hd + `<div class="ib-g"><div class="ib-l" id="ibL">${listHtml()}</div><div class="ib-r" id="ibR">${right}</div></div>`;
@@ -153,6 +153,40 @@
     try { const tok = await mailSend_graphToken(), r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(S.sel.id) + '/reply', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ comment: t }) });
       if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } throw new Error('HTTP ' + r.status + (m ? ': ' + m : '')); } tx.value = ''; st('✔ Reply sent'); }
     catch (e) { st('✘ ' + esc(e.message), true); }
+  }
+  /* ---------------- write a new e-mail ---------------- */
+  const MAXATT = 3 * 1024 * 1024;
+  function compose(pre) {
+    pre = pre || {}; const old = Q('#ibNew'); if (old) old.remove();
+    const me = (() => { try { return (typeof orbMyEmail === 'function' && orbMyEmail()) || ''; } catch (e) { return ''; } })();
+    const opts = (() => { try { return ((typeof users !== 'undefined' && users.list) || []).filter(u => u.email && /@/.test(u.email)).map(u => `<option value="${esc(u.email)}">${esc(u.displayName || u.username || '')}</option>`).join(''); } catch (e) { return ''; } })();
+    const m = document.createElement('div'); m.id = 'ibNew'; m.dataset.modal = '1'; m.dataset.nohc = '1'; m.dataset.noct = '1'; m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px';
+    const inp = 'width:100%;box-sizing:border-box;border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:7px 9px;font:inherit;background:var(--card,#fff);color:inherit;margin:0';
+    m.innerHTML = `<div class="ib-card" data-nohc data-noct style="background:var(--card,#fff);color:var(--text,#0f172a);border-radius:14px;width:min(720px,100%);max-height:94vh;overflow:auto;padding:16px 20px;font-size:13px"><div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:16px">✉ New e-mail</b><button type="button" class="ghost small" data-n="x">✖ Close</button></div>
+      <div class="ib-s" style="margin-bottom:6px">From <b>${esc(me || 'your Microsoft 365 account')}</b> — it also appears in your Outlook Sent Items.</div>
+      <datalist id="ibDl">${opts}</datalist>
+      <label class="ib-s">To <span style="font-weight:400">(separate with ; — names of ORBIT users are found automatically)</span></label><input type="text" id="inTo" list="ibDl" style="${inp}" value="${esc(pre.to || '')}">
+      <label class="ib-s" style="display:block;margin-top:8px">Cc</label><input type="text" id="inCc" list="ibDl" style="${inp}" value="${esc(pre.cc || '')}">
+      <label class="ib-s" style="display:block;margin-top:8px">Subject</label><input type="text" id="inSb" style="${inp}" value="${esc(pre.subject || '')}">
+      <label class="ib-s" style="display:block;margin-top:8px">Message</label><textarea id="inBd" rows="10" style="${inp}">${esc(pre.body || '')}</textarea>
+      <label class="ib-s" style="display:block;margin-top:8px">Attachments <span style="font-weight:400">(up to 3 MB in total)</span></label><input type="file" id="inFl" multiple style="${inp}">
+      <div id="inSt" style="margin:8px 0;min-height:18px;font-size:12.5px"></div>
+      <div style="display:flex;gap:8px"><button type="button" class="success" data-n="send">✉ Send</button><button type="button" class="ghost" data-n="x">Cancel</button></div></div>`;
+    document.body.appendChild(m); const q = i => m.querySelector(i), say = (t, bad) => { q('#inSt').innerHTML = t ? `<span style="color:${bad ? '#dc2626' : '#16a34a'}">${t}</span>` : ''; };
+    const addrs = v => { const out = [], bad = []; String(v || '').split(/[;,]+/).map(x => x.trim()).filter(Boolean).forEach(t => { const a = typeof orbEmailOf === 'function' ? orbEmailOf(t) : (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t) ? t : ''); if (a) out.push(a); else bad.push(t); }); return { out: [...new Set(out)], bad }; };
+    const send = async () => {
+      const to = addrs(q('#inTo').value), cc = addrs(q('#inCc').value), sb = q('#inSb').value.trim(), bd = q('#inBd').value;
+      if (to.bad.length || cc.bad.length) return say('No e-mail address found for: ' + esc(to.bad.concat(cc.bad).join(', ')), true); if (!to.out.length) return say('Enter at least one recipient.', true); if (!sb && !bd.trim()) return say('Write a subject or a message.', true);
+      const files = [...q('#inFl').files]; if (files.reduce((a, f) => a + f.size, 0) > MAXATT) return say('The attachments are over 3 MB — send fewer / smaller files.', true);
+      const btn = q('[data-n=send]'); btn.disabled = true; say('⏳ Sending…');
+      try { const att = []; for (const f of files) att.push({ '@odata.type': '#microsoft.graph.fileAttachment', name: f.name, contentType: f.type || 'application/octet-stream', contentBytes: await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(fr.error); fr.readAsDataURL(f); }) });
+        const tok = await mailSend_graphToken(), body = { message: { subject: sb || '(no subject)', body: { contentType: 'Text', content: bd }, toRecipients: to.out.map(a => ({ emailAddress: { address: a } })), ccRecipients: cc.out.map(a => ({ emailAddress: { address: a } })) }, saveToSentItems: true }; if (att.length) body.message.attachments = att;
+        const r = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) { } throw new Error('Microsoft Graph said HTTP ' + r.status + (t ? ': ' + t : '') + (r.status === 403 ? ' — the Mail.Send permission is missing.' : '')); }
+        try { addActivity('email', 'E-mail → ' + to.out.join('; ') + ' · ' + (sb || '(no subject)')); } catch (e) { } say('✔ Sent to ' + esc(to.out.join(', '))); S.sentLoaded = false; setTimeout(() => { m.remove(); toast('✔ E-mail sent', 'ok'); if (S.tab === 'sent') refresh(true); }, 900); }
+      catch (e) { btn.disabled = false; say('✘ ' + esc(e.message), true); } };
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-n="x"]')) return m.remove(); if (e.target.closest('[data-n="send"]')) send(); });
+    m.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } if (e.key === 'Escape') m.remove(); }); q(pre.to ? '#inSb' : '#inTo').focus();
   }
   function setup() {
     const old = Q('#ibSetup'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'ibSetup'; m.dataset.modal = '1'; m.dataset.nohc = '1'; m.dataset.noct = '1'; m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -194,7 +228,7 @@
       const it = e.target.closest('.ib-it'); if (it) { S.sel = { k: it.dataset.k, id: it.dataset.id }; return paint(); }
       const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; S.sel = null; if (S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) && jget(MK(), 0)) { await refresh(); return; } return paint(); }
       const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
-      if (k === 'refresh') return refresh(); if (k === 'setup') return setup(); if (k === 'wsend') return waSend(); if (k === 'msend') return mailSend();
+      if (k === 'new') return compose(); if (k === 'refresh') return refresh(); if (k === 'setup') return setup(); if (k === 'wsend') return waSend(); if (k === 'msend') return mailSend();
       if (k === 'reg') return window.ORBWA && ORBWA.register();
       if (k === 'markall') { markSeen(S.wa.map(m => m.id).concat(S.mail.map(m => 'm' + m.id))); badge(); return paint(); }
       if (k === 'loadmail') { S.mailErr = ''; try { if (S.tab === 'sent') await loadSent(); else await loadMail(); } catch (x) { S.mailErr = x.message || String(x); } badge(); return paint(); } });
@@ -216,5 +250,5 @@
   setInterval(() => { if (Q('#view-inb.active') || Date.now() - S.t > 150000) bg(); }, 60000); setTimeout(bg, 6000); setTimeout(bg, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.t > 60000) bg(); });
   mount();
-  window.ORBINBOX = { S, logOut, refresh, windowOpen, convs, loadWA, loadMail };
+  window.ORBINBOX = { S, logOut, compose, refresh, windowOpen, convs, loadWA, loadMail };
 })();
