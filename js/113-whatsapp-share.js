@@ -1,5 +1,7 @@
 /* ============================================================
    💬 Send a report by WhatsApp — from the "Share by email" window of any page.
+   · AUTOMATIC SENDING: every user registers his own WhatsApp number once (⚙ My WhatsApp number); "🚀 Send now" then pushes the report from that number to every selected recipient — no chat to open, nothing to attach
+     (Meta WhatsApp Business Cloud API for the registered number, or an HTTP gateway URL; the registration stays on this device, one per ORBIT user)
    · the recipients' mobile numbers are looked up (user profile → Employees list → numbers saved on this device) and can be typed / corrected
    · the report goes as an Image (PNG), PDF, Excel or Word file; WhatsApp opens on the recipient's chat with the message ready
    · WhatsApp cannot take a file from a link: the file is shared through the device's share sheet (phone / Windows), copied (image) or downloaded to attach with 📎
@@ -13,7 +15,7 @@
   const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const FMT = { png: ['🖼 Image', 'png', 'image/png'], pdf: ['📄 PDF', 'pdf', 'application/pdf'], xlsx: ['📊 Excel', 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], docx: ['📝 Word', 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'] };
-  const S = { fmt: jget(FK, 'pdf'), rec: [], file: null, busy: false, sent: new Set() };
+  const S = { fmt: jget(FK, 'pdf'), rec: [], file: null, busy: false, sent: new Set(), res: {}, sending: false };
   if (!FMT[S.fmt]) S.fmt = 'pdf';
 
   /* ---------------- mobile numbers ---------------- */
@@ -115,12 +117,89 @@
     return { d, blob, name, fmt, file: new File([blob], name, { type: FMT[fmt][2] }) };
   }
 
+
+  /* ---------------- my registered WhatsApp number (one per ORBIT user, kept on this device) ---------------- */
+  const meKey = () => { try { return keyOf((typeof orbMyEmail === 'function' && orbMyEmail()) || (currentUser && (currentUser.email || currentUser.username)) || 'user').replace(/[^a-z0-9@._-]/g, '_'); } catch (e) { return 'user'; } };
+  const RK = () => LSB + '_wa_reg_' + meKey();
+  const getReg = () => jget(RK(), null);
+  const regOk = r => !!(r && r.num && ((r.mode === 'gateway' && /^https:\/\//i.test(r.url || '')) || (r.mode !== 'gateway' && r.pid && r.token)));
+  const errOf = j => { const e = j && j.error; return e ? ((e.error_user_msg || e.message || 'error') + (e.code ? ' (#' + e.code + (e.error_subcode ? '/' + e.error_subcode : '') + ')' : '')) : ''; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const toB64 = blob => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
+  async function jfetch(url, opt) { let r, j = null, t = ''; try { r = await fetch(url, opt); } catch (e) { throw new Error('Could not reach ' + (url.split('/')[2] || 'the server') + ' — ' + (e.message || 'network / CORS') + '. Check the connection and the registration.'); }
+    try { t = await r.text(); j = t ? JSON.parse(t) : {}; } catch (e) { j = { raw: t }; } if (!r.ok) { const m = errOf(j) || (j && (j.message || j.error)) || ('HTTP ' + r.status); const er = new Error(typeof m === 'string' ? m : JSON.stringify(m)); er.code = j && j.error && j.error.code; throw er; } return j; }
+  /* Meta Cloud API: upload the file once, then send it to the number */
+  async function sendCloud(reg, to, f, text, title) {
+    const base = 'https://graph.facebook.com/' + (reg.ver || 'v21.0') + '/' + encodeURIComponent(reg.pid), H = { Authorization: 'Bearer ' + reg.token };
+    if (!f.mediaId || f.mediaFor !== reg.pid) { const fd = new FormData(); fd.append('messaging_product', 'whatsapp'); fd.append('type', f.file.type); fd.append('file', f.file, f.name);
+      const u = await jfetch(base + '/media', { method: 'POST', headers: H, body: fd }); if (!u.id) throw new Error('The file upload gave no media id.'); f.mediaId = u.id; f.mediaFor = reg.pid; }
+    const img = f.fmt === 'png', cap = String(text || '').slice(0, 1000), obj = img ? { id: f.mediaId, caption: cap } : { id: f.mediaId, filename: f.name, caption: cap };
+    try { const j = await jfetch(base + '/messages', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: img ? 'image' : 'document', [img ? 'image' : 'document']: obj }) }); return { id: j.messages && j.messages[0] && j.messages[0].id, how: 'file' }; }
+    catch (e) {
+      /* outside the 24-hour window WhatsApp only accepts an approved template */
+      if ((e.code === 131047 || e.code === 131026 || /re-?engage|24 ?hour|template/i.test(e.message)) && reg.tpl) {
+        const tp = { name: reg.tpl, language: { code: reg.tplLang || 'en' } }; if (reg.tplVar) tp.components = [{ type: 'body', parameters: [{ type: 'text', text: String(title || 'Report').slice(0, 60) }] }];
+        const j = await jfetch(base + '/messages', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'template', template: tp }) }); return { id: j.messages && j.messages[0] && j.messages[0].id, how: 'template' };
+      } throw e; }
+  }
+  /* own gateway / relay: POST json { from, to, message, fileName, mimeType, fileBase64 } */
+  async function sendGateway(reg, to, f, text) {
+    const h = { 'Content-Type': 'application/json' }; if (reg.token) h.Authorization = 'Bearer ' + reg.token; if (!f.b64) f.b64 = await toB64(f.blob);
+    const j = await jfetch(reg.url, { method: 'POST', headers: h, body: JSON.stringify({ from: reg.num, to, message: text, fileName: f.name, mimeType: f.file.type, fileBase64: f.b64 }) }); return { id: j && (j.id || j.messageId), how: 'file' };
+  }
+  const sendOne = (reg, to, f, text, title) => reg.mode === 'gateway' ? sendGateway(reg, to, f, text) : sendCloud(reg, to, f, text, title);
+  function fromHtml() { const r = getReg(); return regOk(r) ? `📱 Sending from <b>+${esc(normPhone(r.num))}</b> <span class="wa-s">(${r.mode === 'gateway' ? 'gateway' : 'WhatsApp Business Cloud API'})</span> <a href="#" data-wa="reg">change</a>` : `<span style="color:#b45309">⚠ Your WhatsApp number is not registered yet.</span> <button type="button" class="success small" data-wa="reg">⚙ Register my WhatsApp number</button>`; }
+  function regDialog(after) {
+    css(); const old = Q('#waReg'); if (old) old.remove(); const r = getReg() || { mode: 'cloud', ver: 'v21.0', tplLang: 'en' };
+    const m = document.createElement('div'); m.id = 'waReg'; m.dataset.modal = '1'; m.dataset.nohc = '1'; m.dataset.noct = '1'; m.style.zIndex = '2147483640';
+    m.innerHTML = `<div class="wa-c" data-nohc data-noct style="width:min(640px,100%)"><div class="wa-h"><b>⚙ My WhatsApp number</b><button type="button" class="ghost small" data-r="x">✖ Close</button></div>
+      <div class="wa-s" style="line-height:1.5">Register the WhatsApp number the reports must be sent <b>from</b>. It is kept on this device for <b>${esc(meKey())}</b> only. WhatsApp only allows automatic sending through its <b>Business platform</b>, so the number must be connected there once (see the note at the bottom).</div>
+      <label>My WhatsApp number (with country code)</label><input type="tel" id="wrNum" value="${esc(r.num || '')}" placeholder="+971 50 123 4567">
+      <label>Connection</label><select id="wrMode" style="width:100%;padding:7px"><option value="cloud"${r.mode !== 'gateway' ? ' selected' : ''}>WhatsApp Business Cloud API (Meta)</option><option value="gateway"${r.mode === 'gateway' ? ' selected' : ''}>My own gateway / relay URL (HTTPS)</option></select>
+      <div id="wrCloud"><label>Phone number ID <span class="wa-s" style="font-weight:400">— Meta for Developers → WhatsApp → API Setup</span></label><input type="text" id="wrPid" value="${esc(r.pid || '')}" placeholder="e.g. 109876543210987">
+        <label>Access token <span class="wa-s" style="font-weight:400">— permanent token of a System User with whatsapp_business_messaging</span></label><input type="password" id="wrTok" value="${esc(r.token || '')}" autocomplete="off">
+        <label>Approved template name <span class="wa-s" style="font-weight:400">— optional: used when the recipient has not written to you in the last 24 h</span></label><div style="display:flex;gap:6px"><input type="text" id="wrTpl" value="${esc(r.tpl || '')}" placeholder="e.g. report_notice" style="flex:1"><input type="text" id="wrLang" value="${esc(r.tplLang || 'en')}" style="width:70px" title="template language code"></div>
+        <label style="font-weight:400"><input type="checkbox" id="wrVar"${r.tplVar ? ' checked' : ''}> the template has one variable {{1}} (filled with the report title)</label></div>
+      <div id="wrGw" style="display:none"><label>Gateway URL</label><input type="text" id="wrUrl" value="${esc(r.url || '')}" placeholder="https://…"><label>Token (optional, sent as Bearer)</label><input type="password" id="wrGt" value="${esc(r.mode === 'gateway' ? r.token || '' : '')}" autocomplete="off">
+        <div class="wa-s">ORBIT POSTs JSON <code>{from, to, message, fileName, mimeType, fileBase64}</code> to this URL.</div></div>
+      <div id="wrSt" style="margin:10px 0;min-height:18px;font-size:12.5px"></div>
+      <div class="wa-b"><button type="button" class="success" data-r="save">✔ Save</button><button type="button" class="secondary" data-r="test">📨 Save + send a test to my number</button><button type="button" class="ghost small" data-r="clear">🗑 Remove</button></div>
+      <div class="wa-s" style="margin-top:10px;line-height:1.5">The token is stored in this browser only, so use a token that can send messages and nothing else. Meta delivers messages from the number registered in the WhatsApp Business account — a number already used in the normal WhatsApp app has to be migrated to the Business platform first.</div></div>`;
+    document.body.appendChild(m); const q = s => m.querySelector(s), vis = () => { const g = q('#wrMode').value === 'gateway'; q('#wrCloud').style.display = g ? 'none' : ''; q('#wrGw').style.display = g ? '' : 'none'; }; vis(); q('#wrMode').onchange = vis;
+    const read = () => { const g = q('#wrMode').value === 'gateway'; return g ? { mode: 'gateway', num: q('#wrNum').value.trim(), url: q('#wrUrl').value.trim(), token: q('#wrGt').value.trim() } : { mode: 'cloud', num: q('#wrNum').value.trim(), pid: q('#wrPid').value.replace(/\D/g, ''), token: q('#wrTok').value.trim(), ver: 'v21.0', tpl: q('#wrTpl').value.trim(), tplLang: q('#wrLang').value.trim() || 'en', tplVar: q('#wrVar').checked }; };
+    const bad = r => !normPhone(r.num) ? 'Enter your WhatsApp number with the country code.' : !regOk(r) ? (r.mode === 'gateway' ? 'The gateway URL must start with https://' : 'Enter the Phone number ID and the access token.') : '';
+    const done = () => { m.remove(); if (typeof after === 'function') after(); };
+    m.addEventListener('click', async e => { if (e.target === m) return m.remove(); const b = e.target.closest('[data-r]'); if (!b) return; const a = b.dataset.r; if (a === 'x') return m.remove();
+      if (a === 'clear') { try { localStorage.removeItem(RK()); } catch (x) { } return done(); }
+      const r = read(), er = bad(r); if (er) { q('#wrSt').innerHTML = '<span style="color:#dc2626">' + esc(er) + '</span>'; return; }
+      try { r.num = '+' + normPhone(r.num); localStorage.setItem(RK(), JSON.stringify(r)); } catch (x) { }
+      if (a === 'save') return done();
+      q('#wrSt').textContent = '⏳ Sending a test message…'; try { const f = await build1(); await sendOne(r, normPhone(r.num), f, 'ORBIT test — your WhatsApp number is registered ✔', 'ORBIT test'); q('#wrSt').innerHTML = '<span style="color:#16a34a">✔ Test sent to ' + esc(r.num) + ' — check your WhatsApp. Saved.</span>'; setTimeout(done, 1600); }
+      catch (x) { q('#wrSt').innerHTML = '<span style="color:#dc2626">✘ ' + esc(x.message) + '</span><div class="wa-s">Saved anyway — correct the values and test again.</div>'; } });
+  }
+  /* a tiny text file for the test message (the real reports use build()) */
+  async function build1() { const blob = new Blob(['ORBIT test'], { type: 'text/plain' }); return { fmt: 'txt', name: 'ORBIT_test.txt', blob, file: new File([blob], 'ORBIT_test.txt', { type: 'text/plain' }) }; }
+
+  async function sendAll() {
+    if (S.sending) return; const reg = getReg(); if (!regOk(reg)) { regDialog(() => { const f = Q('#waFrom'); if (f) f.innerHTML = fromHtml(); }); return; }
+    const todo = S.rec.map((r, i) => ({ r, i, n: normPhone(r.phone) })).filter(x => x.r.on && x.n); if (!todo.length) { st('<span style="color:#b45309">⚠ Select at least one recipient with a valid number.</span>'); return; }
+    const f = await prepare(); if (!f) return; const text = Q('#waMsg').value, btn = Q('#waSend'); S.sending = true; if (btn) btn.disabled = true; const book = jget(BK, {}); let ok = 0, bad = 0;
+    for (const x of todo) { S.res[x.i] = { s: 'wait' }; paint(); st('🚀 Sending to <b>' + esc(x.r.name) + '</b> (' + (ok + bad + 1) + ' of ' + todo.length + ')…');
+      try { const o = await sendOne(reg, x.n, f, text, f.d.title); S.res[x.i] = { s: 'ok', how: o.how }; ok++; book[keyOf(x.r.tok)] = x.r.phone; try { addActivity('whatsapp', (f.d.title || 'Report') + ' → WhatsApp ' + x.r.name + ' (' + FMT[S.fmt][1] + ')'); } catch (e) { } }
+      catch (e) { S.res[x.i] = { s: 'err', m: e.message }; bad++; } paint(); await sleep(500); }
+    jset(BK, book); S.sending = false; if (btn) btn.disabled = false;
+    st((ok ? '<span style="color:#16a34a">✔ ' + ok + ' sent</span>' : '') + (ok && bad ? ' · ' : '') + (bad ? '<span style="color:#dc2626">✘ ' + bad + ' failed — see the red notes; fix and press Send again (only unsent ones are repeated).</span>' : '') + (ok && !bad ? ' — from +' + esc(normPhone(reg.num)) + '.' : ''));
+    S.rec.forEach((r, i) => { if (S.res[i] && S.res[i].s === 'ok') r.on = false; }); paint();
+  }
+
   /* ---------------- the window ---------------- */
   const st = t => { const e = Q('#waStatus'); if (e) { e.innerHTML = t || ''; } };
   function tokens() { const o = [], seen = new Set(); ['#wMailTo', '#wMailCc'].forEach(id => { const e = Q(id); if (e) String(e.value || '').split(/[;,\s]+/).forEach(x => { x = x.trim(); if (x && !seen.has(keyOf(x))) { seen.add(keyOf(x)); o.push(x); } }); }); return o; }
+  function resHtml(i, n) { const q = S.res[i]; if (q) { if (q.s === 'wait') return '<span class="wa-s">⏳ sending…</span>'; if (q.s === 'ok') return '<span style="color:#16a34a;font-weight:700">✔ Sent</span>' + (q.how === 'template' ? '<div class="wa-s">notice template sent — the file follows when they reply</div>' : ''); return '<span style="color:#dc2626;font-weight:700">✘ Failed</span><div class="wa-s" style="color:#dc2626">' + esc(q.m) + '</div>'; }
+    return `<button type="button" class="ghost small" data-wa="open"${n ? '' : ' disabled'} title="open this chat in WhatsApp and send by hand">💬 Open chat</button>${S.sent.has(i) ? ' <span title="opened">✔</span>' : ''}`; }
   function recHtml() {
     return S.rec.map((r, i) => { const n = normPhone(r.phone), bad = r.phone && !n;
-      return `<tr data-i="${i}"><td><input type="checkbox" data-wa="on"${r.on ? ' checked' : ''}></td><td><b>${esc(r.name)}</b>${r.name !== r.tok ? `<div class="wa-s">${esc(r.tok)}</div>` : ''}${r.src ? `<div class="wa-s">📱 from ${esc(r.src)}</div>` : ''}</td><td><input type="tel" data-wa="ph" value="${esc(r.phone)}" placeholder="+971 50 123 4567" style="${bad ? 'border-color:#dc2626;' : ''}">${bad ? '<div class="wa-s" style="color:#dc2626">not a valid mobile number</div>' : n ? `<div class="wa-s">→ +${n}</div>` : '<div class="wa-s" style="color:#b45309">no number — type it</div>'}</td><td style="white-space:nowrap"><button type="button" class="success small" data-wa="open"${n ? '' : ' disabled'}>💬 Open chat</button> ${S.sent.has(i) ? '<span title="opened">✔</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="wa-s" style="padding:12px">No recipient — add one below.</td></tr>';
+      return `<tr data-i="${i}"><td><input type="checkbox" data-wa="on"${r.on ? ' checked' : ''}></td><td><b>${esc(r.name)}</b>${r.name !== r.tok ? `<div class="wa-s">${esc(r.tok)}</div>` : ''}${r.src ? `<div class="wa-s">📱 from ${esc(r.src)}</div>` : ''}</td><td><input type="tel" data-wa="ph" value="${esc(r.phone)}" placeholder="+971 50 123 4567" style="${bad ? 'border-color:#dc2626;' : ''}">${bad ? '<div class="wa-s" style="color:#dc2626">not a valid mobile number</div>' : n ? `<div class="wa-s">→ +${n}</div>` : '<div class="wa-s" style="color:#b45309">no number — type it</div>'}</td><td style="min-width:120px">${resHtml(i, n)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="wa-s" style="padding:12px">No recipient — add one below.</td></tr>';
   }
   function paint() { const t = Q('#waRec'); if (t) t.innerHTML = recHtml(); const f = Q('#waFmt'); if (f) f.innerHTML = Object.keys(FMT).map(k => `<button type="button" data-wa="fmt" data-k="${k}" class="${S.fmt === k ? 'on' : ''}">${FMT[k][0]}</button>`).join(''); }
   async function prepare(force) {
@@ -150,24 +229,29 @@
 #waFmt{display:flex;gap:6px;flex-wrap:wrap}#waFmt button{border:1px solid var(--border,#cbd5e1);background:var(--card,#fff);color:inherit;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600}#waFmt button.on{background:#16a34a;border-color:#16a34a;color:#fff}
 #waShare textarea,#waShare input[type=tel],#waShare input[type=text]{width:100%;box-sizing:border-box;border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:7px 9px;font:inherit;background:var(--card,#fff);color:inherit;margin:0}
 #waShare table{width:100%;border-collapse:collapse}#waShare td{padding:6px 6px;border-bottom:1px solid var(--border,#e2e8f0);vertical-align:top}#waShare td:nth-child(3){width:38%}
-#waStatus{margin:10px 0;min-height:18px;font-size:12.5px}#waShare .wa-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}`; document.head.appendChild(s);
+#waStatus{margin:10px 0;min-height:18px;font-size:12.5px}#waShare .wa-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}`;
+    s.textContent = s.textContent.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => sel.indexOf('#waShare') < 0 ? m : sel + ',' + sel.split(',').filter(x => x.indexOf('#waShare') >= 0).map(x => x.replace(/#waShare/g, '#waReg')).join(',') + '{' + body + '}');
+    document.head.appendChild(s);
   }
   function open() {
     css(); let d; try { d = wMail_data(); } catch (e) { alert('Nothing to send yet — open or load the list first.'); return; }
-    const cc = ccDef(); S.file = null; S.sent = new Set(); S.rec = tokens().map(t => { const l = lookup(t); return { tok: t, name: l.name, phone: l.phone, src: l.src, on: true }; });
+    const cc = ccDef(); S.file = null; S.sent = new Set(); S.res = {}; S.sending = false; S.rec = tokens().map(t => { const l = lookup(t); return { tok: t, name: l.name, phone: l.phone, src: l.src, on: true }; });
     let m = Q('#waShare'); if (m) m.remove(); m = document.createElement('div'); m.id = 'waShare'; m.dataset.modal = '1'; m.dataset.nohc = '1'; m.dataset.noct = '1'; const mm = Q('#wMailModal'), mmShow = mm ? mm.style.display : ''; if (mm) mm.style.setProperty('display', 'none', 'important'); m.style.zIndex = '2147483600'; const closeWa = () => { m.remove(); if (mm) { mm.style.removeProperty('display'); mm.style.display = mmShow || 'flex'; } };
     m.innerHTML = `<div class="wa-c" data-nohc data-noct><div class="wa-h"><b>💬 Send “${esc(d.title || 'Report')}” by WhatsApp</b><button type="button" class="ghost small" data-wa="x">✖ Close</button></div>
+      <div id="waFrom" style="padding:8px 10px;border:1px solid var(--border,#cbd5e1);border-radius:8px;background:rgba(22,163,74,.07)">${fromHtml()}</div>
       <label>Send the report as</label><div id="waFmt"></div>
-      <label>Message <span class="wa-s" style="font-weight:400">— WhatsApp opens with this text; the file goes with it as described below</span></label><textarea id="waMsg" rows="6"></textarea>
+      <label>Message <span class="wa-s" style="font-weight:400">— sent with the file as its caption</span></label><textarea id="waMsg" rows="6"></textarea>
       <label>Recipients <span class="wa-s" style="font-weight:400">— numbers come from the user profile / Employees list, or type them (saved on this device) · default country code <input type="text" id="waCc" value="${esc(cc)}" style="width:62px;display:inline-block;padding:3px 6px"></span></label>
       <table><tbody id="waRec"></tbody></table>
       <div class="wa-b"><input type="text" id="waAdd" placeholder="Add a recipient: name, e-mail or mobile number" style="flex:1;min-width:220px"><button type="button" class="secondary small" data-wa="add">＋ Add</button></div>
       <div id="waStatus"></div>
-      <div class="wa-b"><button type="button" class="success" data-wa="next">💬 Open the next chat</button><button type="button" class="secondary" data-wa="share">📤 Share file (phone / share sheet)</button><button type="button" class="secondary" data-wa="dl">⬇ Download file</button><button type="button" class="ghost small" data-wa="copy" id="waCopy">📋 Copy image</button></div>
-      <div class="wa-s" style="margin-top:10px;line-height:1.5">WhatsApp cannot attach a file from a link. <b>Open chat</b> puts the message in the recipient’s chat; the <b>image</b> is copied (paste it with Ctrl+V), the <b>PDF / Excel / Word</b> file is downloaded (attach it with 📎). On a phone or Windows, <b>Share file</b> sends the file straight from the share window. You always press Send yourself.</div></div>`;
+      <div class="wa-b"><button type="button" class="success" id="waSend" data-wa="send" style="font-size:14px;padding:9px 18px">🚀 Send now to the selected</button><button type="button" class="secondary" data-wa="reg">⚙ My WhatsApp number</button></div>
+      <details style="margin-top:10px"><summary class="wa-s" style="cursor:pointer">Other ways (manual) — open the chat, share sheet, download</summary><div class="wa-b"><button type="button" class="secondary" data-wa="next">💬 Open the next chat</button><button type="button" class="secondary" data-wa="share">📤 Share file (phone / share sheet)</button><button type="button" class="secondary" data-wa="dl">⬇ Download file</button><button type="button" class="ghost small" data-wa="copy" id="waCopy">📋 Copy image</button></div></details>
+      <div class="wa-s" style="margin-top:10px;line-height:1.5"><b>Send now</b> uploads the file and sends it from your registered number to every ticked recipient. Someone who has not written to your number in the last 24 hours can only receive your approved notice template (set it in ⚙ My WhatsApp number); the file then follows when they reply.</div></div>`;
     document.body.appendChild(m); Q('#waMsg').value = textOf(d, (Q('#wMailMsg') || {}).value || ''); paint();
     m.addEventListener('click', async e => { const b = e.target.closest('[data-wa]'); if (e.target === m) { closeWa(); return; } if (!b) return; const a = b.dataset.wa;
       if (a === 'x') return closeWa(); if (a === 'fmt') { S.fmt = b.dataset.k; jset(FK, S.fmt); S.file = null; paint(); Q('#waCopy').style.display = S.fmt === 'png' ? '' : 'none'; return prepare(true); }
+      if (a === 'send') return sendAll(); if (a === 'reg') { e.preventDefault(); return regDialog(() => { const f = Q('#waFrom'); if (f) f.innerHTML = fromHtml(); }); }
       if (a === 'open') return openChat(+b.closest('tr').dataset.i); if (a === 'share') return shareSheet(); if (a === 'dl') { const f = await prepare(); if (f) dl(f); return; }
       if (a === 'copy') { const f = await prepare(); if (f && f.fmt === 'png') st(await copyImg(f) ? '✔ Image copied — paste it into the chat with Ctrl+V.' : '⚠ The browser did not allow copying — use Download.'); return; }
       if (a === 'next') { const i = S.rec.findIndex((r, k) => r.on && !S.sent.has(k) && normPhone(r.phone)); if (i < 0) { st('No more selected recipients with a valid number.'); return; } return openChat(i); }
@@ -178,5 +262,5 @@
   /* the button in the "Share by email" window */
   function addBtn() { const row = Q('#wMailModal .btn-row'); if (!row || Q('#wMailWa')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'wMailWa'; b.className = 'secondary'; b.style.cssText = 'background:#16a34a;color:#fff;border-color:#16a34a'; b.textContent = '💬 Send via WhatsApp'; b.addEventListener('click', open); row.appendChild(b); }
   if (typeof wMail_open === 'function') { const orig = wMail_open; window.wMail_open = function () { const r = orig.apply(this, arguments); try { addBtn(); } catch (e) { } return r; }; }
-  window.ORBWA = { open, normPhone, lookup, textOf, build, makeDocx, makePdfBytes, makePng };
+  window.ORBWA = { register: () => regDialog(), getReg, sendOne, open, normPhone, lookup, textOf, build, makeDocx, makePdfBytes, makePng };
 })();
