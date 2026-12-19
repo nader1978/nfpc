@@ -8,7 +8,7 @@
   const MORE = [['bn', 'বাংলা', 'Bengali'], ['ne', 'नेपाली', 'Nepali'], ['fr', 'Français', 'French'], ['es', 'Español', 'Spanish'], ['de', 'Deutsch', 'German'], ['it', 'Italiano', 'Italian'], ['pt', 'Português', 'Portuguese'], ['tr', 'Türkçe', 'Turkish'], ['ru', 'Русский', 'Russian'], ['zh-CN', '中文', 'Chinese'], ['ja', '日本語', 'Japanese'], ['ko', '한국어', 'Korean']];
 
   /* ---------------- Arabic wording (English phrase, lower case → Arabic) ---------------- */
-  const AR = {
+  const AR = {"rack check":"فحص الرف","stock count":"جرد المخزون","differences only":"الفروقات فقط","all locations":"كل المواقع","all warehouses":"كل المستودعات","search rack / sku / batch":"بحث عن رف / صنف / دفعة","live balance (not as of count date)":"الرصيد الحالي (ليس بتاريخ الجرد)","count date":"تاريخ الجرد","net variance (pcs)":"صافي الفرق (قطعة)","short":"نقص","over":"زيادة","match":"مطابق","lines":"بنود","racks counted":"الأرفف المجرودة","pallet split fix":"تصحيح تقسيم المنصات","over capacity":"فوق السعة","duplicates & negatives":"المكررات والسالب","negative stock":"مخزون سالب","adjustments posted":"التسويات المرحّلة","∑ by sku":"الإجمالي حسب الصنف","by sku":"حسب الصنف","count entries":"إدخالات الجرد","compare":"مقارنة","remove the excess":"إزالة الزيادة","apply position fix":"تطبيق تصحيح الموقع","remove all stock":"إزالة كل المخزون","position fix":"تصحيح الموقع","no-position entries":"إدخالات بلا موقع","over by":"الزيادة","capacity (plt)":"السعة (منصة)","store code":"رمز المخزن","operation director":"مدير العمليات","data integrations":"تكامل البيانات","warehouse wms":"إدارة المستودعات WMS","warehouse operations":"عمليات المستودعات","forklifts":"الرافعات الشوكية","rmpm warehouse":"مستودع المواد الخام والتغليف","3d warehouse overview":"نظرة عامة على المستودع ثلاثية الأبعاد","items uom master data":"البيانات الرئيسية لوحدات قياس الأصناف","wh monthly kpi analysis":"تحليل مؤشرات الأداء الشهرية للمستودعات","ai orbit":"ذكاء ORBIT","updates":"التحديثات","physical stock count compared with the ledger balance":"الجرد الفعلي للمخزون مقارنة برصيد دفتر الأستاذ","pos":"الموضع","tick the positions":"حدد المواضع","updated":"آخر تحديث",
     /* navigation groups & pages */
     'dashboard': 'لوحة التحكم', 'integration': 'التكامل', 'rm & pm': 'المواد الخام والتغليف', 'production': 'الإنتاج', 'demand & planning': 'الطلب والتخطيط', 'warehouse': 'المستودع', 'distributions': 'التوزيع', 'finance': 'المالية', 'fleet': 'الأسطول', 'human capital': 'الموارد البشرية', 'admin': 'الإدارة', 'settings': 'الإعدادات', 'data': 'البيانات', 'logistics': 'اللوجستيات', 'projects': 'المشاريع', 'planning dept.': 'قسم التخطيط', 'workshop': 'الورشة',
     'data upload': 'رفع البيانات', 'data download': 'تنزيل البيانات', 'email share': 'المشاركة بالبريد', 'data editor': 'محرر البيانات', 'batch allocation (fefo)': 'تخصيص الدفعات (FEFO)', 'oasis prsim upload': 'رفع Oasis Prsim', 'whs movements (fefo)': 'حركات المستودعات (FEFO)', 'stock movement entry': 'إدخال حركة المخزون', 'daily update tracker': 'متابعة التحديث اليومي', '5 gallon': '٥ جالون', 'rm & pm analysis': 'تحليل المواد الخام والتغليف', 'planning dashboard': 'لوحة التخطيط', 'planning data upload': 'رفع بيانات التخطيط', 'demand plan vs execution': 'خطة الطلب مقابل التنفيذ', 'daily plan dashboard': 'لوحة الخطة اليومية', 'daily plan upload': 'رفع الخطة اليومية', 'daily plan': 'الخطة اليومية', 'f&d plan': 'خطة F&D', 'f&d picking upload': 'رفع تجهيز F&D', 'f&d change log': 'سجل تغييرات F&D', 'logistics trip planning': 'تخطيط الرحلات اللوجستية', 'open trips (close trips)': 'الرحلات المفتوحة (إغلاق الرحلات)', 'f&d demand (weekly / daily)': 'طلب F&D (أسبوعي / يومي)', 'milco daily planning': 'التخطيط اليومي لميلكو', 'staff roster': 'جدول الموظفين', 'smart break planner': 'مخطط الاستراحات الذكي', 'annual leave planner': 'مخطط الإجازات السنوية', 'list analytics': 'تحليل القوائم', 'signboards & rack labels': 'اللوحات وملصقات الأرفف', 'rack labels print': 'طباعة ملصقات الأرفف', 'rack setup': 'إعداد الأرفف', '3d warehouse view': 'عرض المستودع ثلاثي الأبعاد', 'warehouses overview (3d)': 'نظرة عامة على المستودعات (3D)', 'consolidated inventory': 'المخزون الموحد', 'rack hits & damages': 'اصطدامات وأضرار الأرفف', 'whs inspection': 'تفتيش المستودعات', 'forklift receiving': 'استلام الرافعة الشوكية', 'forklift activity': 'نشاط الرافعات الشوكية', 'forklift energy': 'طاقة الرافعات الشوكية', 'attendance analytics': 'تحليل الحضور', 'attendance by employees': 'الحضور حسب الموظف', 'staff attendance': 'حضور الموظفين', 'overtime, slots & breaks': 'العمل الإضافي والفترات والاستراحات', 'ot approved vs recovered': 'الإضافي المعتمد مقابل المسترد', 'ot approvals': 'اعتمادات العمل الإضافي', 'ot request': 'طلب عمل إضافي', 'ot replacement': 'بدل العمل الإضافي', 'ot observations': 'ملاحظات العمل الإضافي', 'foc release voucher': 'سند صرف مجاني', 'foc vouchers': 'سندات الصرف المجاني', 'rmpm inventory control': 'مراقبة مخزون المواد الخام والتغليف', 'fleet management': 'إدارة الأسطول', 'equipment workshop': 'ورشة المعدات', 'project progress': 'تقدم المشاريع', 'team tasks': 'مهام الفريق', 'mngt daily report': 'التقرير اليومي للإدارة', 'mngt daily report (sharepoint)': 'التقرير اليومي للإدارة (SharePoint)', 'management daily report': 'التقرير اليومي للإدارة', 'management report': 'تقرير الإدارة', 'whs utilization': 'استغلال المستودعات', 'whs daily data update': 'تحديث البيانات اليومية للمستودعات', 'temperature daily records': 'سجلات الحرارة اليومية', 'oasis production daily': 'الإنتاج اليومي لواحة', 'scheduled exports': 'التصدير المجدول', 'scheduled uploads': 'الرفع المجدول', 'profiles': 'الملفات الشخصية', 'users & roles': 'المستخدمون والأدوار', 'admin console': 'لوحة الإدارة', 'inventory items': 'أصناف المخزون', 'item uom': 'وحدات قياس الأصناف', 'login users': 'مستخدمو الدخول', 'forklift units': 'الرافعات الشوكية', 'rmpm items': 'أصناف المواد الخام والتغليف', 'rmpm uom': 'وحدات قياس المواد الخام والتغليف', 'trucks': 'الشاحنات', 'trailers': 'المقطورات', 'employees': 'الموظفون', 'employee history': 'سجل الموظف', 'notifications': 'الإشعارات', 'upload destinations & sources': 'وجهات ومصادر الرفع', 'help': 'مساعدة', 'new': 'جديد', 'pro': 'احترافي', 'admin only': 'للمدير فقط',
@@ -38,21 +38,62 @@
   const dict = () => DICTS[lang] || null;
   const norm = s => s.replace(/\s+/g, ' ').trim();
   function tr(s) {
-    const D = dict(); if (!D || !s) return null; const m = s.match(/^(\s*[^A-Za-z0-9\u0600-\u06FF]*)(.*?)([\s:…\.\*]*)$/s); if (!m) return null; const core = norm(m[2]); if (core.length < 2) return null;
+    const D = dict(); if (!D || !s) return null; const m = s.match(/^(\s*[^A-Za-z0-9\u0600-\u06FF]*)(.*?)((?:\s*[\(\[]\s*[\d,.+\-\/% ]+[\)\]])?[\s:…\.\*+\p{So}\p{Sk}\p{Sm}]*)$/su); if (!m) return null; const core = norm(m[2]); if (core.length < 2) return null;
     let v = D[core.toLowerCase()]; if (v == null && m[3]) v = D[(core + m[3].trim()).toLowerCase()]; if (v == null) { const mm = core.match(/^(\d[\d,\.]*)\s+(.+)$/); if (mm && D[mm[2].toLowerCase()] != null) v = mm[1] + ' ' + D[mm[2].toLowerCase()]; }
     if (v == null) { if (/[A-Za-z]{3}/.test(core) && miss.size < 800) miss.add(core); return null; }
     return m[1] + v + m[3];
+  }
+
+  /* ---------------- fallback: the browser's on-device Translator (Chrome / Edge) for words the dictionary does not have ---------------- */
+  const MTK = 'orbit_lang_mt_v1', BCP = { ar: 'ar', hi: 'hi', ur: 'ur', ml: 'ml', tl: 'tl', ta: 'ta' };
+  let mtc = {}; try { mtc = JSON.parse(localStorage.getItem(MTK) || '{}') || {}; } catch (e) { mtc = {}; }
+  const pend = new Map(), TRS = {}; let pumping = false, mtSave = 0, mtWarned = false;
+  function mtSaveLater() { clearTimeout(mtSave); mtSave = setTimeout(() => { try { Object.keys(mtc).forEach(l => { const k = Object.keys(mtc[l]); if (k.length > 3000) k.slice(0, k.length - 3000).forEach(x => delete mtc[l][x]); }); localStorage.setItem(MTK, JSON.stringify(mtc)); } catch (e) {} }, 1500); }
+  function warm(code) { /* called straight from the click, so the browser lets it download the language pack */
+    if (TRS[code] !== undefined || !BCP[code]) return TRS[code];
+    if (typeof self.Translator === 'undefined') { TRS[code] = null; return null; }
+    TRS[code] = (async () => { try { const o = { sourceLanguage: 'en', targetLanguage: BCP[code] }; const av = await self.Translator.availability(o); if (av === 'unavailable') return null; return await self.Translator.create(o); } catch (e) { return null; } })();
+    return TRS[code];
+  }
+  function mtOK(core, el) {
+    if (!core || core.length < 3 || core.length > 180) return false;
+    if (!/[A-Za-z]{3}/.test(core)) return false;
+    if (/^[\w\-.\/:#@+]+$/.test(core) && (/\d/.test(core) || /[_\-.\/:#@]/.test(core))) return false;      /* codes, ids, paths, e-mails */
+    if (/^[A-Z0-9\-_.]{3,}$/.test(core) && /\d/.test(core)) return false;
+    if (/https?:|@.+\./.test(core)) return false;
+    if (el && el.closest && el.closest('td,pre,code,[contenteditable="true"],[data-sku],.no-mt')) return false;   /* data cells stay as they are */
+    return true;
+  }
+  function mt(src, ref) {
+    if (!BCP[lang] || TRS[lang] === null) return null;
+    const m = src.match(/^(\s*[^A-Za-z0-9\u0600-\u06FF]*)(.*?)((?:\s*[\(\[]\s*[\d,.+\-\/% ]+[\)\]])?[\s:…\.\*+\p{So}\p{Sk}\p{Sm}]*)$/su); if (!m) return null;
+    const core = norm(m[2]), el = ref.n ? ref.n.parentNode : ref.el; if (!mtOK(core, el)) return null;
+    const c = (mtc[lang] || (mtc[lang] = {})); if (c[core] != null) return m[1] + c[core] + m[3];
+    if (typeof self.Translator === 'undefined') { if (!mtWarned) { mtWarned = true; try { toast('🌐 Some text has no built-in translation yet. Use a current Chrome or Edge for automatic translation of the rest, or the browser’s own Translate.'); } catch (e) {} } return null; }
+    (pend.get(core) || pend.set(core, []).get(core)).push(ref); if (!pumping) { pumping = true; setTimeout(pump, 30); } return null;
+  }
+  async function pump() {
+    const L = lang; let T = null; try { T = await warm(L); } catch (e) {}
+    if (!T) { pend.clear(); pumping = false; if (!mtWarned && BCP[L]) { mtWarned = true; toast('🌐 Automatic translation is not available for this language in your browser — the core words are translated, the rest stays in English.'); } return; }
+    let n = 0;
+    while (pend.size && lang === L) {
+      const [core, refs] = pend.entries().next().value; pend.delete(core);
+      try { const v = await T.translate(core); if (v && typeof v === 'string') (mtc[L] || (mtc[L] = {}))[core] = v; } catch (e) { (mtc[L] || (mtc[L] = {}))[core] = core; }
+      busy = true; try { refs.forEach(r => { if (lang !== L) return; if (r.n) { if (r.n.isConnected) doText(r.n); } else if (r.el && r.el.isConnected) doAttrs(r.el); }); } finally { busy = false; if (obs) obs.takeRecords(); }
+      if (++n % 25 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    if (lang !== L) pend.clear(); pumping = false; mtSaveLater();
   }
   function doText(n) {
     const p = n.parentNode; if (!p || p.nodeType !== 1 || SKIP.has(p.nodeName) || (p.closest && p.closest('[translate="no"],.no-i18n,#orbLangMenu'))) return;
     const d = n.data, o = orig.get(n); if (o && d === o.t) return; /* already translated by us */
     const src = (o && d !== o.t) ? d : d; if (!src || !/[A-Za-z]{2}/.test(src)) return;
-    const t = tr(src); if (t == null) return; orig.set(n, { s: src, t }); n.data = t;
+    const t = tr(src) ?? mt(src, { n }); if (t == null) return; orig.set(n, { s: src, t }); n.data = t;
   }
   function doAttrs(el) {
     if (!el.getAttribute || (el.closest && el.closest('[translate="no"],.no-i18n,#orbLangMenu'))) return;
-    ATTR.forEach(a => { const v = el.getAttribute(a); if (!v) return; const k = el, m = origA.get(k) || {}; if (m[a] && m[a].t === v) return; const t = tr(v); if (t == null) return; m[a] = { s: v, t }; origA.set(k, m); el.setAttribute(a, t); });
-    if (el.tagName === 'INPUT' && (el.type === 'button' || el.type === 'submit') && el.value) { const t = tr(el.value); if (t != null) { const m = origA.get(el) || {}; m.value = { s: el.value, t }; origA.set(el, m); el.value = t; } }
+    ATTR.forEach(a => { const v = el.getAttribute(a); if (!v) return; const k = el, m = origA.get(k) || {}; if (m[a] && m[a].t === v) return; const t = tr(v) ?? mt(v, { el, a }); if (t == null) return; m[a] = { s: v, t }; origA.set(k, m); el.setAttribute(a, t); });
+    if (el.tagName === 'INPUT' && (el.type === 'button' || el.type === 'submit') && el.value) { const t = tr(el.value) ?? mt(el.value, { el, a: 'value' }); if (t != null) { const m = origA.get(el) || {}; m.value = { s: el.value, t }; origA.set(el, m); el.value = t; } }
   }
   function sweep(root) { if (!dict()) return; busy = true; try { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) doText(n); if (root.querySelectorAll) { doAttrs(root); root.querySelectorAll('[placeholder],[title],[aria-label],input[type=button],input[type=submit]').forEach(doAttrs); } } finally { busy = false; } }
   function restore() { busy = true; try { orig.forEach((o, n) => { if (n.isConnected && n.data === o.t) n.data = o.s; }); orig.clear(); origA.forEach((m, el) => { Object.keys(m).forEach(a => { if (!el.isConnected) return; if (a === 'value') { if (el.value === m[a].t) el.value = m[a].s; } else if (el.getAttribute(a) === m[a].t) el.setAttribute(a, m[a].s); }); }); origA.clear(); } finally { busy = false; if (obs) obs.takeRecords(); } }
@@ -64,7 +105,7 @@
 
   /* ---------------- applying a language ---------------- */
   function apply(code, quiet) {
-    const H = document.documentElement; lang = code; try { localStorage.setItem(LK, code); } catch (e) {}
+    const H = document.documentElement; lang = code; if (BUILT[code]) warm(code); try { localStorage.setItem(LK, code); } catch (e) {}
     if (BUILT[code]) { restore(); lang = code; H.lang = code; H.dir = BUILT[code]; H.classList.toggle('orb-rtl', BUILT[code] === 'rtl'); H.removeAttribute('translate'); start(); sweep(document.body); }
     else { restore(); H.dir = 'ltr'; H.classList.remove('orb-rtl'); if (code === 'en') { H.lang = 'en'; } else { H.lang = code; H.setAttribute('translate', 'yes'); document.querySelectorAll('meta[name="google"]').forEach(m => m.remove()); if (!quiet) tip(code); } }
     paintBtn(); try { window.dispatchEvent(new CustomEvent('orbit-language', { detail: code })); } catch (e) {}
