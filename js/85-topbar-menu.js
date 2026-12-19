@@ -19,10 +19,10 @@ nav#tbmPanel .tbm-h{flex:1 0 100%;font-size:11px;font-weight:700;letter-spacing:
   document.head.appendChild(css);
 
   let bar, btn, panel, lastBg = '';
-  const KEEP = ['orbLangBtn', 'blayBar', 'sectionRefreshBtn', 'orbPopBtn', 'phBtn', 'dsBtn', 'themeToggle', 'activityToggle'];   /* Help · 🎨 · 🌙 · 🕘 stay on the top bar, next to Tools */
+  const KEEP = ['orbLangBtn', 'blayBar', 'sectionRefreshBtn', 'orbPopBtn', 'orbColRstBtn', 'phBtn', 'dsBtn', 'themeToggle', 'activityToggle'];   /* Help · 🎨 · 🌙 · 🕘 stay on the top bar, next to Tools */
   const PRE = ['ttBell', 'aiOrbit'];   /* shown on the bar just BEFORE Tools (Team Tasks alert) */
   const skip = n => n === btn || n === panel || n.nodeType !== 1 || KEEP.includes(n.id) || PRE.includes(n.id);
-  const ORDER = ['mobBtn', 'locChip', 'arrBtn', 'sectionRefreshBtn', 'orbPopBtn', 'phBtn', 'msReloginBtn', 'tokenPill', 'importTokenBtn', 'importTokenInput', 'dsBtn', 'themeToggle', 'activityToggle'];
+  const ORDER = ['mobBtn', 'locChip', 'arrBtn', 'sectionRefreshBtn', 'orbPopBtn', 'orbColRstBtn', 'phBtn', 'msReloginBtn', 'tokenPill', 'importTokenBtn', 'importTokenInput', 'dsBtn', 'themeToggle', 'activityToggle'];
   function keepOut() { if (!bar || !btn) return; { let pr = btn; PRE.slice().reverse().forEach(id => { const n = document.querySelector('#' + id); if (!n || !(n instanceof Element)) return; if (n.parentElement !== bar || n.nextElementSibling !== pr) bar.insertBefore(n, pr); pr = n; }); } let ref = btn; KEEP.forEach(id => { const n = document.querySelector('#' + id); if (!n || !(n instanceof Element)) return; if (n.parentElement !== bar || n.previousElementSibling !== ref) bar.insertBefore(n, ref.nextSibling); ref = n; }); if (panel.parentElement === bar && bar.lastElementChild !== panel) bar.appendChild(panel); }
   function sweep() { if (!bar || !panel) return; keepOut(); let moved = false; [...bar.children].forEach(n => { if (!skip(n)) { panel.appendChild(n); moved = true; } });
     if (moved) { const rank = n => { const i = ORDER.indexOf(n.id); return i < 0 ? 50 : i; }; [...panel.children].filter(n => !n.classList.contains('tbm-h')).sort((a, b) => rank(a) - rank(b)).forEach(n => panel.appendChild(n)); } mirror(); }

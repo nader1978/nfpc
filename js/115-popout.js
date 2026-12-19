@@ -70,6 +70,23 @@
     const b = document.createElement('button'); b.type = 'button'; b.id = 'orbPopBtn'; b.className = ref.className || 'icon-btn'; b.style.cssText = ref.style.cssText || 'width:auto;padding:0 10px;font-size:13px;'; b.title = 'Open this page in its own window (move, resize, minimise, maximise) — and keep working in the main area';
     b.textContent = '⧉ Pop out'; b.addEventListener('click', () => popOut()); ref.insertAdjacentElement('afterend', b); return true;
   }
-  mountBtn(); [500, 2000, 6000].forEach(t => setTimeout(mountBtn, t));
+  /* ---------- ↔ Reset columns: puts every table of the page you are on back to its normal column widths ---------- */
+  function resetCols() {
+    const v = Q('.view.active'), roots = [v, ...[...document.querySelectorAll('.view.po-view')]].filter(Boolean); let n = 0;
+    (roots.length ? roots : [document]).forEach(r => { try { n += window.orbColsReset ? window.orbColsReset(r) : 0; } catch (e) { } try { n += window.ctResetW ? window.ctResetW(r) : 0; } catch (e) { } });
+    /* other kinds of resizable tables (mapping lists, dashboard drill-down windows): same as double-clicking their column edge */
+    document.querySelectorAll('table').forEach(t => { if (!t.offsetParent) return; const hs = t.querySelectorAll('.col-resizer'), sd = t.querySelector('.sdb-cr');
+      hs.forEach(h => { try { h.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); } catch (e) { } }); if (hs.length) n++;
+      if (sd) { try { sd.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); n++; } catch (e) { } } });
+    try { sectionToast(n ? 'Column widths reset on this page (' + n + ' table' + (n > 1 ? 's' : '') + ').' : 'Columns are already at their normal widths.', n ? 'success' : 'info'); } catch (e) { }
+    return n;
+  }
+  function mountRst() {
+    if (Q('#orbColRstBtn')) return true; const ref = Q('#orbPopBtn'); if (!ref) return false;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'orbColRstBtn'; b.className = ref.className; b.style.cssText = ref.style.cssText; b.title = 'Reset the column widths of every table on this page to normal (you can also double-click any column edge)';
+    b.textContent = '↔ Reset columns'; b.addEventListener('click', resetCols); ref.insertAdjacentElement('afterend', b); return true;
+  }
+  window.ORBCOLRESET = resetCols;
+  mountBtn(); [500, 2000, 6000].forEach(t => setTimeout(mountBtn, t)); mountRst(); [600, 2100, 6100].forEach(t => setTimeout(mountRst, t));
   window.ORBPOP = { popOut, close, list: () => [...pops.keys()] };
 })();

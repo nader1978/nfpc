@@ -590,6 +590,7 @@ function kpiArrow(v, base, higherGood, dec) { if (v == null || !isFinite(v)) ret
   function apply(t, w) { const ths = t.querySelectorAll('thead tr:last-child th, tr:first-child th'); const list = [...ths].slice(0, w.length); list.forEach((h, i) => { if (w[i]) { h.style.width = w[i] + 'px'; h.style.minWidth = w[i] + 'px'; h.style.maxWidth = w[i] + 'px'; } }); t.classList.add('orb-rs'); t.style.width = w.reduce((a, b) => a + (b || 0), 0) + 'px'; t.style.minWidth = '0'; }
   function freeze(t) { const ths = [...(t.tHead ? t.tHead.rows[t.tHead.rows.length - 1].cells : t.rows[0].cells)]; const w = ths.map(h => Math.round(h.getBoundingClientRect().width)); apply(t, w); return w; }
   function reset(t) { const k = t.__orbK; delete store[k]; save(); t.classList.remove('orb-rs'); t.style.width = t.style.minWidth = ''; t.querySelectorAll('th').forEach(h => { h.style.width = h.style.minWidth = h.style.maxWidth = ''; }); }
+  window.orbColsReset = function (root) { let n = 0; (root || document).querySelectorAll('table').forEach(t => { if (t.__orbK && (t.classList.contains('orb-rs') || store[t.__orbK])) { reset(t); n++; } }); return n; };
   function enhance(t) {
     if (t.__orbDone || t.hasAttribute('data-noresize') || t.querySelector('.col-resizer,.ct-rz')) return;   /* tables the column tools (js/61) already handle keep their own handles */
     const hr = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : null; if (!hr) return; const cells = [...hr.cells]; if (cells.length < 3 || cells.some(c => c.colSpan > 1)) return;

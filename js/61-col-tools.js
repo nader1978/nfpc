@@ -81,6 +81,7 @@
   }
   const all = () => document.querySelectorAll('table').forEach(process);
   window.ctProcess = process; window.ctAll = all;
+  window.ctResetW = function (root) { let n = 0; (root || document).querySelectorAll('table').forEach(t => { const hr = head(t); if (!hr) return; const P = ct[keyOf(t, hr)]; if (P && P.w) { delete P.w; n++; refresh(t); } }); if (n) save(); return n; };
   function refresh(t) { process(t); try { hcAll(); hcRefreshBtns(); } catch (e) {} ctBtns(); }
 
   /* ---------- watch the page ---------- */
