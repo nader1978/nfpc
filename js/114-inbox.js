@@ -17,7 +17,7 @@
   const meK = () => { try { return lc((typeof orbMyEmail === 'function' && orbMyEmail()) || (currentUser && (currentUser.email || currentUser.username)) || 'user').replace(/[^a-z0-9@._-]/g, '_'); } catch (e) { return 'user'; } };
   const SEEN = () => LSB + '_inb_seen_' + meK(), OUT = () => LSB + '_inb_out_' + meK(), LN = LSB + '_inb_list', MK = () => LSB + '_inb_mail_' + meK();
   const listName = () => { try { return localStorage.getItem(LN) || 'WA_Inbox'; } catch (e) { return 'WA_Inbox'; } };
-  const S = { tab: 'all', wa: [], mail: [], sel: null, waLoaded: false, mailLoaded: false, loading: false, waErr: '', mailErr: '', q: '', all: false, body: {}, known: null, t: 0 };
+  const S = { tab: 'all', wa: [], mail: [], sentMail: [], sentLoaded: false, sel: null, waLoaded: false, mailLoaded: false, loading: false, waErr: '', mailErr: '', q: '', all: false, body: {}, known: null, t: 0 };
   const toast = (t, k) => { try { sectionToast(t, k || 'info'); } catch (e) { } };
   const getF = (f, n) => { if (f[n] !== undefined) return f[n]; const t = lc(n).replace(/_/g, ''); for (const k in f) if (lc(k).replace(/_/g, '') === t) return f[k]; return undefined; };
   const reg = () => { try { return window.ORBWA && ORBWA.getReg ? ORBWA.getReg() : null; } catch (e) { return null; } };
@@ -63,6 +63,14 @@
     S.mail = (j.value || []).map(m => ({ k: 'mail', id: m.id, subject: m.subject || '(no subject)', from: m.from && m.from.emailAddress ? (m.from.emailAddress.name || m.from.emailAddress.address) : '', addr: m.from && m.from.emailAddress ? m.from.emailAddress.address : '', t: new Date(m.receivedDateTime), prev: m.bodyPreview || '', read: !!m.isRead, link: m.webLink || '' }));
     S.mailLoaded = true; S.mailErr = ''; jset(MK(), 1);
   }
+  async function loadSent() {
+    const tok = await mailTok(), j = await gget('https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages?$top=50&$orderby=sentDateTime desc&$select=id,subject,toRecipients,sentDateTime,bodyPreview,webLink', tok);
+    S.sentMail = (j.value || []).map(m => { const to = (m.toRecipients || []).map(x => x.emailAddress && (x.emailAddress.name || x.emailAddress.address)).filter(Boolean).join(', '); return { k: 'ms', id: m.id, subject: m.subject || '(no subject)', from: 'To: ' + (to || '—'), addr: '', t: new Date(m.sentDateTime), prev: m.bodyPreview || '', read: true, link: m.webLink || '', sent: true }; });
+    S.sentLoaded = true; S.mailErr = ''; jset(MK(), 1);
+  }
+  /* what ORBIT sent by WhatsApp: replies from the Inbox and reports from 💬 Send via WhatsApp */
+  function logOut(o) { const a = jget(OUT(), []); a.push({ to: digits(o.to), name: o.name || '', body: o.body || '', file: o.file || '', t: o.t || Date.now(), ok: o.ok !== false, err: o.err || '' }); jset(OUT(), a.slice(-400)); }
+  const nameOf = n => { const m = S.wa.find(x => x.from === n && x.name); return m ? m.name : ''; };
   async function mailBody(id) {
     if (S.body[id]) return S.body[id]; const tok = await mailTok(), j = await gget('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=body,toRecipients,ccRecipients', tok, { Prefer: 'outlook.body-content-type="html"' });
     const names = a => (a || []).map(x => x.emailAddress && (x.emailAddress.name || x.emailAddress.address)).filter(Boolean).join(', ');
@@ -73,7 +81,7 @@
   async function refresh(quiet) {
     if (S.loading) return; S.loading = true; if (!quiet) paint();
     try { await loadWA(); } catch (e) { S.waErr = e.message || String(e); }
-    if (S.tab !== 'wa' && (jget(MK(), 0) || S.mailLoaded || S.tab === 'mail')) { try { await loadMail(); } catch (e) { S.mailErr = e.message || String(e); } }
+    if (S.tab !== 'wa' && (jget(MK(), 0) || S.mailLoaded || S.tab === 'mail')) { try { if (S.tab === 'sent') await loadSent(); else await loadMail(); } catch (e) { S.mailErr = e.message || String(e); } }
     S.loading = false; S.t = Date.now(); badge(); if (Q('#view-inb.active') || !quiet) paint();
   }
   function unreadN() { const sn = seen(); return convs().reduce((a, c) => a + c.unread, 0) + S.mail.filter(m => !m.read && !sn.has('m' + m.id)).length; }
@@ -82,13 +90,18 @@
   /* ---------------- screen ---------------- */
   function items() {
     const sn = seen(), q = lc(S.q); let L = [];
+    if (S.tab === 'sent') {
+      L = jget(OUT(), []).map(o => ({ k: 'wo', id: String(o.t), title: 'To: ' + (o.name || nameOf(o.to) || '+' + o.to), sub: (o.ok === false ? '✘ not sent — ' : '') + (o.file ? '📎 ' + o.file + ' · ' : '') + (o.body || ''), t: new Date(o.t), unread: 0, ic: '💬' }))
+        .concat(S.sentMail.map(m => ({ k: 'ms', id: m.id, title: m.from, sub: m.subject + ' — ' + m.prev, t: m.t, unread: 0, ic: '✉' })));
+      if (q) L = L.filter(x => lc(x.title + ' ' + x.sub).includes(q)); return L.sort((a, b) => b.t - a.t);
+    }
     if (S.tab !== 'mail') L = L.concat(convs().map(c => ({ k: 'wa', id: c.id, title: c.title, sub: (c.last ? (c.last.dir === 'out' ? 'You: ' : '') + (c.last.body || typeLbl(c.last) || '…') : ''), t: c.t, unread: c.unread })));
     if (S.tab !== 'wa') L = L.concat(S.mail.map(m => ({ k: 'mail', id: m.id, title: m.from || m.addr, sub: m.subject + ' — ' + m.prev, t: m.t, unread: (!m.read && !sn.has('m' + m.id)) ? 1 : 0 })));
     if (q) L = L.filter(x => lc(x.title + ' ' + x.sub).includes(q)); return L.sort((a, b) => b.t - a.t);
   }
   function listHtml() {
     const L = items(); if (!L.length) return '<div class="ib-empty">' + (S.loading ? '⏳ Loading…' : 'No messages here yet.') + '</div>';
-    return L.map(x => `<div class="ib-it${x.unread ? ' un' : ''}${S.sel && S.sel.k === x.k && S.sel.id === x.id ? ' on' : ''}" data-k="${x.k}" data-id="${esc(x.id)}"><div class="ib-ic">${x.k === 'wa' ? '💬' : '✉'}</div><div class="ib-tx"><div class="ib-t1"><b>${esc(x.title)}</b><span>${esc(fmtT(x.t))}</span></div><div class="ib-t2">${esc(String(x.sub).slice(0, 120))}</div></div>${x.unread ? `<i class="ib-n">${x.unread}</i>` : ''}</div>`).join('');
+    return L.map(x => `<div class="ib-it${x.unread ? ' un' : ''}${S.sel && S.sel.k === x.k && S.sel.id === x.id ? ' on' : ''}" data-k="${x.k}" data-id="${esc(x.id)}"><div class="ib-ic">${x.ic || (x.k === 'wa' ? '💬' : '✉')}</div><div class="ib-tx"><div class="ib-t1"><b>${esc(x.title)}</b><span>${esc(fmtT(x.t))}</span></div><div class="ib-t2">${esc(String(x.sub).slice(0, 120))}</div></div>${x.unread ? `<i class="ib-n">${x.unread}</i>` : ''}</div>`).join('');
   }
   function waPane(c) {
     const w = windowOpen(c.id), r = reg(), ok = r && r.num;
@@ -97,25 +110,30 @@
       <div class="ib-ms" id="ibMs">${msgs}</div>
       <div class="ib-rp">${ok ? `<textarea id="ibTx" rows="2" placeholder="Reply from +${esc(digits(r.num))}…"></textarea><button type="button" class="success" data-a="wsend">Send</button>` : '<div class="ib-s">To reply, register your WhatsApp number: 💬 Send via WhatsApp → ⚙ My WhatsApp number. <button type="button" class="secondary small" data-a="reg">⚙ Register</button></div>'}</div><div class="ib-s" id="ibSt"></div>`;
   }
+  function woPane(id) {
+    const o = jget(OUT(), []).find(x => String(x.t) === id); if (!o) return '<div class="ib-empty">Select a message on the left.</div>'; const nm = o.name || nameOf(o.to) || '';
+    return `<div class="ib-ph"><div><b>To: ${esc(nm || '+' + o.to)}</b><div class="ib-s">+${esc(o.to)} · WhatsApp · ${esc(new Date(o.t).toLocaleString('en-GB'))}</div></div></div><div class="ib-ms"><div class="ib-m out"><div class="ib-b">${o.file ? `<div class="ib-ty">📎 ${esc(o.file)}</div>` : ''}${esc(o.body).replace(/\n/g, '<br>')}${o.ok === false ? `<div class="ib-er">✘ ${esc(o.err || 'not sent')}</div>` : `<div class="ib-s">✔ accepted by WhatsApp</div>`}<span>${esc(fmtT(new Date(o.t)))}</span></div></div></div>`;
+  }
   async function mailPane(m) {
     let b; try { b = await mailBody(m.id); } catch (e) { return `<div class="ib-ph"><b>${esc(m.subject)}</b></div><div class="ib-er" style="padding:12px">✘ ${esc(e.message)}</div>`; }
     const doc = b.isHtml ? b.html : '<pre style="white-space:pre-wrap;font:13px Segoe UI,Arial">' + esc(b.html) + '</pre>';
-    return `<div class="ib-ph"><div><b>${esc(m.subject)}</b><div class="ib-s">From <b>${esc(m.from)}</b> &lt;${esc(m.addr)}&gt; · ${esc(m.t.toLocaleString('en-GB'))}<br>To ${esc(b.to)}${b.cc ? ' · Cc ' + esc(b.cc) : ''}</div></div>${m.link ? `<a class="ib-lk" href="${esc(m.link)}" target="_blank" rel="noopener">Open in Outlook ↗</a>` : ''}</div>
+    return `<div class="ib-ph"><div><b>${esc(m.subject)}</b><div class="ib-s">${m.sent ? '' : 'From <b>' + esc(m.from) + '</b> &lt;' + esc(m.addr) + '&gt; · '}${esc(m.t.toLocaleString('en-GB'))}<br>To ${esc(b.to)}${b.cc ? ' · Cc ' + esc(b.cc) : ''}</div></div>${m.link ? `<a class="ib-lk" href="${esc(m.link)}" target="_blank" rel="noopener">Open in Outlook ↗</a>` : ''}</div>
       <iframe class="ib-fr" sandbox="allow-popups" referrerpolicy="no-referrer" srcdoc="${esc('<base target="_blank"><style>body{font:13px Segoe UI,Arial,sans-serif;margin:12px;word-wrap:break-word}img{max-width:100%;height:auto}</style>' + doc)}"></iframe>
-      <div class="ib-rp"><textarea id="ibTx" rows="3" placeholder="Reply to ${esc(m.from)}…"></textarea><button type="button" class="success" data-a="msend">Reply</button></div><div class="ib-s" id="ibSt"></div>`;
+      ${m.sent ? '' : `<div class="ib-rp"><textarea id="ibTx" rows="3" placeholder="Reply to ${esc(m.from)}…"></textarea><button type="button" class="success" data-a="msend">Reply</button></div><div class="ib-s" id="ibSt"></div>`}`;
   }
   async function paneHtml() {
     if (!S.sel) return '<div class="ib-empty">Select a message on the left.</div>';
     if (S.sel.k === 'wa') { const c = convs().find(x => x.id === S.sel.id); if (!c) return '<div class="ib-empty">Select a message on the left.</div>'; markSeen(c.msgs.filter(m => m.dir === 'in').map(m => m.id)); badge(); return waPane(c); }
-    const m = S.mail.find(x => x.id === S.sel.id); if (!m) return '<div class="ib-empty">Select a message on the left.</div>'; markSeen(['m' + m.id]); badge(); return mailPane(m);
+    if (S.sel.k === 'wo') return woPane(S.sel.id);
+    const m = (S.sel.k === 'ms' ? S.sentMail : S.mail).find(x => x.id === S.sel.id); if (!m) return '<div class="ib-empty">Select a message on the left.</div>'; if (!m.sent) { markSeen(['m' + m.id]); badge(); } return mailPane(m);
   }
   let _pn = 0;
   async function paint() {
     const v = Q('#ibBody'); if (!v) return; const ps = ++_pn;
-    const tabs = [['all', '📥 All'], ['wa', '💬 WhatsApp'], ['mail', '✉ E-mail']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
-    const err = [S.tab !== 'mail' && S.waErr ? 'WhatsApp: ' + S.waErr + ' — open 📘 Receiving setup if the WA_Inbox list does not exist yet.' : '', S.tab !== 'wa' && S.mailErr ? 'E-mail: ' + S.mailErr : ''].filter(Boolean);
-    const mailHint = S.tab !== 'wa' && !S.mailLoaded && !S.mailErr ? '<div class="ib-hint">✉ Press <b>Load my e-mails</b> — Microsoft asks once for permission to read your mailbox.</div>' : '';
-    const hd = `<div class="ib-tabs">${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !S.mailLoaded ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button><button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
+    const tabs = [['all', '📥 All'], ['wa', '💬 WhatsApp'], ['mail', '✉ E-mail'], ['sent', '📤 Sent']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
+    const err = [(S.tab === 'all' || S.tab === 'wa') && S.waErr ? 'WhatsApp: ' + S.waErr + ' — open 📘 Receiving setup if the WA_Inbox list does not exist yet.' : '', S.tab !== 'wa' && S.mailErr ? 'E-mail: ' + S.mailErr : ''].filter(Boolean);
+    const mailHint = S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) && !S.mailErr ? '<div class="ib-hint">✉ Press <b>Load my e-mails</b> — Microsoft asks once for permission to read your mailbox.</div>' : '';
+    const hd = `<div class="ib-tabs">${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button><button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
     const right = await paneHtml(); if (ps !== _pn) return;
     const keepQ = document.activeElement && document.activeElement.id === 'ibQ', tx = Q('#ibTx') ? Q('#ibTx').value : '';
     v.innerHTML = hd + `<div class="ib-g"><div class="ib-l" id="ibL">${listHtml()}</div><div class="ib-r" id="ibR">${right}</div></div>`;
@@ -127,8 +145,8 @@
   const st = (t, bad) => { const e = Q('#ibSt'); if (e) e.innerHTML = t ? `<span style="color:${bad ? '#dc2626' : '#16a34a'}">${t}</span>` : ''; };
   async function waSend() {
     const tx = Q('#ibTx'), t = tx && tx.value.trim(); if (!t || !S.sel) return; const r = reg(), to = S.sel.id; st('⏳ Sending…'); const rec = { to, body: t, t: Date.now() };
-    try { await ORBWA.sendText(r, to, t); rec.ok = true; const o = jget(OUT(), []); o.push(rec); jset(OUT(), o.slice(-300)); tx.value = ''; try { addActivity('whatsapp', 'WhatsApp reply → +' + to); } catch (e) { } await paint(); st('✔ Accepted by WhatsApp — sent from +' + digits(r.num)); }
-    catch (e) { rec.ok = false; rec.err = e.message; st('✘ ' + esc(e.message) + (windowOpen(to) === false ? ' — the 24 h window is closed; ask them to write to the number first, or send your approved template.' : ''), true); }
+    try { await ORBWA.sendText(r, to, t); logOut(rec); tx.value = ''; try { addActivity('whatsapp', 'WhatsApp reply → +' + to); } catch (e) { } await paint(); st('✔ Accepted by WhatsApp — sent from +' + digits(r.num)); }
+    catch (e) { st('✘ ' + esc(e.message) + (windowOpen(to) === false ? ' — the 24 h window is closed; ask them to write to the number first, or send your approved template.' : ''), true); }
   }
   async function mailSend() {
     const tx = Q('#ibTx'), t = tx && tx.value.trim(); if (!t || !S.sel) return; st('⏳ Sending…');
@@ -174,12 +192,12 @@
     v.innerHTML = '<div class="card" id="inbCard"><div class="card-header"><div class="card-title">📥 Inbox <span class="text-sm" style="font-weight:400">— incoming WhatsApp messages and your e-mails, with replies</span></div></div><div id="ibBody"></div></div>';
     v.addEventListener('click', async e => {
       const it = e.target.closest('.ib-it'); if (it) { S.sel = { k: it.dataset.k, id: it.dataset.id }; return paint(); }
-      const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; S.sel = null; if (S.tab !== 'wa' && !S.mailLoaded && jget(MK(), 0)) { await refresh(); return; } return paint(); }
+      const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; S.sel = null; if (S.tab !== 'wa' && !(S.tab === 'sent' ? S.sentLoaded : S.mailLoaded) && jget(MK(), 0)) { await refresh(); return; } return paint(); }
       const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
       if (k === 'refresh') return refresh(); if (k === 'setup') return setup(); if (k === 'wsend') return waSend(); if (k === 'msend') return mailSend();
       if (k === 'reg') return window.ORBWA && ORBWA.register();
       if (k === 'markall') { markSeen(S.wa.map(m => m.id).concat(S.mail.map(m => 'm' + m.id))); badge(); return paint(); }
-      if (k === 'loadmail') { S.mailErr = ''; try { await loadMail(); } catch (x) { S.mailErr = x.message || String(x); } badge(); return paint(); } });
+      if (k === 'loadmail') { S.mailErr = ''; try { if (S.tab === 'sent') await loadSent(); else await loadMail(); } catch (x) { S.mailErr = x.message || String(x); } badge(); return paint(); } });
     v.addEventListener('change', e => { if (e.target.dataset.a === 'all') { S.all = e.target.checked; badge(); paint(); } });
     v.addEventListener('input', e => { if (e.target.id === 'ibQ') { S.q = e.target.value; clearTimeout(S._q); S._q = setTimeout(paint, 250); } });
     v.addEventListener('keydown', e => { if (e.target.id === 'ibTx' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); S.sel && S.sel.k === 'wa' ? waSend() : mailSend(); } });
@@ -189,12 +207,14 @@
     if (!Q('#view-inb')) { const ref = Q('#view-tt') || Q('#view-prj'), d = document.createElement('div'); d.className = 'view'; d.id = 'view-inb'; if (ref) ref.insertAdjacentElement('afterend', d); else document.body.appendChild(d); }
     if (!Q('.nav-item[data-view="inb"]')) { const ref = Q('.nav-item[data-view="tt"]') || Q('.nav-item[data-view="prj"]'); if (ref) { const n = document.createElement('div'); n.className = 'nav-item'; n.dataset.view = 'inb'; n.innerHTML = '<span class="icon">📥</span><span>Inbox</span><span class="badge new" id="inbBadge" style="display:none"></span>'; ref.insertAdjacentElement('afterend', n); } }
     try { const el = Q('.nav-item[data-view="inb"]'); if (el && typeof navOrig !== 'undefined' && navOrig && !navMeta.inb) { navMeta.inb = { el, name: 'Inbox' }; const g = navOrig.groups.find(x => x.items.includes('tt')) || navOrig.groups.find(x => x.items.includes('prj')); if (g && !g.items.includes('inb')) g.items.splice(g.items.indexOf(g.items.includes('tt') ? 'tt' : 'prj') + 1, 0, 'inb'); navApply(true); } } catch (e) { }
-    const nav = Q('.nav-item[data-view="inb"]'); if (nav && !nav._fe) { nav._fe = 1; nav.addEventListener('click', () => { init(); if (Date.now() - S.t > 15000) refresh(true); }); }
+    const nav = Q('.nav-item[data-view="inb"]'); if (nav && !nav._fe) { nav._fe = 1; try { VIEW_META.inb = { title: 'Inbox', sub: 'Incoming WhatsApp messages and your e-mails — read, reply and see what you sent' }; } catch (e) { }
+      nav.addEventListener('click', () => { if (nav.classList.contains('locked')) return; document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); nav.classList.add('active'); document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); const v = Q('#view-inb'); if (v) v.classList.add('active');
+        try { Q('#topbarTitle').textContent = VIEW_META.inb.title; Q('#topbarSub').textContent = VIEW_META.inb.sub; } catch (e) { } init(); if (Date.now() - S.t > 15000) refresh(true); }); }
   }
   /* background: the badge and the "new message" notice — only once the user is signed in */
   function bg() { if (document.hidden || !currentUser || typeof getGlobalAccessToken !== 'function' || !getGlobalAccessToken() || !getGlobalSiteUrl()) return; if (!Q('#inbBadge')) mount(); if (S.loading) return; refresh(true); }
   setInterval(() => { if (Q('#view-inb.active') || Date.now() - S.t > 150000) bg(); }, 60000); setTimeout(bg, 6000); setTimeout(bg, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.t > 60000) bg(); });
   mount();
-  window.ORBINBOX = { S, refresh, windowOpen, convs, loadWA, loadMail };
+  window.ORBINBOX = { S, logOut, refresh, windowOpen, convs, loadWA, loadMail };
 })();
