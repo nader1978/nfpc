@@ -287,6 +287,16 @@
   function bg() { if (document.hidden || !currentUser || typeof getGlobalAccessToken !== 'function' || !getGlobalAccessToken() || !getGlobalSiteUrl()) return; if (!Q('#inbBadge')) mount(); if (S.loading) return; refresh(true); }
   setInterval(() => { if (Q('#view-inb.active') || Date.now() - S.t > 150000) bg(); }, 60000); setTimeout(bg, 6000); setTimeout(bg, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.t > 60000) bg(); });
+  /* the page must never stay on screen under another page: whenever any other page becomes the active one, this page is switched off */
+  function guard() {
+    const v = Q('#view-inb'); if (!v) return; const others = [...document.querySelectorAll('.view.active')].filter(x => x !== v);
+    if (v.classList.contains('active') && others.length) v.classList.remove('active');
+    if (!v.classList.contains('active') && v.style.display) v.style.removeProperty('display');
+  }
+  const gmo = new MutationObserver(guard), gseen = new WeakSet();
+  function watchViews() { document.querySelectorAll('.view').forEach(x => { if (!gseen.has(x)) { gseen.add(x); gmo.observe(x, { attributes: true, attributeFilter: ['class', 'style'] }); } }); }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-item')) { watchViews(); [0, 80, 400, 1200].forEach(t => setTimeout(guard, t)); } }, true);
+  watchViews(); setTimeout(watchViews, 3000);
   mount();
   window.ORBINBOX = { S, logOut, compose, refresh, windowOpen, convs, loadWA, loadMail };
 })();
