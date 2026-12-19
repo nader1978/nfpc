@@ -91,7 +91,7 @@
     ENV.os = /Windows NT 10/.test(u) ? 'Windows' : /Windows/.test(u) ? 'Windows' : /Android ([\d.]+)/.test(u) ? 'Android ' + RegExp.$1 : /iPhone OS ([\d_]+)|CPU OS ([\d_]+)/.test(u) ? 'iOS ' + (RegExp.$1 || RegExp.$2).replace(/_/g, '.') : /Mac OS X/.test(u) ? 'macOS' : /CrOS/.test(u) ? 'ChromeOS' : /Linux/.test(u) ? 'Linux' : '';
     try { if (ud && ud.getHighEntropyValues) ud.getHighEntropyValues(['platform', 'platformVersion', 'model']).then(h => { const v = parseInt(String(h.platformVersion || '0').split('.')[0], 10) || 0; if (h.platform === 'Windows') ENV.os = v >= 13 ? 'Windows 11' : 'Windows 10'; else if (h.platform) ENV.os = h.platform + (h.platformVersion ? ' ' + h.platformVersion : ''); if (h.model) ENV.devtype += ' · ' + h.model; }).catch(() => {}); } catch (e) {}
     try { const c = JSON.parse(sessionStorage.getItem(EK) || 'null'); if (c && Date.now() - c.at < 30 * 60 * 1000) Object.assign(ENV, c.v); } catch (e) {} })();
-  const devUser = () => { try { const a = typeof ms_app !== 'undefined' && ms_app && ms_app.getAllAccounts()[0]; return a ? (a.username || a.name || '') : ''; } catch (e) { return ''; } };
+  const devUser = () => { try { const a = typeof ms_app !== 'undefined' && ms_app && (typeof ms_activeAcct === 'function' ? ms_activeAcct(ms_app) : ms_app.getAllAccounts()[0]); return a ? (a.username || a.name || '') : ''; } catch (e) { return ''; } };
   let envBusy = false;
   async function envLoad() {
     ENV.devuser = devUser() || ENV.devuser; if (ENV.ip || envBusy) return; envBusy = true;

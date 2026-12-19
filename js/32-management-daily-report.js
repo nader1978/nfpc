@@ -306,7 +306,7 @@ const lulNorm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const lulExempt = () => !currentUser || currentUser.builtin || (lulCfg().adm && currentUser.role === 'admin');
 function lulIdentities() { const ids = new Set(); const add = v => { v = String(v || '').trim().toLowerCase(); if (v) ids.add(v); };
   if (currentUser) { add(currentUser.email); add(currentUser.username); add(currentUser.name); add(currentUser.displayName); }
-  try { const a = ms_app && ms_app.getAllAccounts()[0]; if (a) { add(a.username); add(a.name); } } catch (e) {}
+  try { const a = ms_app && (typeof ms_activeAcct === 'function' ? ms_activeAcct(ms_app) : ms_app.getAllAccounts()[0]); if (a) { add(a.username); add(a.name); } } catch (e) {}
   return [...ids]; }
 function lulVals(v) { if (v == null) return []; if (Array.isArray(v)) return v.flatMap(lulVals); if (typeof v === 'object') return [v.Email, v.LookupValue, v.Value, v.Title, v.DisplayName, v.EMail].filter(Boolean).map(String); return [String(v)]; }
 const lulTrue = v => v === true || /^(true|yes|y|1|-1)$/i.test(String(v == null ? '' : (typeof v === 'object' ? v.Value : v)).trim());

@@ -411,7 +411,7 @@ async function promptListAssignment(user) {
    Users view
    ============================================================ */
 const EMAIL_RX = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
-function emailDefaults() { return { to: (currentUser && currentUser.managerEmail) || '', cc: (currentUser && currentUser.email) || '' }; }
+function emailDefaults() { return { to: (currentUser && currentUser.managerEmail) || '', cc: (typeof orbMyEmail === 'function' ? orbMyEmail() : (currentUser && currentUser.email)) || '' }; }
 function applyEmailDefaults(toEl, ccEl, force) {
   const d = emailDefaults();
   if (toEl && d.to && (force || !toEl.value.trim())) toEl.value = d.to;

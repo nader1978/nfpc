@@ -441,7 +441,7 @@ body.dark #view-rkc .rkc-mx .st{background:var(--card)}body.dark #view-rkc .rkc-
     return L.join('\n');
   }
   function openAct(id) {
-    const r = S.rows.find(x => x.id === +id); if (!r) return; const cfg = jget(CFG_K, {}), me = (currentUser && currentUser.email) || '', lm = (currentUser && currentUser.managerEmail) || '';
+    const r = S.rows.find(x => x.id === +id); if (!r) return; const cfg = jget(CFG_K, {}), me = (typeof orbMyEmail === 'function' ? orbMyEmail() : (currentUser && currentUser.email)) || '', lm = (currentUser && currentUser.managerEmail) || '';
     let m = Q('#flrAct'); if (m) m.remove(); m = document.createElement('div'); m.id = 'flrAct'; const obs = (r.n ? issTxt(r) : 'No issue ticked') + (r.d.first ? '' : ' | Change: ' + (chgTxt(r.d) || r.d.st));
     const APR = typeof orbEmailOf === 'function' ? orbEmailOf(r.appr) : '';
     const due = ymd(dShift(new Date(), 2)), subj = `⚠ Forklift observation | ${r.unit} | ${dmy(r.date)} | ${r.d.first ? r.cond : r.d.st}`;
@@ -672,7 +672,7 @@ body.dark :is(#view-flr,#view-fla) .flr-mx .st{background:var(--card)}body.dark 
   }
   /* spec: { title, subj, obs, crit, store, dest, build: f => ({ o, txt }), row: f => object, done } */
   function form(spec) {
-    if (window.flrCss) window.flrCss(); const TEAM = spec.team || 'Fleet & HSE', CK = spec.cfg || CFG_K, cfg = jget(CK, {}), me = (currentUser && currentUser.email) || '', lm = (currentUser && currentUser.managerEmail) || '';
+    if (window.flrCss) window.flrCss(); const TEAM = spec.team || 'Fleet & HSE', CK = spec.cfg || CFG_K, cfg = jget(CK, {}), me = (typeof orbMyEmail === 'function' ? orbMyEmail() : (currentUser && currentUser.email)) || '', lm = (currentUser && currentUser.managerEmail) || '';
     let m = Q('#flrAct'); if (m) m.remove(); m = document.createElement('div'); m.id = 'flrAct';
     m.innerHTML = `<div class="flr-pc" style="max-width:640px"><div class="flr-ph"><b>📧 Take action — ${e(spec.title)}</b><span style="flex:1"></span><button type="button" class="ghost small" data-x="1">✕</button></div><div class="flr-pb">
       <div class="flr-af"><label>To — ${spec.to ? e(spec.toLabel || 'person') : spec.toMiss ? e(TEAM) + ' team <span style="color:#b45309">(' + e(spec.toMiss) + ')</span>' : e(TEAM) + ' team'}</label><input data-a="to" type="text" placeholder="fleet@…; hse@…" value="${e(spec.to || cfg.to || '')}"></div><div class="flr-af"><label>Cc${spec.to ? ' — ' + e(TEAM) + ' team' : ''}</label><input data-a="cc" type="text" value="${e(spec.to ? orbMailMinus(orbMailJoin(cfg.to || '', cfg.cc != null ? cfg.cc : [me, lm].filter(Boolean).join('; ')), spec.to) : (cfg.cc != null ? cfg.cc : [me, lm].filter(Boolean).join('; ')))}"></div>
@@ -704,7 +704,7 @@ body.dark :is(#view-flr,#view-fla) .flr-mx .st{background:var(--card)}body.dark 
   }
   /* spec: { kicker, head, kind, act, store, dest, range: () => 'dd mmm – dd mmm', days: () => [dates desc], items: (day|'__all__', withOk) => [{id,key,sub,sev,issue,line,card,txt,row:f=>obj}], done } */
   function digest(spec) {
-    if (window.flrCss) window.flrCss(); const TEAM = spec.team || 'Fleet & HSE', CK = spec.cfg || CFG_K, cfg = jget(CK, {}), me = (currentUser && currentUser.email) || '', lm = (currentUser && currentUser.managerEmail) || '', days0 = () => spec.days(st.scope);
+    if (window.flrCss) window.flrCss(); const TEAM = spec.team || 'Fleet & HSE', CK = spec.cfg || CFG_K, cfg = jget(CK, {}), me = (typeof orbMyEmail === 'function' ? orbMyEmail() : (currentUser && currentUser.email)) || '', lm = (currentUser && currentUser.managerEmail) || '', days0 = () => spec.days(st.scope);
     const SCP = spec.scopes || null, st = { scope: SCP ? SCP[0].k : '', day: spec.day0 || '', ok: false, sel: new Set(), edited: false }, SV = { Critical: ['#b91c1c', '#fee2e2', 'r'], Watch: ['#92400e', '#fef3c7', 'o'], Good: ['#166534', '#dcfce7', 'g'] };
     const sc = () => SCP ? SCP.find(x => x.k === st.scope) : {}, IT = () => spec.items(st.day, st.ok, st.scope), reset = () => { st.sel = new Set(IT().filter(i => i.issue).map(i => String(i.id))); };
     let m = Q('#flrAct'); if (m) m.remove(); m = document.createElement('div'); m.id = 'flrAct';

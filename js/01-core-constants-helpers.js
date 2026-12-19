@@ -324,6 +324,7 @@ async function ms_acquire(interactive, pick) {
   const graph = { scopes: ['https://graph.microsoft.com/Sites.ReadWrite.All', 'https://graph.microsoft.com/User.Read'] };
   let res;
   if (!acct) { if (!interactive) return null; res = await app.loginPopup(pick ? { ...graph, prompt: 'select_account' } : graph); acct = res.account; try { app.setActiveAccount(acct); } catch (e) {} }
+  try { if (acct && acct.username) localStorage.setItem(MS_USER_KEY, acct.username); } catch (e) {}
   try { res = await app.acquireTokenSilent({ ...graph, account: acct }); }
   catch (e) { if (!interactive) throw e; res = await app.acquireTokenPopup(graph); }
   const site = getGlobalSiteUrl() || ms_cfg().siteUrl;
@@ -344,7 +345,7 @@ async function ms_signIn(interactive = true, pick) {
     return true;
   } catch (e) { window.ms_lastErr = String(e && (e.errorCode ? e.errorCode + ' — ' : '') + (e.errorMessage || e.message || e)).slice(0, 400); ms_status('✘ ' + (e.message || e), 'error'); return false; }
 }
-async function ms_signOut() { try { const app = await ms_init(); clearInterval(ms_timer); const a = app.getAllAccounts()[0]; clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} if (a) await app.logoutPopup({ account: a }); } catch (e) {} ms_status('Signed out.', 'warn'); try { applyGlobalSettingsToUI(); } catch (e) {} ms_showWho(); }
+async function ms_signOut() { try { localStorage.removeItem(MS_USER_KEY); } catch (e) {} try { const app = await ms_init(); clearInterval(ms_timer); const a = app.getAllAccounts()[0]; clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} if (a) await app.logoutPopup({ account: a }); } catch (e) {} ms_status('Signed out.', 'warn'); try { applyGlobalSettingsToUI(); } catch (e) {} ms_showWho(); }
 /* switch to another Microsoft username (and so another password): the old token is dropped and the Microsoft account picker opens */
 async function ms_switch() { try { clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} try { listsCache.clear(); } catch (e) {} } catch (e) {} return ms_signIn(true, true); }
 async function ms_showWho() { const el = document.querySelector('#msWho'); if (!el) return; try { if (!ms_configured() || location.protocol === 'file:') { el.textContent = ''; return; } const app = await ms_init(), a = app.getActiveAccount() || app.getAllAccounts()[0]; el.innerHTML = a ? '👤 Signed in as <b>' + String(a.username || '').replace(/</g, '&lt;') + '</b>' : 'Not signed in with Microsoft.'; } catch (e) { el.textContent = ''; } }
@@ -358,6 +359,12 @@ const MAIL_SEND_KEY = (typeof LS_BASE !== 'undefined' ? LS_BASE : 'app') + '_mai
 function mailSend_cfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(MAIL_SEND_KEY) || '{}'); } catch (e) {} return { method: c.method || MAIL_SEND_DEFAULT.method, flowUrl: (c.flowUrl !== undefined ? c.flowUrl : MAIL_SEND_DEFAULT.flowUrl) || '' }; }
 function mailSend_label() { const c = mailSend_cfg(); return c.method === 'flow' ? '🚀 Send now (Power Automate)' : c.method === 'graph' ? '🚀 Send now (Microsoft 365)' : '🚀 Send now (not configured)'; }
 /* e-mail of a person from his ORBIT user name / display name (users list), or the value itself when it is already an address */
+/* the Microsoft 365 account the user is signed in with — the mailbox every e-mail is sent from (Graph /me/sendMail uses it). The ACTIVE account first (after "Switch account" the old one can still be cached). */
+const MS_USER_KEY = (typeof LS_BASE !== 'undefined' ? LS_BASE : 'app') + '_msuser';
+function ms_activeAcct(app) { try { return (app && (app.getActiveAccount() || app.getAllAccounts()[0])) || null; } catch (e) { return null; } }
+function ms_loginEmail() { try { const v = String(localStorage.getItem(MS_USER_KEY) || '').trim(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? v : ''; } catch (e) { return ''; } }
+/* "my e-mail": the Microsoft 365 login e-mail, else the e-mail in the user profile */
+function orbMyEmail() { return ms_loginEmail() || ((typeof currentUser !== 'undefined' && currentUser && currentUser.email) || ''); }
 function orbEmailOf(name) { const v = String(name || '').trim(); if (!v) return ''; if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return v;
   const L = (typeof users !== 'undefined' && users.list) || [], k = v.toLowerCase(), em = u => (u && u.email && /@/.test(u.email)) ? u.email : '';
   let u = L.find(x => String(x.username || '').toLowerCase() === k || String(x.displayName || '').toLowerCase() === k); if (em(u)) return em(u);
@@ -366,7 +373,7 @@ function orbMailJoin(...a) { const seen = new Set(), out = []; a.flat().join(';'
 function orbMailMinus(list, minus) { const M = new Set(String(minus || '').toLowerCase().split(/[;,\s]+/).filter(Boolean)); return String(list || '').split(/[;,\s]+/).filter(x => x && !M.has(x.toLowerCase())).join('; '); }
 function mailSend_list(t) { return String(t || '').split(/[;,\s]+/).map(x => x.trim()).filter(Boolean); }
 async function mailSend_graphToken() {
-  const app = await ms_init(); let acct = app.getAllAccounts()[0];
+  const app = await ms_init(); let acct = ms_activeAcct(app);
   const req = { scopes: ['https://graph.microsoft.com/Mail.Send'] };
   if (!acct) { const r = await app.loginPopup({ scopes: ['https://graph.microsoft.com/Sites.ReadWrite.All', 'https://graph.microsoft.com/User.Read', 'https://graph.microsoft.com/Mail.Send'] }); acct = r.account; }
   try { return (await app.acquireTokenSilent({ ...req, account: acct })).accessToken; }
@@ -403,11 +410,11 @@ async function mailSend_send(m) {   // m: { to, cc, subject, html, attachment:{f
     const body = { message: { subject: m.subject, body: { contentType: 'HTML', content: m.html }, toRecipients: rcpt(to), ccRecipients: rcpt(cc), attachments: all.map(x => Object.assign({ '@odata.type': '#microsoft.graph.fileAttachment', name: x.fileName, contentType: x.contentType, contentBytes: x.dataB64 }, x.cid ? { isInline: true, contentId: x.cid } : {})) }, saveToSentItems: true };
     const r = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) {} throw new Error(`Microsoft Graph said HTTP ${r.status}${t ? ': ' + t : ''}${r.status === 403 ? ' — Mail.Send permission is missing or not consented.' : ''}`); }
-    return 'sent through your Microsoft 365 mailbox (a copy is in Sent Items)';
+    return 'sent from ' + (ms_loginEmail() || 'your Microsoft 365 mailbox') + ' (a copy is in Sent Items)';
   }
   if (c.method === 'flow') {
     if (!/^https:\/\//i.test(c.flowUrl)) throw new Error('The Power Automate URL is not configured (Settings → Send email directly).');
-    const payload = JSON.stringify({ to: to.join(';'), cc: cc.join(';'), subject: m.subject, bodyHtml: m.html, sender: (currentUser && (currentUser.email || currentUser.username)) || '', attachments: all.map(x => ({ name: x.fileName, contentType: x.contentType, contentBase64: x.dataB64 })) });
+    const payload = JSON.stringify({ to: to.join(';'), cc: cc.join(';'), subject: m.subject, bodyHtml: m.html, sender: orbMyEmail() || (currentUser && currentUser.username) || '', attachments: all.map(x => ({ name: x.fileName, contentType: x.contentType, contentBase64: x.dataB64 })) });
     try {
       const r = await fetch(c.flowUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
       if (!r.ok) throw new Error(`The flow answered HTTP ${r.status}. Check the flow's run history.`);
@@ -432,7 +439,7 @@ async function mailSend_send(m) {   // m: { to, cc, subject, html, attachment:{f
     try { localStorage.setItem(MAIL_SEND_KEY, JSON.stringify({ method: m, flowUrl: u })); st('✅ Saved on this browser. To give it to every user, also set MAIL_SEND_DEFAULT in the HTML file.', 'success'); } catch (e) { st('✘ ' + e.message, 'error'); }
   });
   q('mailSendTestBtn').addEventListener('click', async () => {
-    const me = (currentUser && currentUser.email) || ''; const to = prompt('Send the test e-mail to:', me); if (!to) return;
+    const me = orbMyEmail(); const to = prompt('Send the test e-mail to:', me); if (!to) return;
     try { localStorage.setItem(MAIL_SEND_KEY, JSON.stringify({ method: q('mailSendMethod').value, flowUrl: q('mailFlowUrl').value.trim() })); } catch (e) {}
     st('Sending…', 'info');
     try { st('✅ Test e-mail ' + await mailSend_send({ to, cc: '', subject: 'NFPC SC test e-mail', html: '<p>This is a test e-mail from the NFPC SC Management System.</p>', attachment: null }) + '.', 'success'); } catch (e) { st('✘ ' + e.message, 'error'); }

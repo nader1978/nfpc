@@ -235,7 +235,7 @@
         '<div data-shm2 style="font-size:12px;margin-top:10px;min-height:16px"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border,#e2e8f0)"><button type="button" class="success" data-sh="send" style="min-width:120px">🚀 Send</button><span style="flex:1"></span><button type="button" class="secondary small" data-sh="mcopy">📋 Copy formatted e-mail + open mail app</button><button type="button" class="ghost small" data-sh="mplain">✉ Plain text in mail app</button></div></div>';
     B.parentNode.insertBefore(bar, B); const st = t => { bar.querySelector('[data-shs]').textContent = t || ''; }, fn = () => 'Photo comparison - ' + String(title || '').replace(/[^\w ·-]+/g, ' ').trim().slice(0, 60);
-    const MK = 'orbit_cmp_mail_v1'; try { const q = JSON.parse(localStorage.getItem(MK) || '{}'); bar.querySelector('[data-to]').value = q.to || ''; bar.querySelector('[data-cc]').value = q.cc != null ? q.cc : ((typeof currentUser !== 'undefined' && currentUser && currentUser.email) || ''); } catch (x) {}
+    const MK = 'orbit_cmp_mail_v1'; try { const q = JSON.parse(localStorage.getItem(MK) || '{}'); bar.querySelector('[data-to]').value = q.to || ''; bar.querySelector('[data-cc]').value = q.cc != null ? q.cc : ((typeof orbMyEmail === 'function' && orbMyEmail()) || (typeof currentUser !== 'undefined' && currentUser && currentUser.email) || ''); } catch (x) {}
     { const si = bar.querySelector('[data-sub]'); si._auto = subjR(); si.value = si._auto; }
     bar.addEventListener('click', async e => { const b = e.target.closest('[data-sh]'); if (!b) return; const k = b.dataset.sh;
       try {

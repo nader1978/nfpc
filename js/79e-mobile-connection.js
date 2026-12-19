@@ -26,7 +26,7 @@
   const setupLink = () => { const c = getCfg(), mc = mailCfg(), o = { tenantId: c.tenantId, clientId: c.clientId, siteUrl: (typeof getGlobalSiteUrl === 'function' && getGlobalSiteUrl()) || c.siteUrl, mail: { method: mc.method, flowUrl: mc.flowUrl } };
     return redirect() + '#orbitcfg=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(o))))); };
 
-  async function account() { try { if (typeof ms_configured === 'function' && !ms_configured()) return null; const app = await ms_init(); return app.getAllAccounts()[0] || null; } catch (e) { return null; } }
+  async function account() { try { if (typeof ms_configured === 'function' && !ms_configured()) return null; const app = await ms_init(); return (typeof ms_activeAcct === 'function' ? ms_activeAcct(app) : app.getAllAccounts()[0]) || null; } catch (e) { return null; } }
 
   reg('x_conn', {
     load(v) { const c = getCfg(), mc = mailCfg(); Object.assign(v, { site: (typeof getGlobalSiteUrl === 'function' && getGlobalSiteUrl()) || c.siteUrl, ten: c.tenantId, cli: c.clientId, mm: mc.method, flow: mc.flowUrl }); account().then(a => { v._acct = a ? a.username : ''; render(); }); },

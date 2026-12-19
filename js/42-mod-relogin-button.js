@@ -7,7 +7,7 @@
     if (busy) return; if (!ms_configured()) { say('Microsoft sign-in is not set up yet — an administrator enters the Tenant ID and Client ID in Settings.', 'warn'); return; }
     busy = true; const old = b.innerHTML; b.disabled = true; b.innerHTML = '⏳ Signing in…';
     try {
-      const app = await ms_init(), acct = app.getAllAccounts()[0], graph = { scopes: ['https://graph.microsoft.com/Sites.ReadWrite.All', 'https://graph.microsoft.com/User.Read'] };
+      const app = await ms_init(), acct = ms_activeAcct(app), graph = { scopes: ['https://graph.microsoft.com/Sites.ReadWrite.All', 'https://graph.microsoft.com/User.Read'] };
       if (!acct) await app.loginPopup(graph);
       else { try { await app.acquireTokenSilent({ ...graph, account: acct, forceRefresh: true }); } catch (e) { await app.acquireTokenPopup({ ...graph, account: acct }); } }
       const ok = await ms_signIn(true);
