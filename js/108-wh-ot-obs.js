@@ -30,10 +30,18 @@
     if (ex) await updateItem(c.siteId, c.listId, ex.id, spCoerceFields(c.listId, { Config_Value: val }), c.token); else await createItem(c.siteId, c.listId, { Title: ITEM, Config_Value: val }, c.token); }
   /* ---------- attendance (read by itself, like the Attendance by Employees page) ---------- */
   const haveAt = () => typeof at !== 'undefined' && at.rows && at.rows.length;
+  /* the attendance in this browser can be a short window (the newest days only, or an old saved copy): this page needs the whole month and the month before it (last month's share, week-off history), so the missing older days are read from the SharePoint list and merged in */
+  async function ensureSpan() {
+    try { if (!haveAt() || typeof atWinSpan !== 'function' || typeof atListCtx !== 'function' || typeof atListReadRange !== 'function' || !getGlobalAccessToken() || !getGlobalSiteUrl()) return; const cfg = typeof atSpCfg === 'function' ? atSpCfg() : { mode: 'list' }; if (cfg.mode === 'file') return;
+      const need = dstr(prevM(curYM()), 1), w = atWinSpan(); if (!w || w.from <= need || ensureSpan.done === need + '|' + w.from) return; ensureSpan.done = need + '|' + w.from;
+      const C = await atListCtx(), b = isoAdd2(w.from, -1), items = await atListReadRange(C, () => { }, need, b), rr = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow).map(atIndex);
+      if (rr.length) { atMergeRows(rr); try { atSave(); } catch (e) { } try { a2Bump(); } catch (e) { } S.msg = '📅 ' + rr.length + ' older attendance record(s) (' + dmy(need) + ' → ' + dmy(b) + ') were read from SharePoint.'; } } catch (e) { }
+  }
+  window.ORBOTENS = ensureSpan;
   async function loadAtt(force) {
     S.err = ''; if (typeof at === 'undefined') { S.err = 'The attendance module is not available.'; return; }
     if (!haveAt() && typeof atIdbRestore === 'function') { try { await atIdbRestore(); } catch (e) { } }
-    if (haveAt() && !force) return;
+    if (haveAt() && !force) { await ensureSpan(); return; }
     try { if (getGlobalAccessToken() && getGlobalSiteUrl()) { const cfg = typeof atSpCfg === 'function' ? atSpCfg() : { mode: 'list' }; if (cfg.mode === 'file') { if (typeof atSpSync === 'function') await atSpSync(true); } else { const C = await atListCtx(); await atListLoad(C, force ? 'replace' : undefined); } } }
     catch (e) { if (!haveAt()) S.err = 'Could not read the attendance from SharePoint: ' + (e.message || e); }
     for (let i = 0; i < 120 && !haveAt() && typeof atSpSync === 'function' && atSpSync.busy; i++) await new Promise(r => setTimeout(r, 500));
