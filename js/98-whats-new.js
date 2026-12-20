@@ -7,6 +7,7 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+  { b: 895, v: 'compose-attach-hover', area: 'Inbox', ic: '📎', t: 'Attach box: hover / drop highlight', d: 'The attach box in New e-mail turns into a dashed box in your theme colour with a light tint when the mouse is over it or a file is dragged onto it; click anywhere on it to browse.', pts: [] },
   { b: 894, v: 'compose-design', area: 'Inbox', ic: '✉', t: 'New e-mail window — new design', d: 'From banner, recipient chips (red chip = no address found), big subject, attach box with size meter and file chips.', pts: ['Press Enter / ; / , to turn a name into a chip', '+ Cc opens the Cc row', 'Drop files on the attach box (3 MB total)'] },
   { b: 893, v: 'ot-we-mode', area: 'OT Observations', ic: '⚖', t: 'Week-off / public holiday OT: limit or whole hours', d: 'Setup (admin) → "OT on week-off / public holiday": count only the hours per person (default 8 h) or the whole working hours.', pts: [] },
   { b: 892, v: 'ot-ph-all-ot', area: 'OT Observations', ic: '🎌', t: 'Public holiday hours count as OT', d: 'Hours worked on a public holiday you add in Setup are now OT (all hours, as set for public holidays in the Management report), like week-off days. Holidays already defined in the Management report are also used.', pts: [] },
