@@ -7,6 +7,7 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+  { b: 893, v: 'ot-we-mode', area: 'OT Observations', ic: '⚖', t: 'Week-off / public holiday OT: limit or whole hours', d: 'Setup (admin) → "OT on week-off / public holiday": count only the hours per person (default 8 h) or the whole working hours.', pts: [] },
   { b: 892, v: 'ot-ph-all-ot', area: 'OT Observations', ic: '🎌', t: 'Public holiday hours count as OT', d: 'Hours worked on a public holiday you add in Setup are now OT (all hours, as set for public holidays in the Management report), like week-off days. Holidays already defined in the Management report are also used.', pts: [] },
   { b: 891, v: 'ot-public-holidays', area: 'OT Observations', ic: '🎌', t: 'Public holidays in the OT plan', d: 'Setup (admin) → Public holidays: add the dates (for example 01 and 02 Dec). They are planned like week-off days for every warehouse.', pts: ['Not counted as working days for the normal hours; OT is planned with the week-off share', 'Shown as PH in Day by day and listed in the Calendar line', 'Saved for everybody with the other targets'] },
   { b: 890, v: 'tools-layout-reset', area: 'Top bar', ic: '☰', t: 'Layout and Reset columns moved into the Tools list', d: 'The top bar is shorter: ✥ Layout and ↔ Reset columns are now inside ☰ Tools.', pts: [] },
