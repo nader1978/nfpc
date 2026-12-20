@@ -123,13 +123,22 @@
   html.orb-rtl .orb-ltr, html.orb-rtl canvas, html.orb-rtl .wmv-cv{direction:ltr}
   html.orb-rtl body{text-align:start}`;
   document.head.appendChild(css);
-  function paintBtn() { const b = document.querySelector('#orbLangBtn'); if (b) b.textContent = '🌐 ' + lang.slice(0, 2).toUpperCase(); }
+  const LNAME = { en: 'English', ar: 'العربية', hi: 'हिन्दी', ur: 'اردو', ml: 'മലയാളം', tl: 'Filipino', ta: 'தமிழ்' };
+  function paintBtn() { const b = document.querySelector('#orbLangBtn'); if (b) b.textContent = '🌐 ' + lang.slice(0, 2).toUpperCase(); const l = document.querySelector('#orbLoginLang'); if (l) l.textContent = '🌐 ' + (LNAME[lang] || lang); }
+  /* the same language choice on the sign-in screen (top-right of the card) */
+  function mountLogin() {
+    if (document.querySelector('#orbLoginLang')) return true; const c = document.querySelector('#loginScreen .login-card'); if (!c) return false;
+    if (getComputedStyle(c).position === 'static') c.style.position = 'relative';
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'orbLoginLang'; b.className = 'no-i18n'; b.title = 'Language · اللغة'; b.setAttribute('translate', 'no');
+    b.style.cssText = 'position:absolute;top:12px;right:12px;z-index:5;width:auto;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.92);color:#334155;border:1px solid #d8b86a;box-shadow:0 1px 3px rgba(0,0,0,.12)';
+    b.onclick = e => { e.preventDefault(); e.stopPropagation(); menu(b); }; c.appendChild(b); paintBtn(); return true;
+  }
   function menu(btn) {
     let m = document.querySelector('#orbLangMenu'); if (m) { m.remove(); return; }
     m = document.createElement('div'); m.id = 'orbLangMenu'; m.className = 'no-i18n'; m.setAttribute('translate', 'no');
     const row = (c, a, b, on) => `<button type="button" data-l="${c}" class="${on ? 'on' : ''}"><span>${a}${b ? '<small>' + b + '</small>' : ''}</span>${on ? '<span>✓</span>' : ''}</button>`;
     m.innerHTML = '<h6>Language · اللغة</h6>' + row('en', 'English', '', lang === 'en') + row('ar', 'العربية', 'Arabic', lang === 'ar') + row('hi', 'हिन्दी', 'Hindi', lang === 'hi') + row('ur', 'اردو', 'Urdu', lang === 'ur') + row('ml', 'മലയാളം', 'Malayalam', lang === 'ml') + row('tl', 'Filipino', 'Tagalog', lang === 'tl') + row('ta', 'தமிழ்', 'Tamil', lang === 'ta') + '<h6>More · translated by your browser</h6>' + MORE.map(x => row(x[0], x[1], x[2], lang === x[0])).join('');
-    document.body.appendChild(m); const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 244, r.right - 236)) + 'px';
+    document.body.appendChild(m); m.style.zIndex = '2147483600'; const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 244, r.right - 236)) + 'px';
     m.onclick = e => { const b = e.target.closest('button[data-l]'); if (!b) return; apply(b.dataset.l); m.remove(); };
     setTimeout(() => { const off = e => { if (!m.contains(e.target) && e.target !== btn) { m.remove(); document.removeEventListener('mousedown', off, true); } }; document.addEventListener('mousedown', off, true); }, 0);
   }
@@ -140,6 +149,7 @@
   }
   function boot() {
     let saved = 'en'; try { saved = localStorage.getItem(LK) || 'en'; } catch (e) {}
+    mountLogin(); [300, 1200, 3000].forEach(t => setTimeout(mountLogin, t));
     let tries = 0; const iv = setInterval(() => { if (mount() || ++tries > 40) clearInterval(iv); }, 500);
     if (saved !== 'en') apply(saved, true); else paintBtn();
   }

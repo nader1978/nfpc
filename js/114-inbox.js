@@ -18,7 +18,7 @@
   const SEEN = () => LSB + '_inb_seen_' + meK(), OUT = () => LSB + '_inb_out_' + meK(), LN = LSB + '_inb_list', MK = () => LSB + '_inb_mail_' + meK();
   const listName = () => { try { return localStorage.getItem(LN) || 'WA_Inbox'; } catch (e) { return 'WA_Inbox'; } };
   const WK = LSB + '_inb_w';
-  const S = { mode: 'in', pop: null, w: 0, tab: 'all', wa: [], mail: [], sentMail: [], sentLoaded: false, sel: null, waLoaded: false, mailLoaded: false, loading: false, waErr: '', mailErr: '', q: '', all: false, body: {}, known: null, t: 0 };
+  const S = { mode: 'in', pop: null, w: 0, tab: 'all', wa: [], mail: [], sentMail: [], sentLoaded: false, sel: null, waLoaded: false, mailLoaded: false, loading: false, waErr: '', mailErr: '', q: '', all: false, body: {}, known: null, t: 0, box: '', days: 0 };
   const toast = (t, k) => { try { sectionToast(t, k || 'info'); } catch (e) { } };
   const getF = (f, n) => { if (f[n] !== undefined) return f[n]; const t = lc(n).replace(/_/g, ''); for (const k in f) if (lc(k).replace(/_/g, '') === t) return f[k]; return undefined; };
   const reg = () => { try { return window.ORBWA && ORBWA.getReg ? ORBWA.getReg() : null; } catch (e) { return null; } };
@@ -33,14 +33,14 @@
     if (!token || !site) throw new Error('Sign-in / Site URL is not ready.');
     const r = await resolveIds(site, listName(), token), items = await fetchAllItems(r.siteId, r.listId, token);
     const arr = items.map(it => { const f = it.fields || {}, t = new Date(getF(f, 'WA_Time') || it.createdDateTime || 0);
-      return { id: String(getF(f, 'Title') || it.id), from: digits(getF(f, 'WA_From')), name: String(getF(f, 'WA_Name') || '').trim(), to: digits(getF(f, 'WA_To')), body: String(getF(f, 'WA_Body') || ''), type: lc(getF(f, 'WA_Type')) || 'text', media: String(getF(f, 'WA_MediaId') || ''), t: isNaN(t) ? new Date(0) : t, dir: 'in' }; }).filter(m => m.from).sort((a, b) => a.t - b.t);
+      return { id: String(getF(f, 'Title') || it.id), from: digits(getF(f, 'WA_From')), name: String(getF(f, 'WA_Name') || '').trim(), to: digits(getF(f, 'WA_To')), body: String(getF(f, 'WA_Body') || ''), type: lc(getF(f, 'WA_Type')) || 'text', media: String(getF(f, 'WA_MediaId') || ''), t: isNaN(t) ? new Date(0) : t, dir: 'in' }; }).filter(m => m.from && +m.t >= cutoff()).sort((a, b) => a.t - b.t);
     const fresh = S.known ? arr.filter(m => !S.known.has(m.id) && inMine(m)) : [];
     S.known = new Set(arr.map(m => m.id)); S.wa = arr; S.waLoaded = true; S.waErr = '';
     if (fresh.length) { const m = fresh[fresh.length - 1]; toast('💬 New WhatsApp from ' + (m.name || '+' + m.from) + (fresh.length > 1 ? ' (+' + (fresh.length - 1) + ' more)' : ''), 'info'); }
   }
   const inMine = m => { const n = myNum(); return S.all || !n || !m.to || m.to === n; };
   function convs() {
-    const map = new Map(), sn = seen(), out = jget(OUT(), []);
+    const map = new Map(), sn = seen(), out = jget(OUT(), []).filter(o => o.t >= cutoff());
     S.wa.filter(inMine).forEach(m => { let c = map.get(m.from); if (!c) { c = { k: 'wa', id: m.from, name: '', msgs: [], unread: 0 }; map.set(m.from, c); } if (m.name) c.name = m.name; c.msgs.push(m); if (!sn.has(m.id)) c.unread++; });
     out.forEach(o => { const c = map.get(o.to); if (c) c.msgs.push({ id: 'o' + o.t, from: o.to, body: o.body, type: 'text', t: new Date(o.t), dir: 'out', ok: o.ok, err: o.err }); });
     map.forEach(c => { c.msgs.sort((a, b) => a.t - b.t); c.last = c.msgs[c.msgs.length - 1]; c.t = c.last ? c.last.t : new Date(0); c.title = c.name || '+' + c.id; });
@@ -51,29 +51,35 @@
   const typeLbl = m => ({ text: '', image: '📷 Image', document: '📎 Document', audio: '🎤 Voice message', video: '🎬 Video', sticker: 'Sticker', location: '📍 Location', contacts: '👤 Contact', button: 'Button reply', interactive: 'Reply' }[m.type] || '');
 
   /* ---------------- e-mail (Microsoft Graph) ---------------- */
+  /* ---- period (max 30 days, keeps the load light) and extra mailboxes ---- */
+  const DAYS = [1, 3, 7, 14, 30], DK = () => LSB + '_inb_days', BK = () => LSB + '_inb_boxes_' + meK();
+  const days = () => { if (!S.days) { const d = +jget(DK(), 30); S.days = DAYS.includes(d) ? d : 30; } return S.days; };
+  const cutoff = () => Date.now() - days() * 864e5, boxes = () => jget(BK(), []), eml = x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+  const base = () => S.box ? '/users/' + encodeURIComponent(S.box) : '/me';
+  async function pagedMail(url, tok, cap) { let out = [], u = url; for (let i = 0; i < (cap || 3) && u; i++) { const j = await gget(u, tok); out = out.concat(j.value || []); u = j['@odata.nextLink'] || ''; } return out; }
   async function mailTok() {
     const app = await ms_init(), acct = ms_activeAcct(app); if (!acct) throw new Error('Sign in to Microsoft 365 first (Tools → Re-login).');
-    const req = { scopes: ['https://graph.microsoft.com/Mail.Read'] };
+    const req = { scopes: S.box ? ['https://graph.microsoft.com/Mail.Read', 'https://graph.microsoft.com/Mail.Read.Shared'] : ['https://graph.microsoft.com/Mail.Read'] };
     try { return (await app.acquireTokenSilent({ ...req, account: acct })).accessToken; } catch (e) { return (await app.acquireTokenPopup({ ...req, account: acct })).accessToken; }   // Microsoft asks once for the Mail.Read permission
   }
   async function gget(url, tok, extra) {
-    const r = await fetch(url, { headers: Object.assign({ Authorization: 'Bearer ' + tok }, extra || {}) }); if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) { } throw new Error('Microsoft Graph said HTTP ' + r.status + (t ? ': ' + t : '') + (r.status === 403 ? ' — the Mail.Read permission is missing.' : '')); } return r.json();
+    const r = await fetch(url, { headers: Object.assign({ Authorization: 'Bearer ' + tok }, extra || {}) }); if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) { } throw new Error('Microsoft Graph said HTTP ' + r.status + (t ? ': ' + t : '') + (r.status === 403 ? (S.box ? ' — you need Full Access (Read) to ' + S.box + ' in Microsoft 365, and Mail.Read.Shared must be allowed for the app.' : ' — the Mail.Read permission is missing.') : '')); } return r.json();
   }
   async function loadMail() {
-    const tok = await mailTok(), j = await gget('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=50&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,bodyPreview,isRead,webLink', tok);
-    S.mail = (j.value || []).map(m => ({ k: 'mail', id: m.id, subject: m.subject || '(no subject)', from: m.from && m.from.emailAddress ? (m.from.emailAddress.name || m.from.emailAddress.address) : '', addr: m.from && m.from.emailAddress ? m.from.emailAddress.address : '', t: new Date(m.receivedDateTime), prev: m.bodyPreview || '', read: !!m.isRead, link: m.webLink || '' }));
+    const tok = await mailTok(), f = encodeURIComponent('receivedDateTime ge ' + new Date(cutoff()).toISOString()), V = await pagedMail('https://graph.microsoft.com' + '/v1.0' + base() + '/mailFolders/inbox/messages?$top=100&$filter=' + f + '&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,bodyPreview,isRead,webLink', tok, 3);
+    S.mail = V.map(m => ({ k: 'mail', id: m.id, subject: m.subject || '(no subject)', from: m.from && m.from.emailAddress ? (m.from.emailAddress.name || m.from.emailAddress.address) : '', addr: m.from && m.from.emailAddress ? m.from.emailAddress.address : '', t: new Date(m.receivedDateTime), prev: m.bodyPreview || '', read: !!m.isRead, link: m.webLink || '' }));
     S.mailLoaded = true; S.mailErr = ''; jset(MK(), 1);
   }
   async function loadSent() {
-    const tok = await mailTok(), j = await gget('https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages?$top=50&$orderby=sentDateTime desc&$select=id,subject,toRecipients,sentDateTime,bodyPreview,webLink', tok);
-    S.sentMail = (j.value || []).map(m => { const to = (m.toRecipients || []).map(x => x.emailAddress && (x.emailAddress.name || x.emailAddress.address)).filter(Boolean).join(', '); return { k: 'ms', id: m.id, subject: m.subject || '(no subject)', from: 'To: ' + (to || '—'), addr: '', t: new Date(m.sentDateTime), prev: m.bodyPreview || '', read: true, link: m.webLink || '', sent: true }; });
+    const tok = await mailTok(), f = encodeURIComponent('sentDateTime ge ' + new Date(cutoff()).toISOString()), V = await pagedMail('https://graph.microsoft.com' + '/v1.0' + base() + '/mailFolders/sentitems/messages?$top=100&$filter=' + f + '&$orderby=sentDateTime desc&$select=id,subject,toRecipients,sentDateTime,bodyPreview,webLink', tok, 3);
+    S.sentMail = V.map(m => { const to = (m.toRecipients || []).map(x => x.emailAddress && (x.emailAddress.name || x.emailAddress.address)).filter(Boolean).join(', '); return { k: 'ms', id: m.id, subject: m.subject || '(no subject)', from: 'To: ' + (to || '—'), addr: '', t: new Date(m.sentDateTime), prev: m.bodyPreview || '', read: true, link: m.webLink || '', sent: true }; });
     S.sentLoaded = true; S.mailErr = ''; jset(MK(), 1);
   }
   /* what ORBIT sent by WhatsApp: replies from the Inbox and reports from 💬 Send via WhatsApp */
   function logOut(o) { const a = jget(OUT(), []); a.push({ to: digits(o.to), name: o.name || '', body: o.body || '', file: o.file || '', t: o.t || Date.now(), ok: o.ok !== false, err: o.err || '' }); jset(OUT(), a.slice(-400)); }
   const nameOf = n => { const m = S.wa.find(x => x.from === n && x.name); return m ? m.name : ''; };
   async function mailBody(id) {
-    if (S.body[id]) return S.body[id]; const tok = await mailTok(), j = await gget('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=body,toRecipients,ccRecipients', tok, { Prefer: 'outlook.body-content-type="html"' });
+    if (S.body[id]) return S.body[id]; const tok = await mailTok(), j = await gget('https://graph.microsoft.com/v1.0' + base() + '/messages/' + encodeURIComponent(id) + '?$select=body,toRecipients,ccRecipients', tok, { Prefer: 'outlook.body-content-type="html"' });
     const names = a => (a || []).map(x => x.emailAddress && (x.emailAddress.name || x.emailAddress.address)).filter(Boolean).join(', ');
     return (S.body[id] = { html: j.body && j.body.content || '', isHtml: !j.body || j.body.contentType !== 'text', to: names(j.toRecipients), cc: names(j.ccRecipients) });
   }
@@ -85,7 +91,7 @@
     if (S.tab !== 'wa' && (jget(MK(), 0) || S.mailLoaded || S.tab === 'mail')) { try { if (S.mode === 'sent') await loadSent(); else await loadMail(); } catch (e) { S.mailErr = e.message || String(e); } }
     S.loading = false; S.t = Date.now(); badge(); if (Q('#view-inb.active') || !quiet) paint();
   }
-  function unreadN() { const sn = seen(); return convs().reduce((a, c) => a + c.unread, 0) + S.mail.filter(m => !m.read && !sn.has('m' + m.id)).length; }
+  function unreadN() { const sn = seen(); return convs().reduce((a, c) => a + c.unread, 0) + (S.box ? 0 : S.mail.filter(m => !m.read && !sn.has('m' + m.id)).length); }
   function badge() { const b = Q('#inbBadge'); if (!b) return; const n = unreadN(); b.textContent = n > 99 ? '99+' : n; b.style.display = n ? '' : 'none'; }
 
   /* ---------------- screen ---------------- */
@@ -140,7 +146,7 @@
     const tabs = [['all', '📥 All'], ['wa', '💬 WhatsApp'], ['mail', '✉ E-mail']].map(([k, l]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
     const err = [S.mode !== 'sent' && (S.tab === 'all' || S.tab === 'wa') && S.waErr ? 'WhatsApp: ' + S.waErr + ' — open 📘 Receiving setup if the WA_Inbox list does not exist yet.' : '', S.tab !== 'wa' && S.mailErr ? 'E-mail: ' + S.mailErr : ''].filter(Boolean);
     const mailHint = S.tab !== 'wa' && !(S.mode === 'sent' ? S.sentLoaded : S.mailLoaded) && !S.mailErr ? '<div class="ib-hint">✉ Press <b>Load my e-mails</b> — Microsoft asks once for permission to read your mailbox.</div>' : '';
-    const hd = `<div class="ib-tabs"><button type="button" class="success small" data-a="new">✉ New e-mail</button>${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !(S.mode === 'sent' ? S.sentLoaded : S.mailLoaded) ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}${S.mode === 'sent' ? '' : '<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button>'}<button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
+    const hd = `<div class="ib-tabs"><button type="button" class="success small" data-a="new">✉ New e-mail</button>${tabs}<input type="search" id="ibQ" placeholder="Search…" value="${esc(S.q)}"><button type="button" class="secondary small" data-a="refresh">🔄 Refresh</button>${S.tab !== 'wa' && !(S.mode === 'sent' ? S.sentLoaded : S.mailLoaded) ? '<button type="button" class="success small" data-a="loadmail">✉ Load my e-mails</button>' : ''}${S.mode === 'sent' ? '' : '<button type="button" class="secondary small" data-a="markall">✔ Mark all read</button>'}<label class="ib-s" title="Only the last N days are loaded (maximum 30) so the system stays fast">📅 <select data-days>${DAYS.map(d => `<option value="${d}"${d === days() ? ' selected' : ''}>${d === 1 ? 'Last 24 h' : 'Last ' + d + ' days'}${d === 30 ? ' (max)' : ''}</option>`).join('')}</select></label><label class="ib-s">📬 <select data-box><option value="">My mailbox</option>${boxes().map(b => `<option value="${esc(b)}"${b === S.box ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label><button type="button" class="secondary small" data-a="boxes" title="Add another e-mail ID (shared mailbox or another account you have access to)">➕ Mailboxes</button><button type="button" class="secondary small" data-a="setup">📘 Receiving setup</button>${typeof isAdmin === 'function' && isAdmin() ? `<label class="ib-s"><input type="checkbox" data-a="all"${S.all ? ' checked' : ''}> all numbers</label>` : ''}</div>${err.map(e => `<div class="ib-warn">${esc(e)}</div>`).join('')}${mailHint}`;
     const right = await paneHtml(); if (ps !== _pn) return;
     const keepQ = document.activeElement && document.activeElement.id === 'ibQ', tx = Q('#ibTx') ? Q('#ibTx').value : '', pb = S.pop && Q('#ibPopBody');
     if (pb) { pb.innerHTML = right; const h = pb.querySelector('.ib-ph b'); const t = Q('#ibPopT'); if (t && h) t.textContent = (S.pop.k === 'wa' ? '💬 ' : S.pop.k === 'wo' ? '📤 ' : '✉ ') + h.textContent; }
@@ -157,9 +163,10 @@
     try { await ORBWA.sendText(r, to, t); logOut(rec); tx.value = ''; try { addActivity('whatsapp', 'WhatsApp reply → +' + to); } catch (e) { } await paint(); st('✔ Accepted by WhatsApp — sent from +' + digits(r.num)); }
     catch (e) { st('✘ ' + esc(e.message) + (windowOpen(to) === false ? ' — the 24 h window is closed; ask them to write to the number first, or send your approved template.' : ''), true); }
   }
+  async function sharedSendTok() { const app = await ms_init(), acct = ms_activeAcct(app), req = { scopes: ['https://graph.microsoft.com/Mail.Send', 'https://graph.microsoft.com/Mail.Send.Shared'] }; try { return (await app.acquireTokenSilent({ ...req, account: acct })).accessToken; } catch (e) { return (await app.acquireTokenPopup({ ...req, account: acct })).accessToken; } }
   async function mailSend() {
     const tx = Q('#ibTx'), t = tx && tx.value.trim(); if (!t || !S.sel) return; st('⏳ Sending…');
-    try { const tok = await mailSend_graphToken(), r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(S.sel.id) + '/reply', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ comment: t }) });
+    try { const tok = S.box ? await sharedSendTok() : await mailSend_graphToken(), r = await fetch('https://graph.microsoft.com/v1.0' + base() + '/messages/' + encodeURIComponent(S.sel.id) + '/reply', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ comment: t }) });
       if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { } throw new Error('HTTP ' + r.status + (m ? ': ' + m : '')); } tx.value = ''; st('✔ Reply sent'); }
     catch (e) { st('✘ ' + esc(e.message), true); }
   }
@@ -200,6 +207,26 @@
     m.addEventListener('click', e => { if (e.target.closest('[data-n="x"],#ibNewClose')) return shut(); if (e.target.closest('[data-n="send"]')) send(); });
     m.addEventListener('change', e => { if (e.target.id === 'inFl') { const f = [...e.target.files], t = f.reduce((a, x) => a + x.size, 0); q('#inFiles').innerHTML = f.length ? f.map(x => '📎 ' + esc(x.name) + ' (' + Math.max(1, Math.round(x.size / 1024)) + ' KB)').join(' · ') + (t > MAXATT ? ' <span style="color:#dc2626">— over 3 MB</span>' : '') : ''; } });
     m.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } if (e.key === 'Escape' && !dirty()) m.remove(); }); q(pre.to ? '#inSb' : '#inTo').focus();
+  }
+  /* ---------------- ➕ Mailboxes: add / remove other e-mail IDs (shared mailboxes or accounts you have access to) ---------------- */
+  function boxDialog() {
+    const old = Q('#ibBoxes'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'ibBoxes'; m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2147483450;display:flex;align-items:center;justify-content:center;padding:20px';
+    const draw = () => { const L = boxes(); m.querySelector('#bxL').innerHTML = L.length ? L.map(b => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border,#e2e8f0)"><span style="flex:1">📬 <b>${esc(b)}</b></span><button type="button" class="secondary small" data-bx="open" data-v="${esc(b)}">Open</button><button type="button" class="ghost small" data-bx="del" data-v="${esc(b)}">🗑 Remove</button></div>`).join('') : '<div class="text-sm" style="opacity:.7">No extra mailbox yet.</div>'; };
+    m.innerHTML = `<div class="card" style="max-width:560px;width:100%;margin:0"><div class="card-header"><div class="card-title">📬 Mailboxes</div><button type="button" class="ghost small" data-bx="x">✖ Close</button></div>
+      <div style="padding:6px 4px 10px;font-size:13px">Add another e-mail ID to read here, next to your own mailbox — for example a shared mailbox (<i>logistics@company.com</i>) or a colleague's mailbox you have access to.
+      <div style="display:flex;gap:8px;margin:10px 0"><input type="email" id="bxIn" placeholder="name@company.com" style="flex:1"><button type="button" class="success small" data-bx="add">➕ Add</button></div><div id="bxMsg" class="text-sm" style="min-height:18px"></div><div id="bxL"></div>
+      <div class="text-sm" style="margin-top:10px;opacity:.75">Microsoft 365 only shows a mailbox you have been given access to (Full Access → Read). Microsoft will ask once for the “shared mailbox” permission. Only the last ${days()} days are loaded.</div></div></div>`;
+    document.body.appendChild(m); draw(); const msg = (t, bad) => { const e = m.querySelector('#bxMsg'); e.textContent = t; e.style.color = bad ? '#dc2626' : '#16a34a'; };
+    m.addEventListener('click', async e => { const b = e.target.closest('[data-bx]'); if (!b) { if (e.target === m) m.remove(); return; } const a = b.dataset.bx, v = b.dataset.v;
+      if (a === 'x') return m.remove();
+      if (a === 'add') { const x = (m.querySelector('#bxIn').value || '').trim().toLowerCase(); if (!eml(x)) return msg('Type a valid e-mail address.', true); const L = boxes(); if (L.includes(x)) return msg('Already in the list.', true); L.push(x); jset(BK(), L); m.querySelector('#bxIn').value = ''; msg('✔ Added — pick it in the 📬 list or press Open.'); draw(); return paint(); }
+      if (a === 'del') { jset(BK(), boxes().filter(z => z !== v)); if (S.box === v) { switchBox(''); } draw(); return paint(); }
+      if (a === 'open') { m.remove(); return switchBox(v); } });
+    m.querySelector('#bxIn').addEventListener('keydown', e => { if (e.key === 'Enter') m.querySelector('[data-bx=add]').click(); });
+  }
+  async function switchBox(b) {
+    S.box = b || ''; S.mail = []; S.sentMail = []; S.mailLoaded = false; S.sentLoaded = false; S.sel = null; S.body = {}; S.mailErr = ''; if (S.pop) closePop();
+    if (S.tab === 'wa') S.tab = 'mail'; S.loading = false; badge(); await refresh();
   }
   function setup() {
     const old = Q('#ibSetup'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'ibSetup'; m.dataset.modal = '1'; m.dataset.nohc = '1'; m.dataset.noct = '1'; m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -253,6 +280,7 @@
     const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; S.sel = null; if (S.pop) closePop(); if (S.tab !== 'wa' && !(S.mode === 'sent' ? S.sentLoaded : S.mailLoaded) && jget(MK(), 0)) { await refresh(); return; } return paint(); }
     const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
     if (k === 'popfocus') { const p = Q('#ibPop'); if (p) p.style.zIndex = '2147483449'; return; }
+    if (k === 'boxes') return boxDialog();
     if (k === 'new') return compose(); if (k === 'refresh') return refresh(); if (k === 'setup') return setup(); if (k === 'wsend') return waSend(); if (k === 'msend') return mailSend();
     if (k === 'reg') return window.ORBWA && ORBWA.register();
     if (k === 'markall') { markSeen(S.wa.map(m => m.id).concat(S.mail.map(m => 'm' + m.id))); badge(); return paint(); }
@@ -266,7 +294,9 @@
       const mv = ev => { S.w = Math.max(220, Math.min(r.width - 340, ev.clientX - r.left)); v.style.setProperty('--ibw', S.w + 'px'); };
       const up = () => { sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up); sp.classList.remove('on'); try { localStorage.setItem(WK, String(Math.round(S.w))); } catch (x) { } }; sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up); });
     try { const w = localStorage.getItem(WK); if (w) v.style.setProperty('--ibw', Math.max(220, +w || 360) + 'px'); } catch (x) { }
-    v.addEventListener('change', e => { if (e.target.dataset.a === 'all') { S.all = e.target.checked; badge(); paint(); } });
+    v.addEventListener('change', e => { if (e.target.dataset.a === 'all') { S.all = e.target.checked; badge(); paint(); }
+      if (e.target.matches && e.target.matches('[data-days]')) { const d = Math.min(30, +e.target.value || 30); S.days = DAYS.includes(d) ? d : 30; jset(DK(), S.days); S.mailLoaded = false; S.sentLoaded = false; S.mail = []; S.sentMail = []; S.sel = null; refresh(); }
+      if (e.target.matches && e.target.matches('[data-box]')) switchBox(e.target.value); });
     v.addEventListener('input', e => { if (e.target.id === 'ibQ') { S.q = e.target.value; clearTimeout(S._q); S._q = setTimeout(paint, 250); } });
     v.addEventListener('keydown', onKey);
     paint(); refresh();
