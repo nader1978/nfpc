@@ -114,7 +114,10 @@
     if (!raw) { const sel = locSel(name); if (sel) { const f = locFld(name); L = L.filter(r => locIn(r, f, sel)); } } return L; }
   /* the OT of one attendance row, limited to the maximum per person set in Setup: working day = "Max OT h / person", week-off / public holiday = "Hours / person (week-off)". The part above the limit is not counted (c.ex) but is kept for the observations. */
   const capOn = () => CFG.capOn !== false, _cm = new WeakMap();
-  function a2c(r) { const c = a2Calc(r); if (!capOn()) return c; const wc = +CFG.wdCap > 0 ? +CFG.wdCap : 3, ec = +CFG.weCap > 0 ? +CFG.weCap : 8, key = wc + '|' + ec + '|' + (typeof a2 !== 'undefined' ? a2.ver : 0), m = _cm.get(r); if (m && m.k === key && m.src === c) return m.o;
+  /* public holidays: the dates defined here AND the ones of the Management report (a2.cfg.holidays) — on a holiday all the hours worked are OT (as set under "Public holiday" in the Management report: all hours, or the hours above a normal day) */
+  const phSet = () => { const L = new Set(Array.isArray(CFG.ph) ? CFG.ph : []); try { (a2.cfg.holidays || []).forEach(h => h && h.date && L.add(h.date)); } catch (e) { } return L; };
+  const phAs = (r, c) => { if (!c || c.type === 'Public holiday' || !(c.h > 0) || !c.elig || !phSet().has(r.date)) return c; const po = a2Rnd(a2.cfg.phMode === 'all' ? c.h : Math.max(0, c.h - c.nrm)); return Object.assign({}, c, { type: 'Public holiday', not: 0, wo: 0, po, ot: po, nh: Math.max(0, Math.round((c.h - po) * 100) / 100) }); };
+  function a2c(r) { const c0 = a2Calc(r), c = (CFG.ph && CFG.ph.length) ? phAs(r, c0) : c0; if (!capOn()) return c; const wc = +CFG.wdCap > 0 ? +CFG.wdCap : 3, ec = +CFG.weCap > 0 ? +CFG.weCap : 8, key = wc + '|' + ec + '|' + (typeof a2 !== 'undefined' ? a2.ver : 0) + '|' + (CFG.ph || []).join(','), m = _cm.get(r); if (m && m.k === key && m.src === c) return m.o;
     const lim = c.type === 'Normal' || !c.type ? wc : ec, ot = Math.min(c.ot, lim), ex = Math.round((c.ot - ot) * 100) / 100; const o = ex > 0 ? Object.assign({}, c, { ot, ex, ot0: c.ot, lim }) : Object.assign({}, c, { ex: 0, ot0: c.ot, lim }); _cm.set(r, { k: key, src: c, o }); return o; }
   function weekendDows(name, ym) { if (CFG.we && CFG.we.length) return CFG.we; const last = dstr(ym, dim(ym)), from = new Date(Date.parse(last + 'T12:00:00Z') - 56 * 864e5).toISOString().slice(0, 10), R = rowsOf(name, from, last, true), c = Array(7).fill(0), t = Array(7).fill(0);
     R.forEach(r => { let k = ''; try { k = a2c(r).type; } catch (e) { return; } const d = dow(r.date); if (r.st === 'Present' || r.st === 'One punch') { t[d]++; if (k === 'Week-off') c[d]++; } });
@@ -129,7 +132,7 @@
     rows.forEach(r => { let c; try { c = a2c(r); } catch (e) { return; } let o = byD.get(r.date); if (!o) byD.set(r.date, o = { nh: 0, ot: 0, h: 0, n: 0, p: 0 }); o.nh += c.nh; o.ot += c.ot; o.h += c.h; if (c.h > 0) { o.n++; if (c.ot > 0) o.p++; } });
     const dates = [...byD.keys()].sort(), lastD = dates.length ? dates[dates.length - 1] : ''; R.lastD = lastD; R.hasData = !!lastD;
     const lastDay = lastD ? +lastD.slice(8) : 0; R.elapsed = lastDay; R.left = days - lastDay;
-    const PH = Array.isArray(CFG.ph) ? CFG.ph : [], isPh = d => PH.includes(dstr(ym, d)), isWe = d => we.includes(dow(dstr(ym, d))) || isPh(d);   /* a public holiday is planned like a week-off day */
+    const PH = [...phSet()], isPh = d => PH.includes(dstr(ym, d)), isWe = d => we.includes(dow(dstr(ym, d))) || isPh(d);   /* a public holiday is planned like a week-off day */
     R.ph = PH.filter(x => x.slice(0, 7) === ym).sort(); let nWd = 0, nWe = 0; for (let d = 1; d <= days; d++) isWe(d) ? nWe++ : nWd++;
     let remWd = 0, remWe = 0; for (let d = lastDay + 1; d <= days; d++) isWe(d) ? remWe++ : remWd++; R.nWd = nWd; R.nWe = nWe; R.remWd = remWd; R.remWe = remWe;
     /* history: how much of the OT falls on week-off days */
