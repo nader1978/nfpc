@@ -7,6 +7,7 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+  { b: 891, v: 'ot-public-holidays', area: 'OT Observations', ic: '🎌', t: 'Public holidays in the OT plan', d: 'Setup (admin) → Public holidays: add the dates (for example 01 and 02 Dec). They are planned like week-off days for every warehouse.', pts: ['Not counted as working days for the normal hours; OT is planned with the week-off share', 'Shown as PH in Day by day and listed in the Calendar line', 'Saved for everybody with the other targets'] },
   { b: 890, v: 'tools-layout-reset', area: 'Top bar', ic: '☰', t: 'Layout and Reset columns moved into the Tools list', d: 'The top bar is shorter: ✥ Layout and ↔ Reset columns are now inside ☰ Tools.', pts: [] },
   { b: 889, v: 'rack-setup-popup', area: 'Warehouses Overview (3D)', ic: '🛠', t: 'Rack Setup opens as a pop-up window', d: 'The 🛠 Rack Setup button in Warehouses Overview (3D) now opens the Rack setup editor as a window over the page, instead of leaving it.', pts: [] },
   { b: 888, v: 'inbox-arrange', area: 'Inbox', ic: '↕', t: 'Admin can arrange the Inbox toolbar', d: 'Admin: ⚙ Actions → ↕ Arrange toolbar — move items up / down, hide the ones you do not need, or restore the default layout.', pts: ['Order and show / hide for every toolbar item', 'Saved in this browser'] },
