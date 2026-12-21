@@ -147,7 +147,7 @@
   const dl = files => files.forEach(f => { const a = document.createElement('a'); a.href = 'data:' + f.contentType + ';base64,' + f.dataB64; a.download = f.fileName; document.body.appendChild(a); a.click(); a.remove(); });
 
   /* ---------- 3D after the effect ---------- */
-  function show3d() { const r = IAR.cur; if (!r || !window.WMVX || !WMVX.mover3d) return say('The 3D module is not loaded.', 1); const F = filled(r).map(L => ({ L, x: info(L) })).filter(z => z.x.ok); if (!F.length) return say('Complete at least one valid row first.', 1);
+  function show3d(r0) { const r = r0 || IAR.cur; if (!r || !window.WMVX || !WMVX.mover3d) return say('The 3D module is not loaded.', 1); const F = filled(r).map(L => ({ L, x: info(L) })).filter(z => z.x.ok); if (!F.length) return say('Complete at least one valid row first.', 1);
     const first = F[0].x.lc, sgn = z => z.L.dir === '-' ? -1 : 1; let sel = null;
     WMVX.mover3d({ title: '🧊 ' + r.id + ' — the warehouse after the adjustment', hint: 'green = stock added · orange = stock removed · click a position for its balance',
       items: () => F.map(z => ({ lc: z.x.lc, pos: Math.round(num(z.L.pos)), d: sgn(z) * z.x.vol, q: sgn(z) * qp(z.L), sku: z.L.sku, batch: z.L.batch })), where: () => F.map(z => z.x.lc), hl: () => F.map(z => z.x.lc), sel: () => sel,
@@ -206,7 +206,9 @@
     if (!hist() && window.WMVX && WMVX.load) Promise.resolve(WMVX.load(false)).then(() => draw()).catch(() => { }); draw(); if (!IAR.reqs && !IAR.loading) loadReqs(); };
   /* used by the consolidated Approvals dashboard (js/117) */
   IAR.ensure = async function (force) { if (force || !IAR.reqs) { if (IAR.loading) { for (let i = 0; i < 100 && IAR.loading; i++) await new Promise(r => setTimeout(r, 150)); } else await loadReqs(); } return (IAR.reqs || []).filter(r => isA() || String(r.by).toLowerCase() === me().toLowerCase()); };
-  IAR.net = net; IAR.ST = ST;
+  IAR.net = net; IAR.ST = ST; IAR.info = info; IAR.hist = hist;
+  /* the 3D 'after the effect' for any list of lines (Stock Count → Apply adjustment preview): [{sku,batch,exp,rack,pos,dir:'+'|'-',qty}] */
+  IAR.preview3d = function (lines, title) { const r = { id: title || 'Adjustment preview', status: 'draft', date: ymd(new Date()), by: me(), reason: '', lines: lines.map(l => Object.assign(blank(), l)), log: [] }; return show3d(r); };
   /* ---------- import from an Excel / CSV / PDF table ---------- */
   const HDR = [['sku', /^(sku|skucode|itemcode|item|itemno|material|code)$/], ['desc', /desc/], ['batch', /batch/], ['pos', /^(pos|position|pltpos|pltposition|palletpos|palletposition|pallet)$/], ['rack', /^(rack|rackcode|location|locationcode|storagelocation|rackposition|rack\/position|rackpos)$/],
     ['qty', /adjust|^(qty|quantity|qtypcs|qtyadjust)$/], ['dir', /^(type|direction|dir|action|sign|plusminus)/], ['uom', /^uom/], ['exp', /^exp/], ['reason', /^reason/], ['note', /^(note|notes|remark|remarks)$/]];
