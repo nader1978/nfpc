@@ -695,5 +695,12 @@
       for (const id of ids) { prog('Updating ' + (ok + 1) + ' of ' + ids.length + '…'); await updateItem(L.siteId, L.listId, id, F, token); ok++; } try { addActivity('edit', 'Ledger rows ' + ids.join(',') + ' given PLT_Position ' + pos + ' — ' + reason); } catch (e) { } return { ok }; } catch (e) { return { ok, err: e.message }; } }
   window.STCPOST = { post: ledgerPost, setPos }; window.STCPDF = mkPdf; window.STCLAT = lat;
   document.addEventListener('orbit-ledger-changed', () => { if (S.tab === 'cap') { CP.rows = null; capLoad(true); } });
-  mount(); window.STC = { S, load, render, compare, itemHist, itemCode, itemCard };
+  /* the compare rows of ANY source / day without touching what is on screen (used by Inventory Adj Request → import from the count / rack check) */
+  async function snap(src, date) {
+    if (!S.loaded) { await load(false); } if (!S.loaded || !S.raw) throw new Error(S.err || 'the stock count is not loaded');
+    const k = { src: S.src, cnt: S.cnt, date: S.f.date, rows: S.rows, racks: S.racks, lm: S.lm, unc: S.uncounted, scoped: S.scoped };
+    try { S.src = src; S.cnt = S.raw.map(parse).filter(Boolean); const ds = dates(); const d = date && ds.includes(date) ? date : (ds[0] || ''); S.f.date = d; compare(); return { dates: ds, date: d, rows: S.rows.slice() }; }
+    finally { S.src = k.src; S.cnt = S.raw.map(parse).filter(Boolean); S.f.date = k.date; compare(); }
+  }
+  mount(); window.STC = { S, load, render, compare, snap, itemHist, itemCode, itemCard };
 })();
