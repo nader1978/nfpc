@@ -534,6 +534,11 @@
     v.addEventListener('input', e => { const k = e.target.dataset.apf; if (k === 'rem') AP.rem = e.target.value; else if (k === 'q') { AP.f.q = e.target.value.trim(); clearTimeout(AP.tm); AP.tm = setTimeout(() => { apRender(); const i = Q('#view-otapp [data-apf=q]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 350); } });
     apCss(); apRender();
   }
+  /* used by the consolidated Approvals dashboard (js/117) */
+  window.ORBOTAPR = {
+    async rows(force) { if (!S.loaded || force) await load(!!force); for (let i = 0; i < 200 && S.loading; i++) await new Promise(r => setTimeout(r, 150)); return S.loaded ? apAll() : []; },
+    open(id) { apInit(); AP.sel = +id; AP.keep = +id; AP.f.st = 'all'; AP.dlg = ''; AP.err = ''; AP.rem = ''; AP.instr = ''; apRender(); }
+  };
   const navA = Q('.nav-item[data-view="otapp"]'); if (navA) navA.addEventListener('click', () => { apInit(); apRender(); setTimeout(() => load(false), 50); });
 
 

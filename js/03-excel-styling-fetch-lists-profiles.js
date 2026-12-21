@@ -394,6 +394,7 @@ const VIEW_META = {
   mdata: { title: 'Master Data', sub: 'Add or edit inventory items, UoM, users, forklifts, RMPM items, trucks, trailers and employees' },
   otreq: { title: 'OT Request', sub: 'Submit the overtime you need for approval — staff, hours and volume' },
   otrep: { title: 'OT Replacement', sub: 'Days off given back for overtime — hours are deducted from each staff balance' },
+  aprhub: { title: 'Approvals', sub: 'Every request waiting for a decision — OT requests and inventory adjustments — in one dashboard' },
   otapp: { title: 'OT Approvals', sub: 'Review the overtime requests of the locations — approve or reject with remarks' },
   otr: { title: 'OT Approved vs Recovered', sub: 'Approved OT hours vs the hours given back as days off — by location, in-charge and staff' },
   fla: { title: 'Forklift Activity', sub: 'Start / end activities of the forklift operators — by unit, by operator, units × dates and idle units' },

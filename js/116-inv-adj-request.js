@@ -204,5 +204,9 @@
 
   IAR.mount = function (host) { IAR.host = host; if (!host._iar) { host._iar = 1; host.addEventListener('click', onClick); host.addEventListener('change', onChange); host.addEventListener('input', onInput); }
     if (!hist() && window.WMVX && WMVX.load) Promise.resolve(WMVX.load(false)).then(() => draw()).catch(() => { }); draw(); if (!IAR.reqs && !IAR.loading) loadReqs(); };
+  /* used by the consolidated Approvals dashboard (js/117) */
+  IAR.ensure = async function (force) { if (force || !IAR.reqs) { if (IAR.loading) { for (let i = 0; i < 100 && IAR.loading; i++) await new Promise(r => setTimeout(r, 150)); } else await loadReqs(); } return (IAR.reqs || []).filter(r => isA() || String(r.by).toLowerCase() === me().toLowerCase()); };
+  IAR.net = net; IAR.ST = ST;
+  IAR.openReq = function (id) { const r = (IAR.reqs || []).find(x => x.id === id); if (!r) return false; IAR.imp.open = false; IAR.cur = r; IAR.view = 'edit'; IAR.msg = ''; draw(); return true; };
   document.addEventListener('orbit-ledger-changed', () => { if (IAR.host && document.body.contains(IAR.host) && IAR.view === 'edit') draw(); });
 })();
