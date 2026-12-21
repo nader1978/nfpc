@@ -33,7 +33,7 @@
 <div id="bootLoad" class="bt-st" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;background:#0e1626;color:#fff;font-family:system-ui,Segoe UI,sans-serif"></div>
 <script>
 /* boot progress: counts the app files as they arrive, draws the theme chosen by the administrator (default T · Liquid circle), closes when everything is loaded */
-(function(){var N=151,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
+(function(){var N=152,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
 try{if(B)B.mount(el,null,true);else el.innerHTML='<div style="margin:auto;text-align:center"><b style="font-size:28px;letter-spacing:.2em">ORBIT</b><div id="bootHint"></div></div>'}catch(e){}
 hn=el.querySelector('#bootHint');
 function paint(){if(fin)return;var s=(Date.now()-t0)/1000;P=Math.min(96,Math.round(done/N*100));el.setAttribute('aria-valuenow',P);try{if(B)B.upd(el,P,Math.min(done,N),N)}catch(e){}
@@ -265,7 +265,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
         <div class="card" id="wmvCard">
           <div class="card-header"><div class="card-title">🏭 WHs Movements (FEFO) <span class="text-sm" style="font-weight:400;">— inbound &amp; outbound by pallets or bulk · FEFO batch allocation · saved to <b>SKUs_Movements_Batch_tbl</b></span></div>
             <div class="btn-row"><button class="secondary small" type="button" data-a="reload" title="Re-read balances from SharePoint">🔄 Reload</button><button class="secondary small" data-acm="1" type="button" title="All actions of this screen" aria-haspopup="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="vertical-align:-3px"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Actions</button><span class="tm-hid" style="display:none"><button type="button" data-wm="print" data-a="print" title="Print">🖨 Print</button><button type="button" data-wm="excel" data-a="excel" title="Excel">📊 Excel</button><button type="button" data-wm="mail" data-a="mail" title="Email">✉ Email</button><button type="button" data-wm="reload" data-a="reload" title="Reload balances">🔄 Reload balances</button><button type="button" data-wm="dest" data-a="dest" title="List and mapping">🔌 List &amp; mapping</button></span></div></div>
-          <div class="pl-tabs" id="wmvTabs" style="margin:6px 0 10px"><button type="button" data-t="entry" class="on">✍ Movement entry</button><button type="button" data-t="drafts">📝 Drafts</button><button type="button" data-t="demand">📋 Demand &amp; pick list</button><button type="button" data-t="stock">📦 Stock by batch (FEFO order)</button><button type="button" data-t="recent">🕘 Recent movements</button><button type="button" data-t="mobile">📱 Picking &amp; receiving (mobile)</button><button type="button" data-t="transit">🚚 Pick transit (to confirm)</button><button type="button" data-t="reloc">🔁 Relocate pallets</button><button type="button" data-t="miss">📍 Missing location</button></div>
+          <div class="pl-tabs" id="wmvTabs" style="margin:6px 0 10px"><button type="button" data-t="entry" class="on">✍ Movement entry</button><button type="button" data-t="drafts">📝 Drafts</button><button type="button" data-t="demand">📋 Demand &amp; pick list</button><button type="button" data-t="stock">📦 Stock by batch (FEFO order)</button><button type="button" data-t="recent">🕘 Recent movements</button><button type="button" data-t="mobile">📱 Picking &amp; receiving (mobile)</button><button type="button" data-t="transit">🚚 Pick transit (to confirm)</button><button type="button" data-t="reloc">🔁 Relocate pallets</button><button type="button" data-t="iar">📝 Inventory Adj Request</button><button type="button" data-t="miss">📍 Missing location</button></div>
           <div id="wmvEntryOnly"><div id="wmvTop" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin:6px 0 10px">
             <div class="form-group" style="margin:0"><label>Movement</label><div class="wm-seg"><button type="button" data-type="in" class="on">📥 Inbound (receive)</button><button type="button" data-type="out" class="out">📤 Outbound (release)</button></div></div>
             <div class="form-group" style="margin:0"><label>Quantity entered as</label><div class="wm-seg"><button type="button" data-mode="pallet" class="on">🟫 Pallets</button><button type="button" data-mode="bulk">📦 Bulk units</button></div></div>
@@ -3103,7 +3103,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 
 <script src="js/00-users-data.js?v=375"></script>
 <script src="js/01-core-constants-helpers.js?v=885"></script>
-<script src="js/02-users-and-roles-ui.js?v=872"></script>
+<script src="js/02-users-and-roles-ui.js?v=905"></script>
 <script src="js/03-excel-styling-fetch-lists-profiles.js?v=876"></script>
 <script src="js/04-confirm-combo-csv.js?v=652"></script>
 <script src="js/05-dropdown-sources-uploader.js?v=605"></script>
@@ -3149,10 +3149,11 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/42-mod-relogin-button.js?v=872"></script>
 <script src="js/43-mod-project-progress.js?v=872"></script>
 <script src="js/44-mod-fleet-management.js?v=786"></script>
-<script src="js/45-mod-whs-movements-fefo.js?v=897"></script>
+<script src="js/45-mod-whs-movements-fefo.js?v=905"></script>
 <script src="js/45c-pick-transit.js?v=375"></script>
 <script src="js/45a-combobox.js?v=778"></script>
 <script src="js/45d-pallet-relocation.js?v=862"></script>
+<script src="js/116-inv-adj-request.js?v=905"></script>
 <script src="js/45f-receipt-import.js?v=700"></script>
 <script src="js/46-mod-rmpm-inventory.js?v=786"></script>
 <script src="js/46b-rmpm-mobile.js?v=375"></script>
@@ -3176,7 +3177,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/59e-wh-overview.js?v=889"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
 <script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=904"></script>
+<script src="js/60-update-check.js?v=905"></script>
 <script src="js/56-mod-equipment-workshop.js?v=786"></script>
 <script src="js/61-col-tools.js?v=885"></script>
 <script src="js/62-mod-rack-condition.js?v=872"></script>
@@ -3239,8 +3240,8 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/97c-gallon5.js?v=715"></script>
 <script src="js/97d-rmpm-analysis.js?v=873"></script>
 <script src="js/105-nav-looks.js?v=629"></script>
-<script src="js/106-stock-count.js?v=904"></script>
-<script src="js/98-whats-new.js?v=904"></script>
+<script src="js/106-stock-count.js?v=905"></script>
+<script src="js/98-whats-new.js?v=905"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>
 <script src="js/98h-hover-contrast.js?v=583"></script>
 <script src="js/86-upload-duplicates.js?v=375"></script>

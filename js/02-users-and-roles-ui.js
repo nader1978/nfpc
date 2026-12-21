@@ -10,7 +10,8 @@ const FEAT_LIST = [
   ['wmv_manual', '✋ WHs Movements — Manual outbound', 'Show the “Manual outbound” tab: the user records the batches that were really picked (a different batch than FEFO suggested). OFF unless ticked.', 'optin'],
   ['wmv_demand', '📋 WHs Movements — Demand & pick list', 'Show the “Demand & pick list” tab.'],
   ['wmv_transit', '🚚 WHs Movements — Pick transit (to confirm)', 'Show the “Pick transit (to confirm)” tab.'],
-  ['wmv_reloc', '🔁 WHs Movements — Relocate pallets', 'Show the “Relocate pallets” tab.']
+  ['wmv_reloc', '🔁 WHs Movements — Relocate pallets', 'Show the “Relocate pallets” tab.'],
+  ['wmv_iar', '📝 WHs Movements — Inventory Adj Request', 'Show the “Inventory Adj Request” tab: the user enters stock adjustment rows and sends them to the administrator for approval.']
 ];
 const FEAT_OPTIN = new Set(FEAT_LIST.filter(f => f[3] === 'optin').map(f => f[0]));
 const featOk = k => !currentUser || currentUser.role === 'admin' || (FEAT_OPTIN.has(k) ? !!(currentUser.features && currentUser.features[k] === true) : (!currentUser.features || currentUser.features[k] !== false));
