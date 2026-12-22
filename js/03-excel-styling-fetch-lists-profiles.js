@@ -417,7 +417,7 @@ const VIEW_META = {
   smv: { title: 'Stock Movement Entry', sub: 'Receive / release SKUs by batch → SKUs_Movements_Batch_tbl' },
   home: { title: 'Dashboard', sub: 'Your starting point — every group and page you can open' },
   uploader: { title: 'Uploader', sub: 'Push Excel/CSV data to SharePoint lists' },
-  warehouse: { title: 'Batch Allocation (FEFO)', sub: 'Warehouse order preparation with FEFO batch allocation' },
+  warehouse: { title: 'Lacnor Dispatch Planner (FEFO)', sub: 'Warehouse order preparation with FEFO batch allocation' },
   listan: { title: 'List Analytics', sub: 'Self-adapting dashboard for any list downloaded from Data Download' },
   roster: { title: 'Staff Roster', sub: 'Daily time-slot availability, weekly plan and SharePoint push' },
   mdp: { title: 'Milco Daily Planning', sub: 'DSO demand, good returns and SharePoint stock → picking lists per route' },

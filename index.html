@@ -98,7 +98,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
       <div class="nav-item" data-view="emailer" data-perm="exporter"><span class="icon">📧</span><span>Email Share</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="editor" data-perm="editor"><span class="icon">📝</span><span>Data Editor</span><span class="badge new">PRO</span></div>
       <div class="nav-section-label">Warehouse</div>
-      <div class="nav-item" data-view="warehouse" data-perm="uploader"><span class="icon">📦</span><span>Batch Allocation (FEFO)</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="warehouse" data-perm="uploader"><span class="icon">📦</span><span>Lacnor Dispatch Planner (FEFO)</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="incupload" data-perm="uploader"><span class="icon">📥</span><span>Oasis Prsim Upload</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="wmv" data-perm="uploader"><span class="icon">🏭</span><span>WHs Movements (FEFO)</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="smv" data-perm="uploader"><span class="icon">🧾</span><span>Stock Movement Entry</span><span class="badge new">NEW</span></div>
@@ -1723,7 +1723,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 
         <div class="card rk-pane" data-p="reg" style="display:none">
           <div class="card-header"><div class="card-title">📋 Rack code register <span class="text-sm" style="font-weight:400;" id="rkRCount"></span></div><div class="btn-row"><button id="rkRImp" class="ghost small" type="button">⬆ Import Excel</button><button id="rkRExp" class="ghost small" type="button">⬇ Export Excel</button><button id="rkRReset" class="ghost small" type="button">↺ Built-in “RACK Location Suggested Codes”</button><input type="file" id="rkRFile" accept=".xlsx,.xls,.csv" hidden></div></div>
-          <div class="card-desc">The suggested rack location codes and the <strong>WHs code</strong> (store number) each belongs to. <strong>Batch Allocation (FEFO)</strong> uses this register: every allocated row gets a <em>WHs_Code</em> column (also in the Excel export, filters and the SharePoint upload), and the FEFO location picker can restrict the allocation to <em>all locations of a WHs code</em>. Codes are matched ignoring spaces, dashes and leading zeros (<code>ST-R01-C 1</code> = <code>ST-R01-C01</code>).</div>
+          <div class="card-desc">The suggested rack location codes and the <strong>WHs code</strong> (store number) each belongs to. <strong>Lacnor Dispatch Planner (FEFO)</strong> uses this register: every allocated row gets a <em>WHs_Code</em> column (also in the Excel export, filters and the SharePoint upload), and the FEFO location picker can restrict the allocation to <em>all locations of a WHs code</em>. Codes are matched ignoring spaces, dashes and leading zeros (<code>ST-R01-C 1</code> = <code>ST-R01-C01</code>).</div>
           <div id="rkRMsg" class="text-sm" style="min-height:18px;"></div>
           <div class="fd-wrap" style="max-height:340px"><table class="fd-tbl"><thead><tr><th>WHs code (store no.)</th><th>Group</th><th class="n">Locations</th><th>First</th><th>Last</th><th></th></tr></thead><tbody id="rkRBody"></tbody></table></div>
           <details class="fd-set" style="margin-top:10px;"><summary>➕ Add or replace a WHs code</summary><div class="form-grid" style="grid-template-columns:200px 1fr;margin-top:8px;"><div class="form-group"><label>WHs code / store no.</label><input type="text" id="rkRNo"></div><div class="form-group"><label>Location codes <span class="hint">one per line</span></label><textarea id="rkRCodes" rows="5" style="width:100%"></textarea></div></div><div class="btn-row"><button id="rkRAdd" class="secondary small" type="button">💾 Save this WHs code</button></div></details>
@@ -3074,7 +3074,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
       <div class="view" id="view-help">
         <div class="card">
           <div class="card-header"><div class="card-title">❔ How to Use</div></div>
-          <h3 style="font-size:14px;margin:16px 0 8px;">📦 Warehouse — Batch Allocation (FEFO)</h3>
+          <h3 style="font-size:14px;margin:16px 0 8px;">📦 Warehouse — Lacnor Dispatch Planner (FEFO)</h3>
           <p style="font-size:13px;color:var(--gray-600);line-height:1.7;">
             Load the order file, optionally group it, map the fields (file ↔ batch list), then click
             <strong>🔍 Lookup Batch (FEFO)</strong> to allocate quantities against the batch list using
@@ -3113,7 +3113,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/00-users-data.js?v=375"></script>
 <script src="js/01-core-constants-helpers.js?v=885"></script>
 <script src="js/02-users-and-roles-ui.js?v=905"></script>
-<script src="js/03-excel-styling-fetch-lists-profiles.js?v=909"></script>
+<script src="js/03-excel-styling-fetch-lists-profiles.js?v=923"></script>
 <script src="js/04-confirm-combo-csv.js?v=652"></script>
 <script src="js/05-dropdown-sources-uploader.js?v=605"></script>
 <script src="js/06-warehouse-fefo-batch-allocation.js?v=739"></script>
@@ -3121,7 +3121,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/08-uom-tracker-attachments.js?v=605"></script>
 <script src="js/08b-list-images.js?v=872"></script>
 <script src="js/08b-uom-normalise.js?v=647"></script>
-<script src="js/09-row-details-expand-picking-list.js?v=908"></script>
+<script src="js/09-row-details-expand-picking-list.js?v=923"></script>
 <script src="js/10-refresh-all-good-return.js?v=688"></script>
 <script src="js/11-fefo-filter-engine.js?v=695"></script>
 <script src="js/12-uploader-main-lookup.js?v=688"></script>
@@ -3164,13 +3164,13 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/45d-pallet-relocation.js?v=862"></script>
 <script src="js/116-inv-adj-request.js?v=913"></script>
 <script src="js/117-approvals-hub.js?v=909"></script>
-<script src="js/45f-receipt-import.js?v=700"></script>
+<script src="js/45f-receipt-import.js?v=923"></script>
 <script src="js/46-mod-rmpm-inventory.js?v=786"></script>
 <script src="js/46b-rmpm-mobile.js?v=375"></script>
 <script src="js/47-foc-release-voucher.js?v=747"></script>
 <script src="js/47b-foc-stock-link.js?v=747"></script>
 <script src="js/48-list-analytics.js?v=728"></script>
-<script src="js/49-side-panel-batch-allocation-tabs.js?v=770"></script>
+<script src="js/49-side-panel-batch-allocation-tabs.js?v=923"></script>
 <script src="js/50-logistics-ready-plan.js?v=375"></script>
 <script src="js/51-location-scope.js?v=874"></script>
 <script src="js/52-title-profiles.js?v=375"></script>
@@ -3186,8 +3186,8 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/59e-rack-print-page.js?v=375"></script>
 <script src="js/59e-wh-overview.js?v=922"></script>
 <script src="js/59f-consolidated-inventory.js?v=375"></script>
-<script src="js/59c-wh3d-picks-link.js?v=375"></script>
-<script src="js/60-update-check.js?v=922"></script>
+<script src="js/59c-wh3d-picks-link.js?v=923"></script>
+<script src="js/60-update-check.js?v=923"></script>
 <script src="js/56-mod-equipment-workshop.js?v=786"></script>
 <script src="js/61-col-tools.js?v=885"></script>
 <script src="js/62-mod-rack-condition.js?v=872"></script>
@@ -3208,7 +3208,7 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/75-driver-compliance.js?v=376"></script>
 <script src="js/74-popup-front.js?v=375"></script>
 <script src="js/76-batch-code.js?v=921"></script>
-<script src="js/77-admin-console.js?v=872"></script>
+<script src="js/77-admin-console.js?v=923"></script>
 <script src="js/78-master-data.js?v=673"></script>
 <script src="js/79-mobile-suite.js?v=375"></script>
 <script src="js/79a-mobile-fleet.js?v=375"></script>
@@ -3249,11 +3249,11 @@ if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.pro
 <script src="js/109-update-control.js?v=805"></script>
 <script src="js/110-chart-options.js?v=809"></script>
 <script src="js/111-stock-count-split-fix.js?v=811"></script>
-<script src="js/112-language.js?v=886"></script>
+<script src="js/112-language.js?v=923"></script>
 <script src="js/113-whatsapp-share.js?v=877"></script>
 <script src="js/114-inbox.js?v=895"></script>
 <script src="js/115-popout.js?v=885"></script>
-<script src="js/98-whats-new.js?v=922"></script>
+<script src="js/98-whats-new.js?v=923"></script>
 <script src="js/98f-data-updates.js?v=896"></script>
 <script src="js/88c-open-trips.js?v=638"></script>
 <script src="js/98g-section-toggle.js?v=583"></script>

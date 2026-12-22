@@ -14,8 +14,8 @@
     ['sku', 'Item / SKU code', 1, [/^2nd item/, /^sku/, /item\s*code|^item$|material|product\s*code|^code$/, /item\s*(no|number)/]],
     ['dtls', 'Description', 0, [/^description$/, /^desc|item\s*name|description/]],
     ['qty', 'Quantity', 1, [/^quantity$/, /^qty|qty\s*(rcvd|received)|^units$|received/, /quantity|qty/]],
-    ['uom', 'UoM', 0, [/^trans\s*uom$/, /^uom$|unit of measure|^unit$/, /uom/]],
-    ['batch', 'Batch / lot', 0, [/^lot\s*\/\s*serial$/, /^batch|^lot(\s*(no|number|code))?$/]],
+    ['uom', 'UoM', 0, [/^trans\s*uom$/, /^uom$|^um$|unit of measure|^unit$/, /uom/]],
+    ['batch', 'Batch / lot', 0, [/^lot\s*\/\s*serial$/, /^lot\s*serial/, /^batch|^lot(\s*(no|number|code))?$/]],
     ['slot', 'Supplier lot', 0, [/supplier\s*lot|vendor\s*lot/]],
     ['prod', 'Production date', 0, [/prod|mfg|manuf|^dop/, /lot\s*effective/]],
     ['exp', 'Expiry date', 0, [/lot\s*expir|expir|best\s*before|^exp|^bb/]],
@@ -26,7 +26,10 @@
     ['trl', 'Trailer / container', 0, [/container|trailer|truck|vehicle/]],
     ['rem', 'Remarks', 0, [/remark|note|comment/]]];
   const MK = k => LS_BASE + '_rcvimp_' + k;
+  const HDRRE = FLD.reduce((a, f) => a.concat(f[3]), []).concat([/^business unit/, /quantity on hand/, /lot serial/, /^um$/, /^sec\s*um/]);
   function headerOf(A) { const txt = v => v != null && !(v instanceof Date) && typeof v !== 'number' && String(v).trim() !== '';
+    /* title lines above the table (JDE "Stock List Report": company, report no., page) are skipped: the header row is the first one where at least 3 cells look like column names */
+    for (let i = 0; i < Math.min(25, A.length); i++) { const r = A[i] || []; const n = r.filter(v => txt(v) && HDRRE.some(re => re.test(String(v).trim().toLowerCase()))).length; if (n >= 3) { const cols = []; r.forEach((v, c) => { if (!txt(v)) return; const smp = A.slice(i + 1).map(x => (x || [])[c]).map(str).filter(Boolean).slice(0, 3); cols.push({ c, name: String(v).trim(), smp }); }); return { h: i, cols }; } }
     for (let i = 0; i < Math.min(25, A.length); i++) { const r = A[i] || []; if (r.filter(txt).length >= 2 && !r.some(v => v instanceof Date)) {
       const cols = []; r.forEach((v, c) => { if (!txt(v)) return; const smp = A.slice(i + 1).map(x => (x || [])[c]).map(str).filter(Boolean).slice(0, 3); cols.push({ c, name: String(v).trim(), smp }); }); return { h: i, cols }; } }
     return null; }
@@ -87,11 +90,15 @@
       F.forEach(([k]) => { if (saved[k] && names.includes(saved[k])) { map[k] = saved[k]; used.add(saved[k]); } });
       F.forEach(([k, , , P]) => { if (map[k] != null) return; map[k] = ''; for (const re of P) { const n = names.find(x => !used.has(x) && re.test(low(x))); if (n) { map[k] = n; used.add(n); break; } } }); };
     auto();
-    const rowsOf = () => { const S = SH[si], ci = k => { const c = S.cols.find(x => x.name === map[k]); return c ? c.c : -1; }, C = {}; F.forEach(([k]) => { C[k] = ci(k); }); const out = [], skip = { noItem: 0, noQty: 0 };
+    let incGR = false; const isJde = () => { const n = SH[si].cols.map(c => c.name.toLowerCase()); return n.some(x => /^2nd item/.test(x)) && n.some(x => /^quantity on hand/.test(x)); };
+    const rowsOf = () => { const S = SH[si], ci = k => { const c = S.cols.find(x => x.name === map[k]); return c ? c.c : -1; }, C = {}; F.forEach(([k]) => { C[k] = ci(k); }); const out = [], skip = { noItem: 0, noQty: 0, gr: 0, grAll: 0 }, jde = isJde();
       if (C.sku < 0 || C.qty < 0) return { out, skip };
       S.A.slice(S.h + 1).forEach(r => { r = r || []; if (!r.some(v => v != null && String(v).trim() !== '')) return; const g = k => C[k] >= 0 ? r[C[k]] : null, sku = str(g('sku'));
         if (/^total/i.test(sku) || /^total/i.test(str(g('dtls')))) return; if (!sku) { skip.noItem++; return; } const q = num(g('qty')); if (!(q > 0)) { skip.noQty++; return; }
-        const o = { sku, qty: q }; F.forEach(([k]) => { if (k === 'sku' || k === 'qty') return; o[k] = k === 'prod' || k === 'exp' ? day(g(k)) : k === 'pal' ? num(g(k)) : str(g(k)); }); if (o.loc) o.loc = o.loc.toUpperCase(); out.push(o); });
+        const o = { sku, qty: q }; F.forEach(([k]) => { if (k === 'sku' || k === 'qty') return; o[k] = k === 'prod' || k === 'exp' ? day(g(k)) : k === 'pal' ? num(g(k)) : str(g(k)); }); if (o.loc) o.loc = o.loc.toUpperCase();
+          /* JDE stock list: the Location column holds a stock status (GOODRETURN), not a rack — it is never used as the rack; the good-return lines are left out unless ticked */
+          if (jde) { const lcol = S.cols.find(x => /^location$/i.test(x.name)), lv = lcol ? str(r[lcol.c]) : (o.loc || ''), gr = /good\s*return/i.test(lv); if (gr) { skip.grAll++; if (!incGR) { skip.gr++; return; } o.rem = o.rem || 'GOODRETURN'; } o.loc = ''; }
+          out.push(o); });
       return { out, skip }; };
     const old = Q('#rcvImpBox'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'rcvImpBox'; d.dataset.nohc = '1';
@@ -114,7 +121,7 @@
         <div style="font-size:12px;color:var(--gray-600);margin-top:8px">${esc(cfg.note || '')}</div>
       </div>
       <div class="ri-ft" style="padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:12px;align-items:center;flex-wrap:wrap;flex:none">
-        <span style="font-size:13px;flex:1">${miss.length ? '<b style="color:#dc2626">Map: ' + esc(miss.join(', ')) + '</b>' : `<b>${R.out.length}</b> line(s) · <b>${tq.toLocaleString()}</b> units${first('ref') ? ' · order ' + esc(first('ref')) : ''}${R.skip.noItem + R.skip.noQty ? ' · ' + (R.skip.noItem + R.skip.noQty) + ' row(s) without item / quantity skipped' : ''}`}</span>
+        ${isJde() ? `<label style="font-size:12px;display:flex;gap:5px;align-items:center" title="JDE Stock List: lines whose Location is GOODRETURN (good-return stock)"><input type="checkbox" data-ri="gr" ${incGR ? 'checked' : ''} style="width:auto;margin:0"> Include GOODRETURN lines (${R.skip.grAll})</label>` : ''}<span style="font-size:13px;flex:1">${miss.length ? '<b style="color:#dc2626">Map: ' + esc(miss.join(', ')) + '</b>' : `<b>${R.out.length}</b> line(s) · <b>${tq.toLocaleString()}</b> units${first('ref') ? ' · order ' + esc(first('ref')) : ''}${R.skip.noItem + R.skip.noQty ? ' · ' + (R.skip.noItem + R.skip.noQty) + ' row(s) without item / quantity skipped' : ''}${R.skip.gr ? ' · ' + R.skip.gr + ' GOODRETURN line(s) left out' : ''}`}</span>
         <label style="font-size:12px;display:flex;gap:5px;align-items:center"><input type="radio" name="rcvImpM" value="rep" checked style="width:auto;margin:0"> Replace the lines</label><label style="font-size:12px;display:flex;gap:5px;align-items:center"><input type="radio" name="rcvImpM" value="add" style="width:auto;margin:0"> Add to them</label>
         <button class="ghost" type="button" data-ri="x">Cancel</button><button class="success" type="button" data-ri="go" ${miss.length || !R.out.length ? 'disabled' : ''} style="${rel ? 'background:#b45309;border-color:#b45309;color:#fff' : ''}">⬇ Put ${R.out.length} line(s) in the ${rel ? 'release table' : 'posting table'}</button></div></div>`;
       const nb = d.querySelector('.ri-box'); if (W.w) nb.style.width = W.w; else nb.style.width = Math.min(1080, innerWidth - 24) + 'px'; if (W.h) nb.style.height = W.h;
@@ -123,7 +130,7 @@
     d.addEventListener('pointerdown', e => { const hd = e.target.closest && e.target.closest('.ri-hd'); if (!hd || e.button || e.target.closest('button') || d.classList.contains('ri-max') || d.classList.contains('ri-min')) return; const b = d.querySelector('.ri-box'), r = b.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; hd.setPointerCapture(e.pointerId);
       const mv = ev => { b.style.left = Math.max(-r.width + 80, Math.min(innerWidth - 80, ev.clientX - dx)) + 'px'; b.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy)) + 'px'; }, up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); }; hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); });
     d.addEventListener('dblclick', e => { if (e.target.closest && e.target.closest('.ri-hd') && !e.target.closest('button')) { d.classList.remove('ri-min'); d.classList.toggle('ri-max'); } });
-    d.addEventListener('change', e => { const t = e.target; if (t.dataset.rk) { map[t.dataset.rk] = t.value; saved[t.dataset.rk] = t.value; draw(); } else if (t.dataset.ri === 'sh') { si = +t.value; auto(); draw(); } });
+    d.addEventListener('change', e => { const t = e.target; if (t.dataset.rk) { map[t.dataset.rk] = t.value; saved[t.dataset.rk] = t.value; draw(); } else if (t.dataset.ri === 'sh') { si = +t.value; auto(); draw(); } else if (t.dataset.ri === 'gr') { incGR = t.checked; draw(); } });
     d.addEventListener('click', e => { const b = e.target.closest('[data-ri]'); if (!b || b.tagName === 'SELECT') return; if (b.dataset.ri === 'x') return d.remove(); if (b.dataset.ri === 'min') { d.classList.remove('ri-max'); d.classList.toggle('ri-min'); return; } if (b.dataset.ri === 'max') { d.classList.remove('ri-min'); d.classList.toggle('ri-max'); return; } if (b.dataset.ri !== 'go') return;
       try { localStorage.setItem(MK(cfg.key), JSON.stringify(map)); } catch (x) {}
       const R = rowsOf(), H = { file: file.name, ref: '', sup: '', trl: '' }; ['ref', 'sup', 'trl'].forEach(k => { H[k] = (R.out.find(r => r[k]) || {})[k] || ''; });
