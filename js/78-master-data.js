@@ -77,7 +77,10 @@
     const vis = () => { const h = hidden(); return ordered(W).filter(c => c.req || !h.has(c.name)); };
     W.vis = vis; W.say = say;
     async function load(force) {
-      say('Reading ' + listOf(e) + '…'); try { const S = await schema(e, force); W.S = S; W.cols = S.cols; const it = await fetchAllItems(S.ids.siteId, S.ids.listId, S.token, n => say('Reading ' + listOf(e) + '… ' + n)); W.items = it.map(x => ({ id: x.id, f: x.fields || {} })); draw(); }
+      say('Reading ' + listOf(e) + '…'); try { const S = await schema(e, force); W.S = S; W.cols = S.cols; const it = await fetchAllItems(S.ids.siteId, S.ids.listId, S.token, n => say('Reading ' + listOf(e) + '… ' + n)); W.items = it.map(x => ({ id: x.id, f: x.fields || {} })); draw();
+        /* opened from another screen with a file number: go straight to that employee's card (the list behind it closes with the card) */
+        if (opt.edit && !W._ed) { W._ed = 1; const want = String(opt.edit).trim(), r = W.items.find(x => empKeyOf(W, x) === want) || W.items.find(x => empKeyOf(W, x).replace(/^0+/, '') === want.replace(/^0+/, ''));
+          if (!r) say('No employee with file no. ' + want + ' in ' + listOf(e) + '.', 1); else { const before = new Set(document.querySelectorAll('.md-ov')); editor(W, r); const ed = [...document.querySelectorAll('.md-ov')].find(x => !before.has(x) && x !== ov); if (ed) { ov.style.display = 'none'; new MutationObserver((m, ob) => { if (!document.body.contains(ed)) { ob.disconnect(); try { ov.querySelector('[data-a=x]').click(); } catch (x) { ov.remove(); } } }).observe(document.body, { childList: true, subtree: true }); } } } }
       catch (x) { say('⚠ ' + x.message + ' — check the list name with ⚙ List.', 1); R('tw').innerHTML = ''; }
     }
     const numF = v => Number(String(v == null ? '' : v).replace(/,/g, '')), isBaseU = u => /^(pc|pcs|ea|each|piece|pieces|unit|units)$/i.test(String(u || '').trim());
@@ -160,7 +163,7 @@
       if (c.type === 'long') return `<textarea data-f="${n}" rows="3"${dis}>${esc(v)}</textarea>`;
       return `<input data-f="${n}" type="${c.type === 'number' ? 'number' : c.type === 'date' ? 'date' : 'text'}"${c.type === 'number' ? ' step="any"' : ''}${c.max ? ' maxlength="' + c.max + '"' : ''}${H.length ? ' list="' + lid + '" autocomplete="off"' : ''} value="${esc(v)}"${dis}>${H.length ? '<datalist id="' + lid + '">' + H.map(o => '<option value="' + esc(o) + '"></option>').join('') + '</datalist>' : ''}`; };
     const sec = (t, L) => L.length ? `<div class="md-sec"><div class="md-sh"><span>${t}</span><span>${L.length} field(s)</span></div><div class="md-sb">${L.map(c => `<div data-fn="${esc(c.name)}"${c.type === 'long' ? ' style="grid-column:1/-1"' : ''}><label>${esc(c.label)}${c.req ? ' <b style="color:#b91c1c">*</b>' : ''}</label>${inp(c)}</div>`).join('')}</div></div>` : '';
-    const main = V.filter(c => c.type !== 'long'), notes = V.filter(c => c.type === 'long'), key = rec ? (rec.f.Title || '') : '';
+    const main = V.filter(c => c.type !== 'long'), notes = V.filter(c => c.type === 'long'), key = rec ? (e.k === 'emp' ? [empKeyOf(W, rec), rec.f.Employee_Name || rec.f.Title_Name || rec.f.Name || ''].map(x => String(x || '').trim()).filter(Boolean).join(' — ') : (rec.f.Title || '')) : '';
     const empKey = () => { const c = W.cols.find(c => /file|(emp|staff).*(no|nr|id|num|code)|(_|\\s)(no|nr)$/i.test(c.name + ' ' + c.label) && c.name !== 'Title'); return String(rec && (c ? rec.f[c.name] : '') || rec && rec.f.Title || '').trim(); };
     d.innerHTML = `<div class="md-box"><div class="md-hd">${brand()}<span class="md-sep"></span><b>${isNew ? 'New' : ro ? 'View' : 'Edit'} · ${esc(e.t)}${key ? ' · ' + esc(key) : ''}</b><span class="md-sub">${esc(listOf(e))}${rec ? ' · ID ' + rec.id : ''}</span><i></i><button class="md-hb" data-a="x">Close</button></div>
       <div style="display:flex;flex:1;min-height:0"><div data-r="lp" style="flex:1;padding:14px 18px;overflow:auto">${sec('Details', main)}${sec('Notes', notes)}${(e.k === 'inv' || e.k === 'rmi') && rec && !isNew ? `<div class="md-sec"><div class="md-sh"><span>⚖ UOM details</span><span data-r="uomn"></span></div><div class="md-sb" style="display:block" data-r="uomb"></div></div>` : ''}${V.length < W.cols.length ? `<div class="md-sec"><div class="md-sh"><span>Hidden fields</span><span>${W.cols.length - V.length} hidden</span></div></div>` : ''}<div class="md-err" data-r="err"></div></div>
@@ -249,4 +252,8 @@
   }
   let ready = false; ENT.forEach(e => { try { VIEW_META['md-' + e.k] = { title: e.t, sub: e.d }; } catch (x) {} const n = Q('.nav-item[data-view="md-' + e.k + '"]'); if (n) n.addEventListener('click', () => { if (!ready) { ready = true; init(); } page(e); setTimeout(() => open(e.k), 80); }); });
   window.MD = { open, ENT };
+  /* double-click a File no. (any table with a "File no." column, e.g. OT Observations source rows) → the Employees card of that person */
+  const FN = /^file\s*(no|nr|number)\.?$/i, cellFile = t => { const td = t.closest && t.closest('td'); if (!td || td.closest('.md-ov') || t.closest('input,textarea,select,button,a')) return null; const tb = td.closest('table'); if (!tb) return null; const ix = [...td.parentNode.children].indexOf(td), th = tb.querySelector('thead tr:last-child') ? tb.querySelector('thead tr:last-child').children[ix] : null; if (!th || !FN.test(th.textContent.replace(/[▲▼↑↓]/g, '').trim())) return null; const v = td.textContent.trim(); return /^[\w-]{2,}$/.test(v) ? { td, v } : null; };
+  document.addEventListener('mouseover', e => { const c = cellFile(e.target); if (c && !c.td.title) { c.td.title = 'Double-click to open the Employees card of ' + c.v; c.td.style.cursor = 'pointer'; } });
+  document.addEventListener('dblclick', e => { const c = cellFile(e.target); if (!c) return; e.preventDefault(); try { getSelection().removeAllRanges(); } catch (x) { } open('emp', { q: c.v, edit: c.v }); });
 })();
