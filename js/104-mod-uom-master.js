@@ -113,5 +113,33 @@
       nav.addEventListener('click', () => { if (nav.classList.contains('locked')) return; document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); nav.classList.add('active'); document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); const v = Q('#view-uomm'); if (v) v.classList.add('active'); try { Q('#topbarTitle').textContent = VIEW_META.uomm.title; Q('#topbarSub').textContent = VIEW_META.uomm.sub; } catch (e) { } bind(); render(); load(); }); }
     bind(); }
   init(); hook(); mount(); setTimeout(() => load(true), 8000);
-  window.UOMMD = { S, rows, factor, check, render, load, fb: () => S.fb, get: c => idx().get(norm(c)) || null };
+  /* ---------- entry card: add a new item / update the conversion parameters of an existing one (opened from other pages, e.g. by double-click on an item code) ---------- */
+  function card(code, o) {
+    o = o || {}; code = String(code || '').trim(); if (!code) return; const old = Q('#umCard'); if (old) old.remove();
+    const ex = idx().get(norm(code)), sg = ex ? null : suggest(code, o.desc), s = ex || (sg && sg.r) || {}, cats = [...new Set(['UHT', 'Fresh', 'Water', 'Other'].concat(rows().map(r => r.cat).filter(Boolean)))];
+    const val = k => ex ? (ex[k] != null ? ex[k] : '') : '', fld = (k, t, lbl, ph, w) => `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#1f3b73;${w ? 'grid-column:span ' + w : ''}">${lbl}<input data-c="${k}" type="${t}" ${t === 'number' ? 'min="0" step="any"' : ''} value="${esc(val(k) !== '' ? val(k) : (k === 'desc' ? (o.desc || '') : k === 'size' ? (o.size || '') : ''))}" placeholder="${esc(ph || '')}" style="height:34px;border:1px solid #c5cfe0;border-radius:8px;padding:0 8px;font:inherit;font-weight:400;margin:0;width:100%"></label>`;
+    const d = document.createElement('div'); d.id = 'umCard'; d.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:14px';
+    d.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:17px;font-weight:800;color:#14274e">${ex ? '✏️ Update' : '➕ Add'} · Items UOM Master Data — <span style="color:#1f5fd6">${esc(code)}</span></div><button type="button" data-c="x" class="secondary small">✕</button></div>
+<div style="font-size:12px;color:#64748b;margin:4px 0 10px">${ex ? 'This item is in the master (' + esc(ex.src || 'Standard') + '). Change the conversion parameters and save.' : 'This item is not in the master yet.' + (sg ? ' 💡 Values suggested from ' + esc(sg.why) + ' — check them.' : '') + (o.size ? ' Size taken from the description.' : '')}</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+${fld('desc', 'text', 'Description', '', 3)}<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#1f3b73">Category<select data-c="cat" style="height:34px;border:1px solid #c5cfe0;border-radius:8px;margin:0;width:100%">${cats.map(c => `<option${(ex ? ex.cat : s.cat || 'Other') === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+${fld('size', 'text', 'Size of one piece (kg / ltr)', 'e.g. 1ltr · 180ml · 450 gm · 4 kg', 2)}<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#1f3b73">Sales UoM<select data-c="uom" style="height:34px;border:1px solid #c5cfe0;border-radius:8px;margin:0;width:100%">${UOMS.map(u => `<option${(ex ? ex.uom : s.uom || 'CT') === u ? ' selected' : ''}>${u}</option>`).join('')}</select></label>${fld('brand', 'text', 'Brand', '')}
+${fld('pcsIn', 'number', 'Pcs / inner pack', s.pcsIn != null ? s.pcsIn : '')}${fld('pcsCt', 'number', 'Pcs / carton', s.pcsCt != null ? s.pcsCt : '')}${fld('ctPlt', 'number', 'Cartons / pallet', s.ctPlt != null ? s.ctPlt : '')}${fld('pcsPlt', 'number', 'Pcs / pallet', ex && ex.pcsCt && ex.ctPlt ? ex.pcsCt * ex.ctPlt : 'auto = pcs/carton × cartons/pallet')}
+${fld('pcsUom', 'number', 'Pcs / sales UoM', 'auto')}${fld('note', 'text', 'Note', '', 3)}</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><span data-c="m" style="margin-right:auto;font-size:12px;color:#b42318;align-self:center"></span><button type="button" data-c="x" class="secondary">Cancel</button><button type="button" data-c="ok" class="primary">💾 Save</button></div></div>`;
+    document.body.appendChild(d);
+    const g = k => { const e = d.querySelector('[data-c="' + k + '"]'); return e ? e.value.trim() : ''; }, close = () => { d.remove(); document.removeEventListener('keydown', esck, true); }, esck = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esck, true);
+    d.addEventListener('click', async e => { const t = e.target.closest('[data-c]'); if (e.target === d || (t && t.dataset.c === 'x')) return close(); if (!t || t.dataset.c !== 'ok') return;
+      if (!canEdit()) return msg('You do not have permission to edit the master data.', 'warn');
+      const r = ex ? Object.assign({}, ex) : { code, size: '', brand: '', type: '', pack: '' }; r.desc = g('desc'); r.cat = g('cat') || 'Other'; r.size = g('size'); r.uom = g('uom') || 'CT'; r.brand = g('brand');
+      ['pcsIn', 'pcsCt', 'ctPlt', 'pcsPlt', 'pcsUom'].forEach(k => { const n = num(g(k)); r[k] = n; });
+      if (r.pcsPlt == null && r.pcsCt != null && r.ctPlt != null) r.pcsPlt = r.pcsCt * r.ctPlt;
+      if (r.pcsCt == null && r.pcsPlt == null && r.pcsIn == null && r.pcsUom == null && !r.size) { d.querySelector('[data-c="m"]').textContent = 'Enter the size, or the pieces per carton / pallet.'; return; }
+      r.inPlt = null; r.uomPlt = null; if (r.pcsUom == null) { const u = String(r.uom).toUpperCase(); r.pcsUom = u === 'PC' || u === 'BT' ? 1 : u === 'DZ' ? 12 : u === 'CT' ? r.pcsCt : (r.pcsIn || r.pcsCt); } if (r.pcsPlt && r.pcsUom) r.uomPlt = r.pcsPlt / r.pcsUom;
+      r.src = ex ? 'Edited' : 'Added'; r.by = who(); r.at = new Date().toISOString().slice(0, 10); r.note = g('note') || ('Filled by ' + (r.by || 'user') + ' on ' + r.at);
+      S.ov[norm(r.code)] = r; t.disabled = true; try { await commit('Saved ' + r.code); } catch (er) { } try { addActivity('uom', 'Items UOM master: saved ' + r.code); } catch (er) { } close(); if (o.done) try { o.done(r); } catch (er) { } });
+    const f = d.querySelector('[data-c="size"]'); if (f) f.focus();
+  }
+  window.UOMMD = { S, rows, factor, check, render, load, fb: () => S.fb, card, get: c => idx().get(norm(c)) || null };
 })();
