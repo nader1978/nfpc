@@ -8,10 +8,10 @@
    ============================================================ */
 (function () {
   const Q = s => document.querySelector(s), esc = s => escapeHtml(String(s == null ? '' : s));
-  const J = window.JDECALC = { file: '', meta: null, lines: [], whs: null, whsErr: '', f: { wh: '', q: '', ex: '', from: '', to: '', per: 'week', met: 'netKg' }, sel: null, tab: 'ov', busy: false, msg: '', all: [], files: [], saved: '' };
+  const J = window.JDECALC = { file: '', meta: null, lines: [], whs: null, whsErr: '', f: { wh: '', q: '', ex: '', from: '', to: '', per: 'week', met: 'netKg' }, sel: null, tab: 'ov', busy: false, msg: '', all: [], files: [], saved: '', mIdx: {} };
   const num = v => { if (typeof v === 'number') return v; const t = String(v == null ? '' : v).replace(/[, ]/g, '').replace(/^\((.*)\)$/, '-$1'); const n = parseFloat(t); return isFinite(n) ? n : 0; };
   const fmt = (n, d) => (n == null || !isFinite(n)) ? '' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d });
-  const DRE = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
+  const DRE = /^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})$/;
 
   /* ---------- CSV ---------- */
   function csv(t) {
@@ -49,19 +49,19 @@
     return null;
   }
 
-  const toIso = d => { const m = String(d || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
+  const toIso = d => { const m = String(d || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/); return m ? (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
   /* ---------- parse the journal ---------- */
   function parse(rows) {
     const col = { it: 0, ds: 3, doc: 6, dt: 7, ex: 8, q: 10, um: 12, pq: 16, pu: 18 };
-    const meta = { from: '', to: '', bps: new Set(), report: '' }; let bp = '', cur = '', desc = '', n = 0; const L = [];
+    const meta = { from: '', to: '', bps: new Set(), report: '', secs: new Map() }; let bp = '', cur = '', desc = '', n = 0; const L = [];
     const nx = (r, i) => { for (let k = i + 1; k < r.length; k++) if (String(r[k]).trim() !== '') return String(r[k]).trim(); return ''; };
     for (let ri = 0; ri < rows.length; ri++) {
       const r = rows[ri].map(x => x == null ? '' : x), t = r.map(x => String(x).trim());
       if (!t.some(Boolean)) continue;
       if (/^R\d{4,}/.test(t[0]) && !meta.report) meta.report = t[0];
       const fi = t.findIndex(x => /^from$/i.test(x)), ti = t.findIndex(x => /^to$/i.test(x)); if (fi >= 0 && !meta.from) { meta.from = nx(r, fi); meta.to = ti >= 0 ? nx(r, ti) : ''; }
-      const bi = t.findIndex(x => /^branch\s*\/?\s*plant$/i.test(x)); if (bi >= 0) { bp = nx(r, bi).replace(/^0+(?=\d)/, '') || bp; if (bp) meta.bps.add(bp); continue; }
-      if (t.some(x => /^transaction explanation/i.test(x))) { const f = re => t.findIndex(x => re.test(x)); const c = { it: f(/^item number$/i), ds: f(/^description$/i), doc: f(/^document number/i), dt: f(/^trans\.? date/i), ex: f(/^transaction explanation/i), q: f(/^transaction quantity/i), um: f(/^trans\.? um/i), pq: f(/^primary quantity/i), pu: f(/^uom$/i) }; Object.keys(c).forEach(k => { if (c[k] >= 0) col[k] = c[k]; }); continue; }
+      const bi = t.findIndex(x => /^branch\s*\/?\s*plant$/i.test(x)); if (bi >= 0) { bp = nx(r, bi).replace(/^0+(?=\d)/, '') || bp; if (bp) { meta.bps.add(bp); if (fi >= 0) { const a = toIso(nx(r, fi)), b = ti >= 0 ? toIso(nx(r, ti)) : '', o = meta.secs.get(bp) || { from: a, to: b }; if (a && (!o.from || a < o.from)) o.from = a; if (b && b > o.to) o.to = b; meta.secs.set(bp, o); } } continue; }
+      if (t.some(x => /^transaction explanation/i.test(x))) { const f = re => t.findIndex(x => re.test(x)); const c = { it: f(/^item number$/i), ds: f(/^description$/i), doc: f(/^document number/i), dt: f(/^trans\.? date/i), ex: f(/^transaction explanation/i), q: f(/^transaction quantity/i), um: f(/^trans\.? um/i), pq: f(/^primary\s+quantity/i), pu: f(/^uom$/i) }; Object.keys(c).forEach(k => { if (c[k] >= 0) col[k] = c[k]; }); continue; }
       const d = t[col.dt];
       if (DRE.test(d)) {
         if (t[col.it] && !/^item number/i.test(t[col.it])) { cur = t[col.it]; desc = t[col.ds] || desc; }
@@ -76,6 +76,8 @@
     return { meta, lines: L };
   }
 
+  /* many journal lines of the same item / day / explanation are added up (their count is kept in n) */
+  function aggregate(L) { const M = new Map(); L.forEach(l => { const ex = String(l.ex || '').replace(/\s+/g, ' ').trim().toUpperCase(), k = [l.bp, l.item, l.iso, ex, l.pu, l.pq < 0 ? '-' : '+'].join('|'); let o = M.get(k); if (!o) { o = { bp: l.bp, item: l.item, desc: l.desc, iso: l.iso, ex, pu: l.pu, pq: 0, n: 0 }; M.set(k, o); } o.pq += l.pq; o.n++; }); return [...M.values()].map(o => (o.pq = Math.round(o.pq * 1000) / 1000, o)); }
   /* ---------- warehouses (WHs_tbl · JDE_Code) ---------- */
   async function loadWhs(force) {
     if (J.whs && !force) return; J.whsErr = '';
@@ -90,23 +92,23 @@
 
   /* ---------- calculation ---------- */
   function calc() {
-    const items = new Map(); J.items = items; const rows = new Map(); J.sum = rows;
+    const items = new Map(); J.items = items; const rows = new Map(); J.sum = rows; const ic = new Map(), wc = new Map(), pc = new Map();
     J.lines.forEach(l => {
-      const m = masterRow(l.item); let sz = m ? sizeOf(m.size) : null, basis = sz ? 'master' : '';
-      if (!sz) { const d = sizeOf(l.desc); if (d) { sz = d; basis = 'description'; } }
-      const pp = pcsPer(l.pu, m), pcs = pp == null ? null : l.pq * pp;
-      const w = whOf(l.bp), key = w.key + '|' + l.exk, ik = key + '|' + l.item;
+      let c = ic.get(l.item); if (!c) { const m = masterRow(l.item); let sz = m ? sizeOf(m.size) : null, basis = sz ? 'master' : ''; if (!sz) { const d = sizeOf(l.desc); if (d) { sz = d; basis = 'description'; } } c = { m, sz, basis, txt: sz ? (sz.kg != null ? fmt(sz.kg, 4) + ' kg' : fmt(sz.l, 4) + ' L') : '' }; ic.set(l.item, c); }
+      const pk2 = l.item + '|' + l.pu; let pp = pc.get(pk2); if (pp === undefined) { pp = pcsPer(l.pu, c.m); pc.set(pk2, pp); }
+      let w = wc.get(l.bp); if (!w) { w = whOf(l.bp); wc.set(l.bp, w); }
+      const sz = c.sz, basis = c.basis, pcs = pp == null ? null : l.pq * pp, key = w.key + '|' + l.exk, ik = key + '|' + l.item, nn = l.n || 1;
       let kg = null, lt = null; if (sz && pcs != null) { if (sz.kg != null) kg = pcs * sz.kg; else lt = pcs * sz.l; }
       l.kg = kg; l.lt = lt; l.pcs = pcs; l.basis = basis; l.wh = w;
       l.inF = (!J.f.from || l.iso >= J.f.from) && (!J.f.to || l.iso <= J.f.to) && (!J.f.wh || w.key === J.f.wh) && (!J.f.ex || l.exk === J.f.ex); if (!l.inF) return;
       const add = (mp, k, init) => { let o = mp.get(k); if (!o) { o = Object.assign({ n: 0, inKg: 0, outKg: 0, inL: 0, outL: 0, inP: 0, outP: 0, bad: 0, wh: w, ex: l.exk }, init); mp.set(k, o); } return o; };
-      [add(rows, key), add(items, ik, { item: l.item, desc: l.desc, basis, size: sz ? (sz.kg != null ? fmt(sz.kg, 4) + ' kg' : fmt(sz.l, 4) + ' L') : '', um: l.pu })].forEach(o => {
-        o.n++; if (pcs != null) (pcs >= 0 ? o.inP += pcs : o.outP += -pcs);
+      [add(rows, key), add(items, ik, { item: l.item, desc: l.desc, basis, size: c.txt, um: l.pu })].forEach(o => {
+        o.n += nn; if (pcs != null) (pcs >= 0 ? o.inP += pcs : o.outP += -pcs);
         if (kg != null) (kg >= 0 ? o.inKg += kg : o.outKg += -kg); if (lt != null) (lt >= 0 ? o.inL += lt : o.outL += -lt);
-        if (kg == null && lt == null) o.bad++;
+        if (kg == null && lt == null) o.bad += nn;
       });
     });
-    J.fl = J.lines.filter(l => l.inF);
+    J.fl = J.lines.filter(l => l.inF); J.nFl = J.fl.reduce((a, l) => a + (l.n || 1), 0); J.nAll = J.lines.reduce((a, l) => a + (l.n || 1), 0);
   }
 
   /* ---------- screen ---------- */
@@ -122,11 +124,11 @@
 
   const fd = i => i ? i.slice(8) + '/' + i.slice(5, 7) + '/' + i.slice(0, 4) : '';
   const MET = [['netKg', 'Net · Kg'], ['inKg', 'In · Kg'], ['outKg', 'Out · Kg'], ['netL', 'Net · Ltr'], ['inL', 'In · Ltr'], ['outL', 'Out · Ltr'], ['pcs', 'Net · pieces'], ['n', 'Lines'], ['allKg', 'ALL · Kg (In / Out / Net)'], ['allL', 'ALL · Ltr (In / Out / Net)']];
-  const mv = (l, m) => { const k = l.kg || 0, t = l.lt || 0; return m === 'netKg' ? k : m === 'inKg' ? (k > 0 ? k : 0) : m === 'outKg' ? (k < 0 ? -k : 0) : m === 'netL' ? t : m === 'inL' ? (t > 0 ? t : 0) : m === 'outL' ? (t < 0 ? -t : 0) : m === 'pcs' ? (l.pcs || 0) : 1; };
+  const mv = (l, m) => { const k = l.kg || 0, t = l.lt || 0; return m === 'netKg' ? k : m === 'inKg' ? (k > 0 ? k : 0) : m === 'outKg' ? (k < 0 ? -k : 0) : m === 'netL' ? t : m === 'inL' ? (t > 0 ? t : 0) : m === 'outL' ? (t < 0 ? -t : 0) : m === 'pcs' ? (l.pcs || 0) : (l.n || 1); };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function pk(iso) { if (!iso) return '0000'; if (J.f.per === 'month') return iso.slice(0, 7); if (J.f.per === 'week') { const d = new Date(iso + 'T00:00:00Z'), w = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - w); return d.toISOString().slice(0, 10); } return iso; }
   function pl(k) { if (k === '0000') return '(no date)'; if (k.length === 7) return MON[+k.slice(5) - 1] + ' ' + k.slice(0, 4); const d = k.slice(8) + '/' + k.slice(5, 7); if (J.f.per === 'week') { const e = new Date(k + 'T00:00:00Z'); e.setUTCDate(e.getUTCDate() + 6); return 'Wk ' + d + ' – ' + String(e.getUTCDate()).padStart(2, '0') + '/' + String(e.getUTCMonth() + 1).padStart(2, '0'); } return d + '/' + k.slice(0, 4); }
-  function aggBy(kf) { const M = new Map(); J.fl.forEach(l => { const k = kf(l); let o = M.get(k); if (!o) { o = { n: 0, inKg: 0, outKg: 0, inL: 0, outL: 0, inP: 0, outP: 0, bad: 0 }; M.set(k, o); } o.n++; if (l.pcs != null) (l.pcs >= 0 ? o.inP += l.pcs : o.outP -= l.pcs); if (l.kg != null) (l.kg >= 0 ? o.inKg += l.kg : o.outKg -= l.kg); if (l.lt != null) (l.lt >= 0 ? o.inL += l.lt : o.outL -= l.lt); if (l.kg == null && l.lt == null) o.bad++; }); return M; }
+  function aggBy(kf) { const M = new Map(); J.fl.forEach(l => { const k = kf(l); let o = M.get(k); if (!o) { o = { n: 0, inKg: 0, outKg: 0, inL: 0, outL: 0, inP: 0, outP: 0, bad: 0 }; M.set(k, o); } o.n += l.n || 1; if (l.pcs != null) (l.pcs >= 0 ? o.inP += l.pcs : o.outP -= l.pcs); if (l.kg != null) (l.kg >= 0 ? o.inKg += l.kg : o.outKg -= l.kg); if (l.lt != null) (l.lt >= 0 ? o.inL += l.lt : o.outL -= l.lt); if (l.kg == null && l.lt == null) o.bad += l.n || 1; }); return M; }
   /* pivot: rows × columns of the metric chosen; shaded by size */
   function pivot(rf, cf, met) { const R = new Map(), C = new Map(), V = new Map(); J.fl.forEach(l => { const r = rf(l), c = cf(l), v = mv(l, met); R.set(r, 1); C.set(c, 1); const k = r + '\u0001' + c; V.set(k, (V.get(k) || 0) + v); }); return { R: [...R.keys()].sort(), C: [...C.keys()].sort(), V }; }
   /* ---------- charts (inline SVG) ---------- */
@@ -193,9 +195,9 @@
     const FI = (l, x) => window.rpUI ? rpUI.fi(l, x) : `<label>${l} ${x}</label>`, SEL = (k, opts, cur) => `<select data-jf="${k}">${opts.map(o => `<option value="${esc(o[0])}"${cur === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
     h += `<div class="rp-f">${FI('From', `<input type="date" data-jf="from" value="${esc(J.f.from)}">`)}${FI('To', `<input type="date" data-jf="to" value="${esc(J.f.to)}">`)}${FI('Warehouse', SEL('wh', [['', 'All warehouses']].concat(whList()), J.f.wh))}${FI('Transaction Explanation', SEL('ex', [['', 'All']].concat(exList().map(x => [x, x])), J.f.ex))}${FI('Period by', SEL('per', [['day', 'Day'], ['week', 'Week'], ['month', 'Month']], J.f.per))}${/^(whp|pwh|exp)$/.test(J.tab) ? FI('Show', SEL('met', MET, J.f.met)) : ''}
 <span class="rp-sp"></span>${window.rpUI ? rpUI.grp('<button class="secondary small" type="button" data-jc="m0">This month</button><button class="secondary small" type="button" data-jc="m1">Last month</button><button class="secondary small" type="button" data-jc="rng">All stored</button>') : ''}</div>
-<div class="otr-hint">${fmt(J.fl.length, 0)} of ${fmt(J.lines.length, 0)} stored lines in the selection · stored period ${esc(m.from)} – ${esc(m.to)}</div>`;
+<div class="otr-hint">${fmt(J.nFl, 0)} of ${fmt(J.nAll, 0)} stored lines in the selection · stored period ${esc(m.from)} – ${esc(m.to)}</div>`;
     const K = (t, v, sb, c) => `<div class="otr-k" style="border-left:4px solid ${c}"><span>${t}</span><b>${v}</b>${sb ? `<small>${sb}</small>` : ''}</div>`;
-    h += `<div class="otr-kpis">${K('Period shown', esc(fd(J.f.from) || m.from) + ' – ' + esc(fd(J.f.to) || m.to), 'stored: ' + esc(m.from) + ' – ' + esc(m.to), '#2563eb')}${K('Journal lines', fmt(J.fl.length, 0), 'of ' + fmt(J.lines.length, 0) + ' stored', '#16a34a')}${K('Branch/Plant → warehouse', esc(bps || '—'), '', '#0d9488')}${K('Net quantity', fmt(T.inKg - T.outKg) + ' kg', fmt(T.inL - T.outL) + ' ltr · in minus out of the lines shown', '#d97706')}${K('Not converted', fmt(T.bad, 0), 'lines without a size / unit', T.bad ? '#dc2626' : '#7c3aed')}</div>`;
+    h += `<div class="otr-kpis">${K('Period shown', esc(fd(J.f.from) || m.from) + ' – ' + esc(fd(J.f.to) || m.to), 'stored: ' + esc(m.from) + ' – ' + esc(m.to), '#2563eb')}${K('Journal lines', fmt(J.nFl, 0), 'of ' + fmt(J.nAll, 0) + ' stored', '#16a34a')}${K('Branch/Plant → warehouse', esc(bps || '—'), '', '#0d9488')}${K('Net quantity', fmt(T.inKg - T.outKg) + ' kg', fmt(T.inL - T.outL) + ' ltr · in minus out of the lines shown', '#d97706')}${K('Not converted', fmt(T.bad, 0), 'lines without a size / unit', T.bad ? '#dc2626' : '#7c3aed')}</div>`;
     if (noM) h += `<div class="jc-w">⚠ ${noM} item(s) have no size in Items UOM Master Data nor in the JDE description — their lines are not converted (tab “Not converted”) — double-click an item code to add it to Items UOM Master Data. ${byD ? byD + ' item(s) use the size written in the JDE description.' : ''}</div>`;
     else if (byD) h += `<div class="jc-w">ℹ ${byD} item(s) are not in Items UOM Master Data — the size written in their JDE description is used (tab “Items”, basis “description”).</div>`;
     const TB = [['ov', '🏁 Overview'], ['whp', '🏭 Warehouse × Period'], ['pwh', '📅 Period × Warehouse'], ['exp', '🧮 Explanation × Period'], ['sum', '🧾 By Transaction Explanation'], ['items', '📦 Items'], ['bad', '⚠ Not converted'], ['st', '🗂 Stored data']];
@@ -213,9 +215,9 @@
     } else if (J.tab === 'items') {
       h += itemsTable([...J.items.values()].sort((a, b) => a.wh.name.localeCompare(b.wh.name) || a.ex.localeCompare(b.ex) || a.item.localeCompare(b.item)), 1500);
     } else if (J.tab === 'st') {
-      h += `<div class="otr-hint">Every file you open is added to the stored data (lines already stored are not doubled). It is kept on this device and saved to SharePoint for every user.</div><div class="otr-wrap"><table class="otr-t"><thead><tr><th>File</th><th>Added on</th><th class="n">Lines in file</th><th class="n">New lines stored</th><th>Period</th></tr></thead><tbody>${J.files.map(f => `<tr><td>${esc(f.name)}</td><td>${esc((f.at || '').replace('T', ' ').slice(0, 16))}</td><td class="n">${fmt(f.n, 0)}</td><td class="n">${fmt(f.added, 0)}</td><td>${esc(f.from)} – ${esc(f.to)}</td></tr>`).join('') || '<tr><td colspan="5" style="padding:12px">—</td></tr>'}</tbody></table></div><div class="rp-f" style="margin-top:10px"><button class="secondary small" type="button" data-jc="save" title="Save the stored data to SharePoint again">☁ Save to SharePoint now</button><button class="secondary small" type="button" data-jc="clear" style="color:#b42318">🗑 Clear all stored data</button></div>`;
+      h += `<div class="otr-hint">Every file you open is stored — one SharePoint file per month (ORBIT_Data/jde-journal). Opening a file again replaces what is stored for the same Branch/Plant and dates, so nothing is doubled. Many identical journal lines of one item / day / explanation are added up.</div><div class="otr-wrap"><table class="otr-t"><thead><tr><th>File</th><th>Added on</th><th class="n">Lines in file</th><th class="n">Rows stored</th><th class="n">Rows replaced</th><th>Branch/Plant</th><th>Period</th></tr></thead><tbody>${J.files.map(f => `<tr><td>${esc(f.name)}</td><td>${esc((f.at || '').replace('T', ' ').slice(0, 16))}</td><td class="n">${fmt(f.n, 0)}</td><td class="n">${fmt(f.rows != null ? f.rows : f.added, 0)}</td><td class="n">${fmt(f.replaced || 0, 0)}</td><td>${esc(f.bps || '')}</td><td>${esc(f.from)} – ${esc(f.to)}</td></tr>`).join('') || '<tr><td colspan="7" style="padding:12px">—</td></tr>'}</tbody></table></div><div class="rp-f" style="margin-top:10px"><button class="secondary small" type="button" data-jc="save" title="Save the stored data to SharePoint again">☁ Save to SharePoint now</button><button class="secondary small" type="button" data-jc="clear" style="color:#b42318">🗑 Clear all stored data</button></div>`;
     } else {
-      const m2 = new Map(); J.fl.filter(l => l.kg == null && l.lt == null).forEach(l => { const o = m2.get(l.item) || { item: l.item, desc: l.desc, n: 0, q: 0, why: !l.basis ? 'no size in master / description' : l.pcs == null ? 'unit ' + l.pu + ' not convertible to pieces' : '' }; o.n++; o.q += l.pq; m2.set(l.item, o); });
+      const m2 = new Map(); J.fl.filter(l => l.kg == null && l.lt == null).forEach(l => { const o = m2.get(l.item) || { item: l.item, desc: l.desc, n: 0, q: 0, why: !l.basis ? 'no size in master / description' : l.pcs == null ? 'unit ' + l.pu + ' not convertible to pieces' : '' }; o.n += l.n || 1; o.q += l.pq; m2.set(l.item, o); });
       h += `<div class="otr-wrap"><table class="otr-t"><thead><tr><th>Item</th><th>Description</th><th class="n">Lines</th><th class="n">Primary qty</th><th>Reason</th></tr></thead><tbody>${[...m2.values()].map(o => `<tr>${codeTd(o.item, o.desc)}<td>${esc(o.desc)}</td><td class="n">${o.n}</td><td class="n">${fmt(o.q)}</td><td>${esc(o.why)}</td></tr>`).join('') || '<tr><td colspan="5" style="padding:14px">Every line was converted ✔</td></tr>'}</tbody></table></div>`;
     }
     return h + '</div></div>';
@@ -234,46 +236,74 @@
     else { const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }); }
     return rows;
   }
-  /* ---------- stored data: this device (IndexedDB) + SharePoint (one gzip JSON file for every user) ---------- */
-  const SPF = 'ORBIT_Data/jde-journal.json.gz', IDBN = (typeof LS_BASE !== 'undefined' ? LS_BASE : 'orbit') + '_jde';
+  /* ---------- stored data: this device (IndexedDB) + SharePoint document library (one small gzip file per month + an index) ---------- */
+  const SPD = 'ORBIT_Data/jde-journal/', SPOLD = 'ORBIT_Data/jde-journal.json.gz', IDBN = (typeof LS_BASE !== 'undefined' ? LS_BASE : 'orbit') + '_jde';
   const idb = () => new Promise((res, rej) => { const r = indexedDB.open(IDBN, 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const idbGet = async k => { try { const d = await idb(); return await new Promise(res => { const t = d.transaction('k').objectStore('k').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(null); }); } catch (e) { return null; } };
   const idbSet = async (k, v) => { try { const d = await idb(); await new Promise(res => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').put(v, k); t.oncomplete = () => res(); t.onerror = () => res(); }); } catch (e) { } };
-  const pack = () => { const desc = {}; J.all.forEach(l => { if (l.desc) desc[l.item] = l.desc; }); return { v: 1, saved: J.saved, files: J.files, desc, rows: J.all.map(l => [l.bp, l.item, l.doc, l.iso, l.ex, l.q, l.um, l.pq, l.pu]) }; };
-  const unpack = j => (j.rows || []).map(r => ({ bp: r[0], item: r[1], desc: (j.desc || {})[r[1]] || '', doc: r[2], iso: r[3], date: r[3] ? r[3].slice(8) + '/' + r[3].slice(5, 7) + '/' + r[3].slice(0, 4) : '', ex: r[4], q: r[5], um: r[6], pq: r[7], pu: r[8] }));
+  const idbDel = async k => { try { const d = await idb(); await new Promise(res => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').delete(k); t.oncomplete = () => res(); t.onerror = () => res(); }); } catch (e) { } };
   async function gz(str) { if (typeof CompressionStream === 'undefined') return new Blob([str]); return new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); }
   async function gunz(buf) { const u = new Uint8Array(buf); if (u[0] === 0x1f && u[1] === 0x8b) return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); return new TextDecoder().decode(u); }
-  async function spSave() { const { siteId, token } = await plSp(), blob = await gz(JSON.stringify(pack())); if (blob.size > 3900000) throw new Error('the stored data is over 4 MB — clear old data first');
-    const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${siteId}/drive/root:/${SPF}:/content?@microsoft.graph.conflictBehavior=replace`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' }, body: blob }, 'save JDE journal'); if (!r.ok) throw new Error('SharePoint HTTP ' + r.status); }
-  async function spLoad() { const { siteId, token } = await plSp(), r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${siteId}/drive/root:/${SPF}:/content`, { headers: { Authorization: `Bearer ${token}` } }, 'load JDE journal'); if (r.status === 404) return null; if (!r.ok) throw new Error('SharePoint HTTP ' + r.status); return JSON.parse(await gunz(await r.arrayBuffer())); }
-  async function persist() { J.saved = new Date().toISOString(); await idbSet('data', pack()); let t = ''; try { await spSave(); t = ' · saved to SharePoint for every user'; } catch (e) { t = ' · saved on this device; ⚠ not saved to SharePoint (' + (e.message || e) + ')'; } J.msg = J.msg.replace(/ · saved.*$/, '') + t; draw(); }
+  const GR = 'https://graph.microsoft.com/v1.0/sites/';
+  async function spPut(path, blob) { const { siteId, token } = await plSp(); if (blob.size > 3900000) throw new Error(path.split('/').pop() + ' is over 4 MB'); const r = await fetchWithRetry(`${GR}${siteId}/drive/root:/${path}:/content?@microsoft.graph.conflictBehavior=replace`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' }, body: blob }, 'save JDE journal'); if (!r.ok) throw new Error('SharePoint HTTP ' + r.status); }
+  async function spGet(path) { const { siteId, token } = await plSp(), r = await fetchWithRetry(`${GR}${siteId}/drive/root:/${path}:/content`, { headers: { Authorization: `Bearer ${token}` } }, 'load JDE journal'); if (r.status === 404) return null; if (!r.ok) throw new Error('SharePoint HTTP ' + r.status); return gunz(await r.arrayBuffer()); }
+  async function spDel(path) { try { const { siteId, token } = await plSp(); await fetchWithRetry(`${GR}${siteId}/drive/root:/${path}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }, 'delete JDE journal'); } catch (e) { } }
+  const mOf = iso => (iso || '0000-00').slice(0, 7), desc0 = () => { const d = {}; J.all.forEach(l => { if (l.desc) d[l.item] = l.desc; }); return d; };
+  const rowArr = l => [l.bp, l.item, l.iso, l.ex, l.pq, l.pu, l.n || 1], unrow = (r, d) => ({ bp: r[0], item: r[1], desc: (d || {})[r[1]] || '', iso: r[2], ex: r[3], pq: r[4], pu: r[5], n: r[6] || 1 });
+  const shardRows = m => J.all.filter(l => mOf(l.iso) === m).map(rowArr);
+  /* save the months in `months` (+ the index); other users' months in the index are kept */
+  async function persist(months) {
+    J.saved = new Date().toISOString(); const ms = months && months.length ? months : [...new Set(J.all.map(l => mOf(l.iso)))]; let idx = { v: 2, saved: J.saved, files: J.files, desc: desc0(), months: Object.assign({}, J.mIdx) }, err = '';
+    for (const m of ms) { const rows = shardRows(m); idx.months[m] = { saved: J.saved, n: rows.length }; if (!rows.length) delete idx.months[m]; await idbSet('m:' + m, { saved: J.saved, rows }); if (!rows.length) await idbDel('m:' + m); }
+    J.mIdx = idx.months; await idbSet('idx', idx);
+    try {
+      for (const m of ms) { const rows = shardRows(m); if (rows.length) await spPut(SPD + m + '.json.gz', await gz(JSON.stringify({ v: 2, m, saved: J.saved, rows }))); else await spDel(SPD + m + '.json.gz'); }
+      try { const cur = JSON.parse(await spGet(SPD + 'index.json') || 'null'); if (cur && cur.months) { Object.keys(cur.months).forEach(k => { if (!ms.includes(k) && (!idx.months[k] || String(cur.months[k].saved) > String(idx.months[k].saved))) idx.months[k] = cur.months[k]; }); const seen = new Set(idx.files.map(f => f.name + f.at)); (cur.files || []).forEach(f => { if (!seen.has(f.name + f.at)) idx.files.push(f); }); idx.desc = Object.assign({}, cur.desc || {}, idx.desc); } } catch (e) { }
+      await spPut(SPD + 'index.json', new Blob([JSON.stringify(idx)])); J.mIdx = idx.months; J.files = idx.files;
+    } catch (e) { err = e.message || String(e); }
+    J.msg = J.msg.replace(/ · saved.*$/, '') + (err ? ' · saved on this device; ⚠ not saved to SharePoint (' + err + ')' : ' · saved to SharePoint for every user'); draw();
+  }
   function normEx(L) { const nm = new Map(); L.forEach(l => { const k = String(l.ex || '').replace(/\s+/g, ' ').trim().toUpperCase(); l.exk = k; nm.set(k, (nm.get(k) || 0) + 1); }); const keys = [...nm.keys()], to = {}; keys.forEach(k => { const lg = keys.filter(o => o !== k && o.startsWith(k) && k.length >= 6).sort((a, b) => nm.get(b) - nm.get(a))[0]; to[k] = lg || k; }); L.forEach(l => { l.exk = to[l.exk] || l.exk || '(no explanation)'; }); }
   function setAll() {
-    normEx(J.all); J.lines = J.all; const bps = new Set(J.all.map(l => l.bp).filter(Boolean)), is = J.all.map(l => l.iso).filter(Boolean).sort();
-    J.meta = { from: fd(is[0]), to: fd(is[is.length - 1]), bps, report: 'R41550' }; J.file = J.files.length + ' file(s)';
+    normEx(J.all); J.lines = J.all; const bps = new Set(J.all.map(l => l.bp).filter(Boolean)); let a = '9', b = '0'; J.all.forEach(l => { if (l.iso) { if (l.iso < a) a = l.iso; if (l.iso > b) b = l.iso; } });
+    J.meta = { from: b < a ? '' : fd(a), to: b < a ? '' : fd(b), bps, report: 'R41550' }; J.file = J.files.length + ' file(s)'; J.minIso = b < a ? '' : a; J.maxIso = b < a ? '' : b;
   }
-  function applyStored(j) { J.all = unpack(j); J.files = j.files || []; J.saved = j.saved || ''; setAll(); const is = J.all.map(l => l.iso).filter(Boolean).sort(); J.f.from = is[0] || ''; J.f.to = is[is.length - 1] || ''; }
+  function wholeRange() { J.f.from = J.minIso || ''; J.f.to = J.maxIso || ''; const d = J.minIso && J.maxIso ? (new Date(J.maxIso) - new Date(J.minIso)) / 864e5 : 0; J.f.per = d > 120 ? 'month' : d > 35 ? 'week' : J.f.per; }
+  /* load: this device first, then every month that is newer on SharePoint; the old single-file format is converted once */
   async function loadStored(force) {
-    if (J.loadedS && !force) return; J.loadedS = true; J.busy = true; draw();
+    if (J.loadedS && !force) return; J.loadedS = true; J.busy = true; J.msg = '⏳ Reading the stored data…'; draw();
     try {
-      await loadWhs(force); const loc = await idbGet('data'); if (loc && loc.rows && loc.rows.length && (!J.all.length || force)) applyStored(loc);
-      try { const sp = await spLoad(); if (sp && sp.rows && sp.rows.length && String(sp.saved || '') > String(J.saved || '')) { applyStored(sp); await idbSet('data', sp); } } catch (e) { J.whsErr = J.whsErr || ('Stored data on SharePoint could not be read: ' + (e.message || e)); }
-      try { if (window.UOMMD && UOMMD.load) await UOMMD.load(true); } catch (e) { }
-      if (J.all.length) { calc(); J.msg = '✔ ' + fmt(J.all.length, 0) + ' stored lines · ' + J.files.length + ' file(s)'; }
+      await loadWhs(force); try { if (window.UOMMD && UOMMD.load) await UOMMD.load(true); } catch (e) { }
+      let idx = await idbGet('idx'), spIdx = null, desc = Object.assign({}, idx && idx.desc || {}), sh = {};
+      try { spIdx = JSON.parse(await spGet(SPD + 'index.json') || 'null'); } catch (e) { J.whsErr = J.whsErr || ('Stored data on SharePoint could not be read: ' + (e.message || e)); }
+      const months = {}; Object.keys(idx && idx.months || {}).forEach(m => months[m] = { loc: idx.months[m] }); Object.keys(spIdx && spIdx.months || {}).forEach(m => { months[m] = months[m] || {}; months[m].sp = spIdx.months[m]; });
+      const ks = Object.keys(months).sort(); let done = 0;
+      await Promise.all(ks.map(async m => { const o = months[m]; let sd = null; const lc = await idbGet('m:' + m);
+        if (lc && lc.rows && (!o.sp || String(lc.saved) >= String(o.sp.saved)) && !force) sd = lc; else if (o.sp) { try { const j = JSON.parse(await spGet(SPD + m + '.json.gz') || 'null'); if (j && j.rows) { sd = j; await idbSet('m:' + m, { saved: j.saved, rows: j.rows }); } } catch (e) { sd = lc; } } else sd = lc;
+        if (sd) sh[m] = sd.rows; done++; J.msg = '⏳ Reading the stored data… ' + done + ' / ' + ks.length + ' months'; }));
+      if (spIdx) { desc = Object.assign({}, desc, spIdx.desc || {}); J.files = spIdx.files || (idx && idx.files) || []; await idbSet('idx', Object.assign({}, spIdx, { desc })); J.mIdx = spIdx.months || {}; } else if (idx) { J.files = idx.files || []; J.mIdx = idx.months || {}; }
+      J.all = []; ks.forEach(m => (sh[m] || []).forEach(r => J.all.push(unrow(r, desc))));
+      if (!J.all.length) { /* old single-file format (builds 929-930): convert it */
+        let old = await idbGet('data'); if (!(old && old.rows && old.rows.length)) { try { old = JSON.parse(await spGet(SPOLD) || 'null'); } catch (e) { old = null; } }
+        if (old && old.rows && old.rows.length) { const L = old.rows.map(r => ({ bp: r[0], item: r[1], desc: (old.desc || {})[r[1]] || '', iso: r[3], ex: r[4], pq: r[7], pu: r[8] })); J.all = aggregate(L); J.files = old.files || []; setAll(); wholeRange(); calc(); J.msg = '✔ converting the earlier stored data…'; J.busy = false; draw(); await persist(); J.loadedS = true; return; }
+      }
+      setAll(); wholeRange(); if (J.all.length) { calc(); J.msg = '✔ ' + fmt(J.nAll, 0) + ' journal lines stored (' + fmt(J.all.length, 0) + ' rows) · ' + ks.length + ' month(s) · ' + J.files.length + ' file(s)'; } else J.msg = '';
     } catch (e) { J.msg = 'Stored data could not be read: ' + (e.message || e); }
     J.busy = false; draw();
   }
+  /* a file replaces what is stored for the same Branch/Plant and dates, so the same month can be loaded again safely */
   async function open(file) {
-    file = file || await pick(); if (!file) return; J.msg = '⏳ Reading ' + file.name + '…'; draw();
+    file = file || await pick(); if (!file) return; J.msg = '⏳ Reading ' + file.name + '…'; draw(); await new Promise(r => setTimeout(r, 30));
     try {
       const P = parse(await readFile(file)); if (!P.lines.length) { J.msg = 'No journal lines found in ' + file.name + ' (expected the R41550 Inventory Journal).'; draw(); return; }
       try { if (window.UOMMD && UOMMD.load) await UOMMD.load(true); } catch (e) { }
-      await loadWhs(); P.lines.forEach(l => { l.date = l.date || ''; });
-      const key = l => [l.bp, l.item, l.doc, l.iso, l.ex, l.q, l.um, l.pq, l.pu].join('|'), cnt = new Map(); J.all.forEach(l => { const k = key(l); cnt.set(k, (cnt.get(k) || 0) + 1); });
-      const seen = new Map(); let add = 0; P.lines.forEach(l => { const k = key(l), n = (seen.get(k) || 0) + 1; seen.set(k, n); if (n > (cnt.get(k) || 0)) { J.all.push(l); add++; } });
-      J.files.push({ name: file.name, at: new Date().toISOString(), n: P.lines.length, added: add, from: P.meta.from, to: P.meta.to }); setAll();
-      J.sel = null; J.tab = 'ov'; J.f = { wh: '', q: '', ex: '', from: toIso(P.meta.from), to: toIso(P.meta.to), per: 'week', met: 'netKg' }; calc();
-      J.msg = '✔ ' + fmt(P.lines.length, 0) + ' lines read · ' + fmt(add, 0) + ' new lines added to the stored data (' + fmt(J.all.length, 0) + ' in total)'; draw(); await persist();
+      await loadWhs(); const secs = [...P.meta.secs].map(([bp, o]) => { const is = P.lines.filter(l => l.bp === bp).map(l => l.iso).sort(); return { bp, from: o.from || is[0] || '', to: o.to || is[is.length - 1] || '' }; });
+      const newRows = aggregate(P.lines), before = J.all.length, hit = new Set(), keep = [];
+      J.all.forEach(l => { const sc = secs.find(x => x.bp === l.bp && l.iso >= x.from && l.iso <= x.to); if (sc) hit.add(mOf(l.iso)); else keep.push(l); });
+      const removed = before - keep.length; newRows.forEach(r => hit.add(mOf(r.iso))); J.all = keep.concat(newRows);
+      const is = P.lines.map(l => l.iso).filter(Boolean).sort(); J.files.push({ name: file.name, at: new Date().toISOString(), n: P.lines.length, rows: newRows.length, replaced: removed, bps: [...P.meta.bps].join(', '), from: fd(is[0]), to: fd(is[is.length - 1]) }); setAll();
+      J.sel = null; J.tab = 'ov'; J.f = { wh: '', q: '', ex: '', from: is[0], to: is[is.length - 1], per: 'week', met: 'netKg' }; const sp = (new Date(is[is.length - 1]) - new Date(is[0])) / 864e5; if (sp > 120) J.f.per = 'month'; else if (sp <= 35) J.f.per = 'day'; calc();
+      J.msg = '✔ ' + fmt(P.lines.length, 0) + ' lines read (' + fmt(newRows.length, 0) + ' rows) from ' + P.meta.bps.size + ' Branch/Plant' + (P.meta.bps.size > 1 ? 's' : '') + (removed ? ' · replaced ' + fmt(removed, 0) + ' rows stored earlier for the same dates' : '') + ' · ' + fmt(J.all.length, 0) + ' rows stored in total'; draw(); await persist([...hit]);
     } catch (e) { J.msg = 'The file could not be read: ' + (e.message || e); draw(); }
   }
 
@@ -296,8 +326,8 @@
   function init() {
     const v = Q('#view-jdecalc'); if (!v || v._i) return; v._i = 1;
     v.addEventListener('click', e => { const t = e.target.closest('[data-jc]'), r = e.target.closest('tr[data-jx]');
-      if (t) { const a = t.dataset.jc; if (a === 'open') open(); else if (a === 'xl') xl(); else if (a === 'rng') { const is = J.all.map(l => l.iso).filter(Boolean).sort(); J.f.from = is[0] || ''; J.f.to = is[is.length - 1] || ''; calc(); draw(); } else if (a === 'm0' || a === 'm1') { const n = new Date(), y = n.getFullYear(), mo = n.getMonth() - (a === 'm1' ? 1 : 0), d1 = new Date(y, mo, 1), d2 = new Date(y, mo + 1, 0), z = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); J.f.from = z(d1); J.f.to = z(d2); calc(); draw(); }
-        else if (a === 'print') print(); else if (a === 'save') { J.msg = '⏳ Saving…'; draw(); persist(); } else if (a === 'clear') { spAsk('Clear ALL stored JDE journal data (this device and SharePoint)?', 'Clear stored data').then(ok => { if (!ok) return; J.all = []; J.files = []; J.lines = []; J.fl = []; J.meta = null; J.msg = 'Stored data cleared.'; persist(); }); } else if (a === 'tab') { J.tab = t.dataset.v; draw(); } else if (a === 'whs') { J.whs = null; loadStored(true).then(() => { if (J.lines.length) calc(); draw(); }); } }
+      if (t) { const a = t.dataset.jc; if (a === 'open') open(); else if (a === 'xl') xl(); else if (a === 'rng') { wholeRange(); calc(); draw(); } else if (a === 'm0' || a === 'm1') { const n = new Date(), y = n.getFullYear(), mo = n.getMonth() - (a === 'm1' ? 1 : 0), d1 = new Date(y, mo, 1), d2 = new Date(y, mo + 1, 0), z = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); J.f.from = z(d1); J.f.to = z(d2); calc(); draw(); }
+        else if (a === 'print') print(); else if (a === 'save') { J.msg = '⏳ Saving…'; draw(); persist(); } else if (a === 'clear') { spAsk('Clear ALL stored JDE journal data (this device and SharePoint)?', 'Clear stored data').then(ok => { if (!ok) return; const ms = Object.keys(J.mIdx || {}); J.all = []; J.files = []; J.lines = []; J.fl = []; J.meta = null; J.mIdx = {}; J.msg = 'Stored data cleared.'; ms.forEach(m => idbDel('m:' + m)); idbDel('idx'); idbDel('data'); Promise.all(ms.map(m => spDel(SPD + m + '.json.gz'))).then(() => spPut(SPD + 'index.json', new Blob([JSON.stringify({ v: 2, saved: new Date().toISOString(), files: [], desc: {}, months: {} })]))).catch(() => { }); draw(); }); } else if (a === 'tab') { J.tab = t.dataset.v; draw(); } else if (a === 'whs') { J.whs = null; loadStored(true).then(() => { if (J.lines.length) calc(); draw(); }); } }
       else if (r) { J.sel = J.sel === r.dataset.jx ? null : r.dataset.jx; draw(); } });
     v.addEventListener('dblclick', e => { const t = e.target.closest('td.jc-code'); if (!t) return; if (!window.UOMMD || !UOMMD.card) return sectionToast('Items UOM Master Data is not loaded.', 'warn');
       const dm = (t.dataset.desc || '').match(/\d+(?:[.,]\d+)?\s*(?:ml|cl|ltrs?|lt|l|gal|gl|kg|gms?|gr|g)(?![a-wyz])/i);
