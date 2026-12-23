@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "in.alnajjar.nfpc.wh",
+    "sha256_cert_fingerprints": ["AC:F8:19:71:C9:3F:94:92:C7:70:54:0D:B2:11:33:3B:95:8A:91:0B:FA:9F:38:86:A9:FA:C3:61:C5:87:5A:BF"]
+  }
+}]
