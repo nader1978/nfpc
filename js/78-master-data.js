@@ -255,5 +255,6 @@
   /* double-click a File no. (any table with a "File no." column, e.g. OT Observations source rows) → the Employees card of that person */
   const FN = /^file\s*(no|nr|number)\.?$/i, cellFile = t => { const td = t.closest && t.closest('td'); if (!td || td.closest('.md-ov') || t.closest('input,textarea,select,button,a')) return null; const tb = td.closest('table'); if (!tb) return null; const ix = [...td.parentNode.children].indexOf(td), th = tb.querySelector('thead tr:last-child') ? tb.querySelector('thead tr:last-child').children[ix] : null; if (!th || !FN.test(th.textContent.replace(/[▲▼↑↓]/g, '').trim())) return null; const v = td.textContent.trim(); return /^[\w-]{2,}$/.test(v) ? { td, v } : null; };
   document.addEventListener('mouseover', e => { const c = cellFile(e.target); if (c && !c.td.title) { c.td.title = 'Double-click to open the Employees card of ' + c.v; c.td.style.cursor = 'pointer'; } });
+  document.addEventListener('mouseover', e => { const td = e.target.closest && e.target.closest('td'); if (td && !td.classList.contains('dbl-link') && cellFile(td)) td.classList.add('dbl-link'); });
   document.addEventListener('dblclick', e => { const c = cellFile(e.target); if (!c) return; e.preventDefault(); try { getSelection().removeAllRanges(); } catch (x) { } open('emp', { q: c.v, edit: c.v }); });
 })();
