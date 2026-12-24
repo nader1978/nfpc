@@ -14,9 +14,11 @@
   const J = () => window.JDECALC, O = () => window.WHOT;
 
   /* ---------- attendance warehouse names ↔ JDE warehouse names ---------- */
-  const otNames = () => { try { return Object.keys(O().CFG().wh || {}).sort(); } catch (e) { return []; } };
-  function otFor(w) { if (Array.isArray(MAP[w])) return MAP[w]; const N = otNames(), c = core(w); let r = N.filter(a => nk(a) === nk(w)); if (!r.length) r = N.filter(a => core(a) === c); if (!r.length && c.length >= 3) r = N.filter(a => core(a).includes(c) || c.includes(core(a))); return r; }
-
+  /* the JDE warehouse (a store such as "ALN Lacnor") is matched to the STORE of the attendance — the store location inside a warehouse of OT Observations — not to the warehouse itself */
+  let _osk = '', _osv = [];
+  const otStores = () => { const f = P.f; let k = ''; try { k = otWhs().join('|') + f.from + f.to + (O().S && O().S.loaded) + (O().locVals(otWhs()[0]) || []).length; } catch (e) { } if (k && k === _osk) return _osv; const o = [], seen = new Set(); try { otWhs().forEach(w => { const m = new Map(); (O().locVals(w) || []).forEach(l => m.set(nk(l), l)); if (f.from && f.to) (O().rowsOf(w, f.from, f.to, true) || []).forEach(r => { const l = O().storeOf(w, r); if (l && l !== '(blank)' && !m.has(nk(l))) m.set(nk(l), l); }); [...m.values()].sort((x, y) => x.localeCompare(y)).forEach(l => { const key = w + '||' + l; if (!seen.has(key)) { seen.add(key); o.push({ wh: w, loc: l, key }); } }); }); } catch (e) { } _osk = k; _osv = o; return o; };
+  const otWhs = () => { try { return Object.keys(O().CFG().wh || {}).sort(); } catch (e) { return []; } };
+  function otFor(w) { const A = otStores(); if (Array.isArray(MAP[w]) && MAP[w].every(k => String(k).includes('||'))) return A.filter(x => MAP[w].includes(x.key)); const c = nk(w); let r = A.filter(x => nk(x.loc) === c); if (!r.length) { const cc = core(w); if (cc.length >= 3) r = A.filter(x => core(x.loc) === cc); } return r; }
   /* ---------- load ---------- */
   async function ensure(force) {
     P.busy = true; P.msg = '⏳ Reading the JDE data and the attendance…'; draw();
@@ -36,7 +38,7 @@
       const kg = Math.abs(l.kg || 0), lt = Math.abs(l.lt || 0), pc = Math.abs(l.pcs || 0), v = f.vol === 'kg' ? kg : f.vol === 'lt' ? lt : f.vol === 'pcs' ? pc : f.vol === 'n' ? (l.n || 1) : kg + lt;
       const r = get(l.wh.name, l.iso); r.vol += v; r.kg += kg; r.lt += lt; r.pcs += pc; r.n += l.n || 1; l.pq >= 0 ? r.vin += v : r.vout += v; });
     P.whs = [...whs].sort(); P.lab = { ok: false, rows: 0 };
-    if (O() && O().rowsOf && O().a2c) { P.whs.forEach(w => { if (f.wh && w !== f.wh) return; otFor(w).forEach(on => { let rows = []; try { rows = O().rowsOf(on, f.from, f.to) || []; } catch (e) { } rows.forEach(r => { let c; try { c = O().a2c(r); } catch (e) { return; } if (!(c && c.h > 0)) return; const x = get(w, r.date); x.staff.add(r.id); x.h += c.h; x.nh += c.nh || 0; x.ot += c.ot || 0; P.lab.rows++; }); }); }); P.lab.ok = P.lab.rows > 0; }
+    if (O() && O().rowsOf && O().a2c) { P.whs.forEach(w => { if (f.wh && w !== f.wh) return; otFor(w).forEach(st => { let rows = []; try { rows = (O().rowsOf(st.wh, f.from, f.to, true) || []).filter(r => nk(O().storeOf(st.wh, r)) === nk(st.loc)); } catch (e) { } rows.forEach(r => { let c; try { c = O().a2c(r); } catch (e) { return; } if (!(c && c.h > 0)) return; const x = get(w, r.date); x.staff.add(r.id); x.h += c.h; x.nh += c.nh || 0; x.ot += c.ot || 0; P.lab.rows++; }); }); }); P.lab.ok = P.lab.rows > 0; }
     P.R = [...R.values()].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.w.localeCompare(b.w));
   }
   const used = r => P.f.both !== '1' || (r.vol > 0 && r.h > 0), hrs = t => P.f.basis === 'nrm' ? t.nh : t.h;
@@ -134,7 +136,7 @@
   }
   function obTab(L, G, M) { const I = insights(L, G, M), ic = { g: '✅', b: '⚠️', w: '🔎', i: 'ℹ️' }; return `<ul class="wot-ul" style="list-style:none;padding:0;margin:0">${I.map(x => `<li style="padding:7px 10px;margin:5px 0;border:1px solid var(--border);border-radius:10px;border-left:4px solid ${x.lv === 'g' ? '#16a34a' : x.lv === 'b' ? '#dc2626' : x.lv === 'w' ? '#d97706' : '#2563eb'}">${ic[x.lv]} ${x.t}</li>`).join('')}</ul>`; }
   function suTab() {
-    const N = otNames(), ok = O() && N.length; return `<div class="jc-sub">Each JDE warehouse (named in WHs_tbl) is matched to the warehouse of the attendance in <b>WH OT Observations</b> by name. Change the match here when the names differ — it is kept on this device.${ok ? '' : ' ⚠ OT Observations has no warehouse configured yet.'}</div>` + tbl(TH('JDE warehouse') + TH('Attendance warehouse (OT Observations)') + TH('Status'), (P.whs || []).map(w => { const cur = otFor(w), sel = MAP[w] ? (MAP[w][0] || '') : (cur[0] || ''); return `<tr><td>${esc(w)}</td><td><select data-wm="${esc(w)}"><option value="">— none —</option>${N.map(n => `<option value="${esc(n)}"${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></td><td>${cur.length ? '✅ matched' + (MAP[w] ? ' (set by you)' : ' (by name)') : '⚠ no attendance matched'}</td></tr>`; }).join(''));
+    const A = otStores(), ok = O() && A.length; return `<div class="jc-sub">Each JDE warehouse (a store named in WHs_tbl, e.g. ALN Lacnor) is matched to the <b>store</b> of the attendance in <b>WH OT Observations</b> (the “Store location” of its warehouse) — by store name. Change the match here when the names differ — it is kept on this device.${ok ? '' : ' ⚠ No store locations were found in OT Observations — open it once so the attendance is loaded, then press Reload.'}</div>` + tbl(TH('JDE warehouse (store)') + TH('Attendance store (OT Observations)') + TH('Status'), (P.whs || []).map(w => { const cur = otFor(w), sel = cur[0] ? cur[0].key : ''; return `<tr><td>${esc(w)}</td><td><select data-wm="${esc(w)}"><option value="">— none —</option>${A.map(x => `<option value="${esc(x.key)}"${x.key === sel ? ' selected' : ''}>${esc(x.loc)}  ·  ${esc(x.wh)}</option>`).join('')}</select></td><td>${cur.length ? '✅ matched' + (MAP[w] !== undefined ? ' (set by you)' : ' (by store name)') : '⚠ no attendance store matched'}</td></tr>`; }).join(''));
   }
   function draw() { const v = Q('#view-whprod'); if (!v) return; let rt = v.querySelector('#wpRoot'); if (!rt) { rt = document.createElement('div'); rt.id = 'wpRoot'; v.appendChild(rt); } const css = J() && J().css ? J().css().replace(/#view-jdecalc/g, '#view-whprod') : ''; rt.innerHTML = css + view(); }
 
