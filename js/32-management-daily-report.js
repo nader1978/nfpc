@@ -1,6 +1,7 @@
 /* ---------- tabs / refresh ---------- */
 const AT_TABS = [['up', '📥 Upload'], ['dash', '📊 Dashboard'], ['ot', '⏱ Overtime'], ['st', '👤 By staff'], ['sw', '🏭 Staff & warehouse hours'], ['kpi', '🎯 KPIs vs targets'], ['cmp', '🆚 Roster vs actual'], ['ty', '📅 Today vs yesterday'], ['lk', '⚖ OT vs Mngt report'], ['oth', '🧭 Not in Mngt report'], ['pd', '🧾 Punch detail'], ['rec', '📋 Records']];
 function atRefresh(keepFilters) {
+  if (window.__atLite) { at.stale = true; return; }   /* build 936: an upload made from the Data Upload page does not draw the (heavy) Attendance Analytics page */
   try { if (typeof a2EAuto === 'function') a2EAuto(); } catch (e) {}
   cmCache = null; atTabsRender(); const has = at.rows.length; try { a2LkRange(); } catch (e) {}
   PLQ('#atSrcLine').textContent = has ? `${plF(at.rows.length)} record(s) · ${atDates().map(atDateLabel).join(' · ')} · ${at.file || ''}${at.loaded ? ' · loaded ' + at.loaded : ''}` : 'No attendance loaded yet — upload the biometric Attendance Detail Report.';
@@ -73,10 +74,10 @@ function atSpInit() {
   q('#atSpSave').addEventListener('click', async () => { if (!at.rows.length) { sectionToast('No attendance data to save yet.', 'warn'); return; } if (!atSpOk()) { sectionToast('Connect the SharePoint site first.', 'warn'); return; } const on = atSpCfg().on; atSpCfgSave({ on: true }); await atSpAuto(); atSpCfgSave({ on }); });
   q('#atSpLoad').addEventListener('click', async () => { if (atSpCfg().mode !== 'file') return atListLoadBtn(); if (!atSpOk()) { sectionToast('Connect the SharePoint site first.', 'warn'); return; } atSpMsg('Looking for the file…'); try { const m = await atSpRemote(); if (!m) { atSpMsg('No attendance JSON found in that folder yet.', 'err'); return; } if (at.rows.length && !confirm('Replace the ' + plF(at.rows.length) + ' attendance record(s) in this browser with the SharePoint copy?')) { atSpMsg(''); return; } const n = await atSpLoad(m); atSpMsg(`✓ Loaded ${plF(n)} record(s) from SharePoint.`, 'ok'); atRefresh(); } catch (e) { atSpMsg('✘ ' + e.message, 'err'); } });
 }
-async function atUpload(file) {
-  const msg = PLQ('#atUpMsg'); msg.className = 'status-msg'; msg.textContent = 'Reading “' + file.name + '”…';
+async function atUpload(file, o) {
+  o = o || {}; const msg = o.msg || PLQ('#atUpMsg'); msg.className = 'status-msg'; msg.textContent = 'Reading “' + file.name + '”…';
   try {
-    const P = await atReadFile(file); let mode = PLQ('#atMode').value, added = 0, upd = 0, removed = 0;
+    const P = await atReadFile(file); let mode = o.mode || PLQ('#atMode').value, added = 0, upd = 0, removed = 0;
     /* ⚠ the file repeats dates that are already loaded → ask: append (add / update) or overwrite those dates */
     if (mode !== 'replace' && at.rows.length && window.UPDUP) { const have = new Set(at.rows.map(r => r.date)), fd = [...new Set(P.rows.map(r => r.date))].sort(), dup = fd.filter(d => have.has(d));
       if (dup.length) { const nOld = at.rows.filter(r => dup.includes(r.date)).length, nNew = P.rows.filter(r => dup.includes(r.date)).length, lab = d => { try { return atDateLabel(d); } catch (e) { return d; } };
@@ -86,9 +87,9 @@ async function atUpload(file) {
         if (ch === 'cancel') { msg.className = 'status-msg'; msg.textContent = 'Upload cancelled — nothing changed.'; return; }
         if (ch === 'overwrite') { const D = new Set(dup), before = at.rows.length; at.rows = at.rows.filter(r => !D.has(r.date)); removed = before - at.rows.length; at._ovDates = D; window.__opNoAsk = Date.now() + 10 * 60000; } } }
     if (mode === 'replace') { at.rows = P.rows; added = P.rows.length; } else { const idx = new Map(at.rows.map((r, i) => [r.date + '|' + atKey(r.id), i])); P.rows.forEach(r => { const k = r.date + '|' + atKey(r.id); if (idx.has(k)) { at.rows[idx.get(k)] = r; upd++; } else { at.rows.push(r); idx.set(k, at.rows.length - 1); added++; } }); }
-    at.file = file.name; at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; at.sort = { cm: null, rc: null }; at.cmRes = ''; atSave(); atSpAuto(P.rows);
+    at.file = file.name; at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; at.sort = { cm: null, rc: null }; at.cmRes = ''; atSave(); const spP = atSpAuto(P.rows); if (o.lite) await spP;
     msg.className = 'status-msg ok'; msg.textContent = `✓ ${removed ? plF(removed) + ' old record(s) of the repeated dates replaced · ' : ''}${plF(added)} record(s) added${upd ? `, ${plF(upd)} updated` : ''}${P.skipped ? ` · ${P.skipped} non-data row(s) skipped (totals / blanks)` : ''}.`;
-    addActivity('upload', 'Attendance report loaded: ' + file.name); if (typeof a2AfterUpload === 'function') { try { a2AfterUpload(msg); } catch (e2) { console.error(e2); } } at.tab = 'dash'; atRefresh();
+    addActivity('upload', 'Attendance report loaded: ' + file.name); if (typeof a2AfterUpload === 'function') { try { a2AfterUpload(msg); } catch (e2) { console.error(e2); } } if (o.lite) { try { a2Bump(); } catch (e3) { } at.stale = true; } else { at.tab = 'dash'; atRefresh(); }
   } catch (e) { msg.className = 'status-msg err'; msg.textContent = '✘ ' + e.message; }
 }
 function atInit() {
