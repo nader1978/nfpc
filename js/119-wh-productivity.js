@@ -23,8 +23,11 @@
   async function ensure(force) {
     P.busy = true; P.msg = '⏳ Reading the JDE data and the attendance…'; draw();
     try { if (J() && J().load && !(J().lines || []).length) await J().load(force); } catch (e) { }
-    try { if (O() && O().init && (force || !(O().S && O().S.loaded))) await O().init(!!force); } catch (e) { }
-    build(); P.busy = false; draw();
+    try { /* the attendance must be in memory (browser copy, else SharePoint) — without opening the heavy Attendance Analytics page */
+      if (typeof at !== 'undefined' && !at.rows.length) { window.__atLite = true; try { try { atLoad(); } catch (e) { } if (!at.rows.length) await atIdbRestore(); if (!at.rows.length && atSpOk()) await atSpSync(true); } finally { window.__atLite = false; } }
+      const E = window.AEM && AEM.E, noEmp = !(E && E.emp && E.emp.length);
+      if (O() && O().init && (force || noEmp || !(O().S && O().S.loaded) || !otStores().length)) await O().init(!!force); } catch (e) { P.err = e.message || String(e); }
+    _osk = ''; build(); P.busy = false; draw();
   }
   function build() {
     const j = J(); if (!j || !(j.lines || []).length) { P.D = null; P.msg = 'No JDE data is stored yet — open the JDE Inbound & Outbound Calculation Model and load the Inventory Journal.'; return; }
@@ -39,6 +42,11 @@
       const r = get(l.wh.name, l.iso); r.vol += v; r.kg += kg; r.lt += lt; r.pcs += pc; r.n += l.n || 1; l.pq >= 0 ? r.vin += v : r.vout += v; });
     P.whs = [...whs].sort(); P.lab = { ok: false, rows: 0 };
     if (O() && O().rowsOf && O().a2c) { P.whs.forEach(w => { if (f.wh && w !== f.wh) return; otFor(w).forEach(st => { let rows = []; try { rows = (O().rowsOf(st.wh, f.from, f.to, true) || []).filter(r => nk(O().storeOf(st.wh, r)) === nk(st.loc)); } catch (e) { } rows.forEach(r => { let c; try { c = O().a2c(r); } catch (e) { return; } if (!(c && c.h > 0)) return; const x = get(w, r.date); x.staff.add(r.id); x.h += c.h; x.nh += c.nh || 0; x.ot += c.ot || 0; P.lab.rows++; }); }); }); P.lab.ok = P.lab.rows > 0; }
+    /* fallback: OT Observations gave no store → read the attendance directly and give every record to the JDE warehouse whose store name it carries (employee store link or the location written in the attendance) */
+    P.lab.src = 'OT Observations'; if (!P.lab.ok && typeof at !== 'undefined' && at.rows && at.rows.length && O() && O().a2c) { const N = new Map(P.whs.map(w => [nk(w), w])), E = window.AEM && AEM.E, WT = O().WT, cache = new Map(), res = v => { if (v == null || v === '') return ''; const w = WT && WT.m && WT.m.get(nk(v)); return w && w.desc ? w.desc : String(v); };
+      const hit = vals => { for (const v of vals) { const w = N.get(nk(res(v))); if (w) return w; } return ''; };
+      at.rows.forEach(r => { if (r.date < f.from || r.date > f.to) return; let w = cache.get(r.id); if (w === undefined) { let o = null; try { o = E && E.map && E.map.get(atKey(r.id)); } catch (e) { } w = o ? hit(Object.values(o.v || {})) : ''; cache.set(r.id, w); } if (!w) w = hit([r.loc, r.sec, r.payLoc, r.dept, r.func]); if (!w || (f.wh && w !== f.wh)) return;
+        let c; try { c = O().a2c(r); } catch (e) { return; } if (!(c && c.h > 0)) return; const x = get(w, r.date); x.staff.add(r.id); x.h += c.h; x.nh += c.nh || 0; x.ot += c.ot || 0; P.lab.rows++; }); P.lab.ok = P.lab.rows > 0; P.lab.src = 'the attendance (store name found on the employee / record)'; }
     P.R = [...R.values()].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.w.localeCompare(b.w));
   }
   const used = r => P.f.both !== '1' || (r.vol > 0 && r.h > 0), hrs = t => P.f.basis === 'nrm' ? t.nh : t.h;
@@ -135,8 +143,10 @@
     return I;
   }
   function obTab(L, G, M) { const I = insights(L, G, M), ic = { g: '✅', b: '⚠️', w: '🔎', i: 'ℹ️' }; return `<ul class="wot-ul" style="list-style:none;padding:0;margin:0">${I.map(x => `<li style="padding:7px 10px;margin:5px 0;border:1px solid var(--border);border-radius:10px;border-left:4px solid ${x.lv === 'g' ? '#16a34a' : x.lv === 'b' ? '#dc2626' : x.lv === 'w' ? '#d97706' : '#2563eb'}">${ic[x.lv]} ${x.t}</li>`).join('')}</ul>`; }
+  function diag() { let n = 0, e = 0, ws = 0; try { n = at.rows.length; } catch (x) { } try { e = AEM.E.emp.length; } catch (x) { } try { ws = otNames().length; } catch (x) { }
+    return `<div class="otr-hint">Attendance records in memory: <b>${fmt(n, 0)}</b> · Employees read: <b>${fmt(e, 0)}</b> · OT Observations warehouses: <b>${ws}</b> · stores found there: <b>${otStores().length}</b> · attendance rows given to a JDE warehouse: <b>${fmt(P.lab ? P.lab.rows : 0, 0)}</b> (${esc(P.lab && P.lab.src || '')})${P.err ? ' · ⚠ ' + esc(P.err) : ''}${O() && O().S && O().S.err ? ' · ⚠ ' + esc(O().S.err) : ''}${O() && O().S && O().S.msg ? ' · ' + esc(O().S.msg) : ''}</div>`; }
   function suTab() {
-    const A = otStores(), ok = O() && A.length; return `<div class="jc-sub">Each JDE warehouse (a store named in WHs_tbl, e.g. ALN Lacnor) is matched to the <b>store</b> of the attendance in <b>WH OT Observations</b> (the “Store location” of its warehouse) — by store name. Change the match here when the names differ — it is kept on this device.${ok ? '' : ' ⚠ No store locations were found in OT Observations — open it once so the attendance is loaded, then press Reload.'}</div>` + tbl(TH('JDE warehouse (store)') + TH('Attendance store (OT Observations)') + TH('Status'), (P.whs || []).map(w => { const cur = otFor(w), sel = cur[0] ? cur[0].key : ''; return `<tr><td>${esc(w)}</td><td><select data-wm="${esc(w)}"><option value="">— none —</option>${A.map(x => `<option value="${esc(x.key)}"${x.key === sel ? ' selected' : ''}>${esc(x.loc)}  ·  ${esc(x.wh)}</option>`).join('')}</select></td><td>${cur.length ? '✅ matched' + (MAP[w] !== undefined ? ' (set by you)' : ' (by store name)') : '⚠ no attendance store matched'}</td></tr>`; }).join(''));
+    const A = otStores(), ok = O() && A.length; return diag() + `<div class="jc-sub">Each JDE warehouse (a store named in WHs_tbl, e.g. ALN Lacnor) is matched to the <b>store</b> of the attendance in <b>WH OT Observations</b> (the “Store location” of its warehouse) — by store name. Change the match here when the names differ — it is kept on this device.${ok ? '' : ' No store list was found in OT Observations, so the attendance is read directly and each record is given to the JDE warehouse whose name it carries (employee store link or location).'}</div>` + tbl(TH('JDE warehouse (store)') + TH('Attendance store (OT Observations)') + TH('Status'), (P.whs || []).map(w => { const cur = otFor(w), sel = cur[0] ? cur[0].key : ''; return `<tr><td>${esc(w)}</td><td><select data-wm="${esc(w)}"><option value="">— none —</option>${A.map(x => `<option value="${esc(x.key)}"${x.key === sel ? ' selected' : ''}>${esc(x.loc)}  ·  ${esc(x.wh)}</option>`).join('')}</select></td><td>${cur.length ? '✅ matched' + (MAP[w] !== undefined ? ' (set by you)' : ' (by store name)') : '⚠ no attendance store matched'}</td></tr>`; }).join(''));
   }
   function draw() { const v = Q('#view-whprod'); if (!v) return; let rt = v.querySelector('#wpRoot'); if (!rt) { rt = document.createElement('div'); rt.id = 'wpRoot'; v.appendChild(rt); } const css = J() && J().css ? J().css().replace(/#view-jdecalc/g, '#view-whprod') : ''; rt.innerHTML = css + view(); }
 
