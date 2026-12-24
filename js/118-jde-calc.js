@@ -335,6 +335,7 @@
     v.addEventListener('change', e => { const k = e.target.dataset.jf; if (!k || k === 'q') return; J.f[k] = e.target.value; J.sel = null; if (k !== 'per' && k !== 'met') calc(); draw(); });
     v.addEventListener('input', e => { if (e.target.dataset.jf === 'q') { J.f.q = e.target.value.trim(); clearTimeout(J.tm); J.tm = setTimeout(draw, 250); } });
   }
+  J.vchart = vchart; J.hchart = hchart; J.css = css; J.CC = CC; J.kfmt = kfmt; J.fmt = fmt; J.load = loadStored; J.pl = (iso, per) => { const o = J.f.per; J.f.per = per; const r = pl(pk(iso)); J.f.per = o; return r; }; J.pk = (iso, per) => { const o = J.f.per; J.f.per = per; const r = pk(iso); J.f.per = o; return r; };
   J.parse = parse; J.csv = csv; J.sizeOf = sizeOf; J.open = open; J.calc = calc; J.draw = draw; J.loadWhs = loadWhs;
   const nav = Q('.nav-item[data-view="jdecalc"]'); if (nav) nav.addEventListener('click', () => { init(); draw(); loadStored(); });
   try { VIEW_META.jdecalc = { title: 'JDE Inbound & Outbound Calculation Model', sub: 'Inventory Journal quantities per warehouse and Transaction Explanation, converted to Kg / Ltr' }; } catch (e) { }
