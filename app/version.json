@@ -1,6 +1,6 @@
 {
- "versionCode": 6,
- "versionName": "26.12.26",
+ "versionCode": 8,
+ "versionName": "26.12.26.9",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Rack Inspection, Rack Check, Rack Count by Batch, Warehouse report · one-time data download – screens open from the phone"
+ "notes": "Download settings from the NFPC site: which lists, newest rows, date range or my warehouse"
 }
