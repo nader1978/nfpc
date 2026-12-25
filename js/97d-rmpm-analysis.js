@@ -48,15 +48,17 @@
       /* JDE “Stock List Report” (R5541021MO …): its “Quantity On Hand” is the JDE report quantity to compare with the physical count */
       const jde = rows.slice(0, hi + 1).some(r => (r || []).some(c => /stock list report|r5541021/i.test(String(c == null ? '' : c)))); if (jde && col.ph == null && col.rp == null && col.qoh != null) { col.rp = col.qoh; col.qoh = null; }
       if (jde) isJde = true; else if (col.ph == null && col.qoh == null && col.rp != null) { col.ph = col.rp; col.rp = null; }   /* the daily Excel's quantity column IS the physical stock; only the JDE Stock List Report is the JDE quantity */
-      const isCount = col.ph != null || col.qoh != null; let n = 0;
+      const isCount = col.ph != null || col.qoh != null; let n = 0, dup = 0; const seen = new Set();
+      /* a workbook can hold several count sheets (a copy of yesterday, a backup…) — adding them together doubled the stock: only the FIRST count sheet is read */
+      if (isCount && hasCount) { info.push({ sheet: sn, type: 'ignored (extra sheet — only the first count sheet is read)', n: 0 }); return; }
       for (let i = hi + 1; i < rows.length; i++) {
         const r = rows[i] || [], code = str(r[col.c]); if (!code || /^(total|grand)/i.test(code)) continue;
-        const v = k => col[k] == null ? null : nn(r[col[k]]); let o = out.get(code); if (!o) { o = { c: code, d: '', u: '', qoh: null, rc: null, is: null, ph: null, vr: null, rp: null }; out.set(code, o); }
+        const v = k => col[k] == null ? null : nn(r[col[k]]); if (seen.has(code)) dup++; seen.add(code); let o = out.get(code); if (!o) { o = { c: code, d: '', u: '', qoh: null, rc: null, is: null, ph: null, vr: null, rp: null }; out.set(code, o); }
         if (col.d != null && !o.d) o.d = str(r[col.d]); if (col.u != null && !o.u) o.u = str(r[col.u]);
         const add = (k, x) => { if (x != null) o[k] = (o[k] || 0) + x; };
         if (isCount) { add('qoh', v('qoh')); add('rc', v('rc')); add('is', v('is')); add('ph', v('ph')); add('vr', v('vr')); } else add('rp', v('rp')); n++;
       }
-      if (isCount) hasCount = true; else hasRep = true; info.push({ sheet: sn, type: isCount ? 'count' : 'report', n });
+      if (isCount) hasCount = true; else hasRep = true; info.push({ sheet: sn, type: (isCount ? 'count' : 'report') + (dup && isCount ? ' ⚠ ' + dup + ' repeated item code(s) added together' : ''), n });
     });
     out.forEach(o => { if (o.vr == null && o.ph != null) o.vr = o.ph - ((o.qoh || 0) + (o.rc || 0) - (o.is || 0)); });
     return { items: [...out.values()], info, hasCount, hasRep, src: isJde ? 'jde' : 'phys' };
