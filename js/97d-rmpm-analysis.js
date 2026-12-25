@@ -83,10 +83,12 @@
   const SRCT = { jde: ['🧾 JDE report', '#7c3aed'], phys: ['📦 Physical stock', '#0f766e'] };
   const mkSnap = (date, arrs, file, by, src, ids) => { const items = arrs.map(toObj); if (!JDEF.test(file || '')) items.forEach(o => { if (o.ph == null && o.rp != null) { o.ph = o.rp; o.rp = null; } });   /* files saved before the two sources were separated: a plain Excel's quantity is the physical stock */ return { date, file: file || '', by: by || '', src, ids: ids || [], items, map: new Map(items.map(o => [o.c, o])) }; };
   const jparse = t => { try { return JSON.parse(t); } catch (e) { try { return JSON.parse(String(t).replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/<[^>]+>/g, '')); } catch (x) { return null; } } };
+  /* the same item code twice in one date (a date saved twice in one batch used to leave two sets of rows in the list) → one line, the values of both kept */
+  function dedupeArrs(arrs) { const by = new Map(); arrs.forEach(a => { const c = a[0], e = by.get(c); if (!e) { by.set(c, a.slice()); return; } a.forEach((v, i) => { if (i === 0 || v == null || v === '') return; if (e[i] == null || e[i] === '') e[i] = v; }); }); return by.size === arrs.length ? arrs : [...by.values()]; }
   function snapsFromRows(rows) {   /* rows: SharePoint items with fields normalised (lower-case names) */
     const g = new Map();
     rows.forEach(r => { const m = String(r.title || '').match(/^(\d{4}-\d\d-\d\d)/), d = m ? m[1] : String(r.snapdate || '').slice(0, 10); if (!/^\d{4}-\d\d-\d\d$/.test(d)) return; const o = g.get(d) || { date: d, parts: [], file: '', by: '' }; o.parts.push({ p: +r.part || 1, id: r.id, j: str(r.itemsjson) }); o.file = o.file || str(r.sourcefile); o.by = o.by || str(r.uploadedby); g.set(d, o); });
-    const out = []; g.forEach(o => { o.parts.sort((a, b) => a.p - b.p); let arrs = []; for (const p of o.parts) { const a = jparse(p.j); if (Array.isArray(a)) arrs = arrs.concat(a); } if (arrs.length) out.push(mkSnap(o.date, arrs, o.file, o.by, 'sp', o.parts.map(p => ({ id: p.id, part: p.p })))); });
+    const out = []; g.forEach(o => { o.parts.sort((a, b) => a.p - b.p); let arrs = []; for (const p of o.parts) { const a = jparse(p.j); if (Array.isArray(a)) arrs = arrs.concat(a); } arrs = dedupeArrs(arrs); if (arrs.length) out.push(mkSnap(o.date, arrs, o.file, o.by, 'sp', o.parts.map(p => ({ id: p.id, part: p.p })))); });
     return out;
   }
   const locGet = () => { try { return JSON.parse(localStorage.getItem(LSK) || '{}') || {}; } catch (e) { return {}; } };
@@ -112,7 +114,8 @@
     arrs.forEach(a => { const s = JSON.stringify(a); if (len + s.length + 1 > CHUNK && cur.length) { parts.push(cur); cur = []; len = 2; } cur.push(a); len += s.length + 1; }); if (cur.length) parts.push(cur);
     const old = (S.snaps.find(s => s.date === sn.date && s.src === 'sp') || { ids: [] }).ids; let made = 0, upd = 0;
     for (let i = 0; i < parts.length; i++) { const F = { Title: sn.date + '|' + (i + 1), Snap_Date: sn.date, Part: i + 1, Items_JSON: JSON.stringify(parts[i]), Item_Count: sn.items.length, Source_File: sn.file || '', Uploaded_By: meName() }, o = old.find(x => x.part === i + 1); if (o) { await ops.update(o.id, F); upd++; } else { await ops.create(F); made++; } }
-    for (const o of old.filter(x => x.part > parts.length)) { if (ops.del) await ops.del(o.id); else await ops.update(o.id, { Items_JSON: '[]', Item_Count: 0 }); }
+    const used = new Set(); for (let i = 0; i < parts.length; i++) { const o = old.find(x => x.part === i + 1); if (o) used.add(o.id); }
+    for (const o of old.filter(x => !used.has(x.id))) { if (ops.del) await ops.del(o.id); else await ops.update(o.id, { Items_JSON: '[]', Item_Count: 0 }); }
     return { made, upd, parts: parts.length };
   }
   const webOps = () => ({
@@ -122,19 +125,22 @@
   function mapN(F) { const names = S.cols && S.cols.length ? S.cols : null, o = {}, miss = [], opt = ['Item_Count', 'Source_File', 'Uploaded_By']; Object.keys(F).forEach(k => { const n = names ? names.find(x => nz(x) === nz(k)) : k; if (n) o[n] = F[k]; else if (!opt.includes(k)) miss.push(k); }); if (miss.length) throw new Error('the list ' + LIST + ' has no column: ' + miss.join(', ')); return o; }
   function saveLocal(sn) { const L = locGet(); L[sn.date] = { items: sn.items.map(toArr), file: sn.file, by: meName(), at: Date.now() }; const keys = Object.keys(L).sort(); while (keys.length > 120) delete L[keys.shift()]; return locSet(L); }
   /* a file that carries only the JDE report (or only the count) is ADDED to the file already saved for that date — nothing already there is lost */
-  function mergeItems(p) {
-    const ex = S.snaps.find(x => x.date === p.date); if (!ex || (p.hasCount && p.hasRep) || (!p.hasCount && !p.hasRep)) return { items: p.items, file: p.name };
+  function mergeItems(p, exo) {
+    const ex = exo !== undefined ? exo : S.snaps.find(x => x.date === p.date); if (!ex || (p.hasCount && p.hasRep) || (!p.hasCount && !p.hasRep)) return { items: p.items, file: p.name };
     const by = new Map(ex.items.map(o => [o.c, Object.assign({}, o)])), keys = p.hasRep && !p.hasCount ? ['rp'] : FLD.filter(k => k !== 'rp');
     p.items.forEach(o => { let e = by.get(o.c); if (!e) { e = { c: o.c, d: o.d, u: o.u, qoh: null, rc: null, is: null, ph: null, vr: null, rp: null }; by.set(o.c, e); } if (!e.d) e.d = o.d; if (!e.u) e.u = o.u; keys.forEach(k => { if (o[k] != null) e[k] = o[k]; }); });
     return { items: [...by.values()], file: (ex.file && ex.file !== p.name ? ex.file + ' + ' : '') + p.name };
   }
   async function saveAll() {
     if (S.busy || !S.pend.length) return; if (!canUp()) return say('You need upload permission to save files.', 1); S.busy = true; let ok = 0, loc = 0; const errs = [];
-    for (const p of S.pend.slice()) {
-      const mg = mergeItems(p), sn = { date: p.date, file: mg.file, items: mg.items }; say('⏳ Saving ' + dmy(p.date) + '…');
-      try { await saveSnap(sn, webOps()); ok++; try { addActivity('upload', 'RM & PM stock file ' + p.date); } catch (x) { } }
-      catch (e) { const done = saveLocal(sn); if (done) { loc++; errs.push(dmy(p.date) + ': ' + (e.message || e) + ' — kept on this device'); } else errs.push(dmy(p.date) + ': ' + (e.message || e) + ' (and this device is full)'); }
-      S.pend = S.pend.filter(x => x !== p);
+    /* files of the SAME date are merged one after the other and saved ONCE — saving them one by one used to write two sets of rows for that date (Items doubled) */
+    const byDate = new Map(); S.pend.slice().forEach(p => { if (!byDate.has(p.date)) byDate.set(p.date, []); byDate.get(p.date).push(p); });
+    for (const [date, list] of byDate) {
+      let cur = S.snaps.find(x => x.date === date) || null; list.forEach(p => { const mg = mergeItems(p, cur); cur = { items: mg.items, file: mg.file, date }; });
+      const sn = { date, file: cur.file, items: cur.items }; say('⏳ Saving ' + dmy(date) + '…');
+      try { await saveSnap(sn, webOps()); ok++; try { addActivity('upload', 'RM & PM stock file ' + date); } catch (x) { } }
+      catch (e) { const done = saveLocal(sn); if (done) { loc++; errs.push(dmy(date) + ': ' + (e.message || e) + ' — kept on this device'); } else errs.push(dmy(date) + ': ' + (e.message || e) + ' (and this device is full)'); }
+      S.pend = S.pend.filter(x => !list.includes(x));
     }
     S.busy = false; S.ids = null; await loadSnaps(true); const last = S.snaps[S.snaps.length - 1]; if (last) { S.a = last.date; S.b = ''; } S.tab = 'dash';
     say((ok ? '✔ ' + ok + ' file(s) saved to SharePoint. ' : '') + (loc ? '⚠ ' + loc + ' kept on this device only — ' + errs.join(' · ') : ''), loc > 0); render();
