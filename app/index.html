@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFPC Warehouse – Android app</title>
+<link rel="icon" href="../icons/orbit-192.png">
+<style>
+  :root { --deep:#3B1250; --bright:#8E44AD; --brand:#702C8C; --ink:#0F172A; --sub:#475569; --line:#E3E7F0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", Roboto, Arial, sans-serif; background:#F6F4F9; color:var(--ink); }
+  header { background: linear-gradient(135deg, var(--deep), var(--bright)); color:#fff; padding: 36px 20px 80px; text-align:center; border-radius: 0 0 28px 28px; }
+  header img { width: 84px; height: 84px; border-radius: 22px; background: rgba(255,255,255,.18); padding: 8px; }
+  h1 { margin: 14px 0 4px; font-size: 26px; }
+  header p { margin: 0; opacity: .85; font-size: 14px; }
+  main { max-width: 560px; margin: -56px auto 40px; padding: 0 16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius: 20px; padding: 22px; margin-bottom: 16px; box-shadow: 0 8px 24px rgba(59,18,80,.08); }
+  .dl { display:block; text-align:center; background: var(--brand); color:#fff; text-decoration:none; font-weight:700; font-size:18px; padding: 18px; border-radius: 14px; }
+  .dl:active { opacity:.85; }
+  .ver { text-align:center; color:var(--sub); font-size:13px; margin-top:10px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  ol { margin: 0; padding-inline-start: 22px; line-height: 1.7; font-size: 14px; }
+  .ar { direction: rtl; text-align: right; font-family: Tahoma, "Segoe UI", Arial, sans-serif; }
+  .tip { background:#FEF3C7; color:#92400E; border-radius:12px; padding:12px 14px; font-size:13px; margin-top:12px; }
+  #qr { display:flex; justify-content:center; margin-top: 8px; }
+  .small { color:var(--sub); font-size:12px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <img src="../icons/orbit-192.png" alt="NFPC">
+  <h1>NFPC Warehouse</h1>
+  <p>ORBIT · Warehouse · Logistics · Equipment's — Android app</p>
+</header>
+<main>
+  <div class="card">
+    <a class="dl" id="dl" href="NFPC-Warehouse.apk" download>⬇&nbsp; Download for Android</a>
+    <div class="ver" id="ver">Android 8 or later</div>
+    <div class="tip" id="tip" hidden>You opened this page inside another app. For the download to work, tap ⋮ and choose <b>Open in Chrome</b>.</div>
+  </div>
+
+  <div class="card">
+    <h2>How to install</h2>
+    <ol>
+      <li>Open this page in <b>Chrome</b> and tap <b>Download for Android</b>.</li>
+      <li>When the download finishes, tap <b>Open</b> (or open it from Downloads).</li>
+      <li>The first time only: Android asks to allow <b>“Install unknown apps”</b> for Chrome – tap <b>Settings</b>, turn it on, then go back.</li>
+      <li>Tap <b>Install</b>, then <b>Open</b>.</li>
+      <li>Sign in with Microsoft 365 (your own or the common account), then log in with your user name and password.</li>
+    </ol>
+    <div class="tip">Updating? Just install the new file over the old one – your data and login stay. The app also tells you when a new version is available.</div>
+  </div>
+
+  <div class="card ar">
+    <h2>طريقة التثبيت</h2>
+    <ol>
+      <li>افتح هذه الصفحة في متصفح <b>Chrome</b> واضغط <b>Download for Android</b>.</li>
+      <li>بعد انتهاء التحميل اضغط <b>فتح</b> (أو افتح الملف من التنزيلات).</li>
+      <li>في أول مرة فقط: سيطلب أندرويد السماح بـ <b>«تثبيت التطبيقات غير المعروفة»</b> لمتصفح Chrome – اضغط <b>الإعدادات</b> وفعّل الخيار ثم ارجع.</li>
+      <li>اضغط <b>تثبيت</b> ثم <b>فتح</b>.</li>
+      <li>سجّل الدخول بحساب Microsoft 365 (حسابك أو الحساب المشترك)، ثم ادخل باسم المستخدم وكلمة المرور.</li>
+    </ol>
+    <div class="tip">للتحديث: ثبّت الملف الجديد فوق القديم – تبقى بياناتك وتسجيل دخولك. وسيخبرك التطبيق عند توفر إصدار جديد.</div>
+  </div>
+
+  <div class="card">
+    <h2>Share with staff</h2>
+    <div id="qr"></div>
+    <p class="small">Scan to open this page · <b>nfpc.alnajjar.in/app</b></p>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  // version from version.json (no cache)
+  fetch('version.json?t=' + Date.now()).then(r => r.json()).then(v => {
+    document.getElementById('ver').textContent = 'Version ' + v.versionName + '  ·  Android 8 or later' + (v.notes ? '  ·  ' + v.notes : '');
+    document.getElementById('dl').href = 'NFPC-Warehouse.apk?v=' + v.versionCode;
+  }).catch(() => {});
+  // in-app browsers (WhatsApp, Facebook, Instagram, Teams …) often block downloads
+  if (/WhatsApp|FBAN|FBAV|Instagram|Line\/|Teams|wv\)/i.test(navigator.userAgent)) document.getElementById('tip').hidden = false;
+  try { new QRCode(document.getElementById('qr'), { text: 'https://nfpc.alnajjar.in/app/', width: 180, height: 180, colorDark: '#3B1250' }); } catch (e) {}
+</script>
+</body>
+</html>
