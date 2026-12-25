@@ -15,8 +15,9 @@
   const wrPol = p => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} };
   /* the rule that applies to the signed-in (non-admin) user: his own entry wins over "Everyone" */
   /* the pages added in builds 576–617 are for administrators only until an administrator sets them to “Show” for a user (or for Everyone) — a page with no rule is hidden from everybody else */
-  const ADMIN_ONLY = new Set(['lgtrips', 'api', 'cpx', 'uomm'].concat(Array.isArray(window.ORBIT_ADMIN_ONLY_PAGES) ? window.ORBIT_ADMIN_ONLY_PAGES : []));
-  window.ORBIT_ADMIN_ONLY = ADMIN_ONLY;
+  /* RULE: every NEW page / module is added to this list when it is built — it stays hidden from everybody except administrators until an administrator sets it to Show (for a user or for Everyone) in Admin Console → Module access */
+  const ADMIN_ONLY = new Set(['lgtrips', 'api', 'cpx', 'uomm', 'whk', 'whot', 'whprod', 'jdecalc', 'eqw', 'demandplan'].concat(Array.isArray(window.ORBIT_ADMIN_ONLY_PAGES) ? window.ORBIT_ADMIN_ONLY_PAGES : []));
+  window.ORBIT_ADMIN_ONLY = ADMIN_ONLY; window.ORBIT_VIEW_RULE = v => { try { return eff()[v] || ''; } catch (e) { return ''; } };
   function eff() { const u = currentUser; if (!u || u.role === 'admin') return {}; const P = rdPol().users, a = (P['*'] || {}).m || {}, m = (P[uname(u)] || {}).m || {}, r = Object.assign({}, a, m); ADMIN_ONLY.forEach(v => { if (!r[v]) r[v] = 'hide'; }); return r; }
   const _lvl = acLevel;
   acLevel = function (view) { const b = _lvl.apply(this, arguments), e = eff()[view]; if (!e || SKIPV.has(view)) return b; if (e === 'hide') return 'none'; if (e === 'view') return b === 'none' ? b : 'view'; if (e === 'show') return b === 'none' && !((currentUser.viewAccess || {})[view] === false) ? 'full' : b; return b; };
