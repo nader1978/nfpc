@@ -122,3 +122,11 @@ body.ds-soft .sdb-go button.main{background:rgba(var(--dvt),.14)!important;color
 body.ds-soft.dark .dst-hero,body.ds-soft.dark .dst-wh{color:#e2e8f0;background:linear-gradient(120deg,rgba(var(--dvt),.30),rgba(var(--dvt),.10)),var(--card,#1e293b)}
 body.ds-soft.dark .dst-hero .tm b,body.ds-soft.dark .dst-hero .hint,body.ds-soft.dark .sdb-go button.main,body.ds-soft.dark .dst-back{color:#fff!important}body.ds-soft.dark .dst-hero .ic,body.ds-soft.dark .dst-back{background:rgba(255,255,255,.1)!important}`;
   (document.head || document.documentElement).appendChild(s); })();
+
+/* build 965 — dashboards, pages and pop-up windows with a plain white background in light mode */
+(function () { if (document.querySelector('#whiteBgCss')) return; const s = document.createElement('style'); s.id = 'whiteBgCss';
+  s.textContent = `html body:not(.dark):not(.ds-ai) .view:has(.dst-bg),html body:not(.dark):not(.ds-ai) .view:has(.sdb-host),html body:not(.dark):not(.ds-ai) .view:has(.ew-wrap){background:#fff!important;--bg:#fff;--card:#fff;--gray-50:#f8fafc;--gray-100:#f1f5f9}
+html body:not(.dark):not(.ds-ai) .dst-bg,html body:not(.dark):not(.ds-ai) .sdb-host .dst-bg{background:#fff!important;--card:#fff;--gray-50:#f8fafc;--gray-100:#f1f5f9}
+html body:not(.dark):not(.ds-ai) .dst-ov .dst-win,html body:not(.dark):not(.ds-ai) .dst-ov .dst-b,html body:not(.dark):not(.ds-ai) .dst-ov .dst-bg,html body:not(.dark):not(.ds-ai) .modal-content,html body:not(.dark):not(.ds-ai) [role=dialog],html body:not(.dark):not(.ds-ai) #jdD>div,html body:not(.dark):not(.ds-ai) #wpDD>div{background:#fff!important;--card:#fff;--gray-50:#f8fafc;--gray-100:#f1f5f9}
+html body:not(.dark):not(.ds-ai) .sdb-k,html body:not(.dark):not(.ds-ai) .sdb-p,html body:not(.dark):not(.ds-ai) .ew-sec{background:#fff}`;
+  (document.head || document.documentElement).appendChild(s); })();
