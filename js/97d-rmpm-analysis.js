@@ -41,7 +41,10 @@
   const HMAP = [['c', /^(2nditemnumber|itemnumber|itemcode|2nditem|item|code|itemno)$/], ['d', /^(description|itemdescription|desc|itemname|name)$/], ['u', /^(um|uom|unit|unitofmeasure)$/], ['qoh', /^(quantityonhand|onhand|qoh|systemqty|systemquantity|systemstock)$/], ['rc', /^(newrcpt|newreceipt|newreceipts|receipt|receipts|rcpt)$/], ['is', /^(issue|issues)$/], ['ph', /^(physical|physicalcount|physicalqty|counted|countedqty)$/], ['vr', /^(variance|var)$/], ['rp', /^(qty|quantity)$/]];
   function parseWB(wb) {
     const out = new Map(), info = []; let hasCount = false, hasRep = false, isJde = false;
+    const hid = {}; try { ((wb.Workbook && wb.Workbook.Sheets) || []).forEach(x => { if (x && x.Hidden) hid[x.name] = 1; }); } catch (e) { }
     wb.SheetNames.forEach(sn => {
+      /* hidden sheets are old working sheets (e.g. a hidden “RM” with last week's quantities) — never read them */
+      if (hid[sn]) { info.push({ sheet: sn, type: 'ignored (hidden sheet)', n: 0 }); return; }
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null, blankrows: false }); let hi = -1, col = null;
       for (let i = 0; i < Math.min(rows.length, 40) && hi < 0; i++) { const hs = (rows[i] || []).map(normH), c = {}; hs.forEach((h, j) => { HMAP.forEach(([k, re]) => { if (c[k] == null && re.test(h)) c[k] = j; }); }); if (c.c != null && (c.rp != null || c.qoh != null || c.ph != null)) { hi = i; col = c; } }
       if (hi < 0) { info.push({ sheet: sn, type: 'skipped', n: 0 }); return; }
