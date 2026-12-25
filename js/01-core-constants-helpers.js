@@ -708,7 +708,7 @@ window.ORBFR = (function () {
 
 /* every field that opens something on DOUBLE-CLICK looks like a link: hand cursor, blue + underline on hover */
 (function () {
-  const cell = ['td[data-loc]', '[data-rdi]', '[data-dbd]', '[data-dr]', '[data-rkc]', '[data-pm]', 'th[data-who]', 'td.jc-code', 'td.dbl-link', '.dbl-link', '[data-dblk]', '[title*="ouble-click" i]:not(button):not(input):not(select):not(textarea):not(table):not(tbody):not(thead):not(tr):not(.view):not(.card):not(.modal):not(.sp-ov)'];
+  const cell = ['td[data-loc]', '[data-rdi]', '[data-dbd]', '[data-dr]', '[data-rkc]', '[data-pm]', 'th[data-who]', 'td.jc-code', 'td.dbl-link', '.dbl-link', '[data-dblk]', '[title*="ouble-click" i]:not(button):not(input):not(select):not(textarea):not(table):not(tbody):not(thead):not(tr):not(.view):not(.card):not(.modal):not(.sp-ov):not([title*="maximise" i]):not([title*="maximize" i]):not(.dst-wh)'];
   const row = ['tr[data-code]', 'tr[data-ose]', 'tr[data-pds]', 'tr[data-pdm]', 'tr[data-ri]', 'tr[data-rid]', 'tr[data-capr]', 'tr[data-open]', '#teBody tr[data-id]', '#fhTable tr[data-id]', '#wGRBBody tr[data-k]', '#roStaffBody tr[data-i]', 'tr[data-emp]', 'tr[title*="ouble-click" i]'];
   const st = document.createElement('style'); st.id = 'dblLinkCss';
   st.textContent = cell.join(',') + '{cursor:pointer}' + cell.map(c => c + ':hover').join(',') + '{color:#1f5fd6!important;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}'
