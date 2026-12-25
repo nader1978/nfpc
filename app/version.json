@@ -1,6 +1,6 @@
 {
- "versionCode": 5,
- "versionName": "26.12.25.4",
+ "versionCode": 6,
+ "versionName": "26.12.26",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "3D rack map screen · language option · Receiving Stocks"
+ "notes": "Rack Inspection, Rack Check, Rack Count by Batch, Warehouse report · one-time data download – screens open from the phone"
 }
