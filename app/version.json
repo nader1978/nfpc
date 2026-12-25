@@ -1,6 +1,6 @@
 {
- "versionCode": 4,
- "versionName": "26.12.25.3",
+ "versionCode": 5,
+ "versionName": "26.12.25.4",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Move RMPM (Bins) screen · language option · Receiving Stocks"
+ "notes": "3D rack map screen · language option · Receiving Stocks"
 }
