@@ -19,7 +19,7 @@
   /* every page marked NEW (recently developed) is hidden from all staff; the administrator releases it per user or for everyone in Admin Console → Module access */
   const ADMIN_ONLY = new Set(['lgtrips', 'api', 'cpx', 'uomm', 'whk', 'whot', 'whprod', 'jdecalc', 'eqw', 'demandplan'].concat(['emailer', 'warehouse', 'incupload', 'wmv', 'smv', 'dailytracker', 'g5', 'rpa', 'planning', 'demandplan', 'dailyplan', 'fdplan', 'fdlog', 'logplan', 'lgtrips', 'fddemand', 'mdp', 'roster', 'brkplan', 'leaveplan', 'listan', 'locsign', 'rklp', 'wh3d', 'whov', 'cinv', 'rkc', 'insp', 'flr', 'fla', 'fle', 'att', 'aem', 'otr', 'aprhub', 'jdecalc', 'whprod', 'otapp', 'otreq', 'otrep', 'foc', 'rmp', 'flt', 'eqw', 'prj', 'tt', 'mgt', 'mgw', 'whu', 'whdu', 'whtmp', 'opa']).concat(Array.isArray(window.ORBIT_ADMIN_ONLY_PAGES) ? window.ORBIT_ADMIN_ONLY_PAGES : []));
   window.ORBIT_ADMIN_ONLY = ADMIN_ONLY; window.ORBIT_VIEW_RULE = v => { try { return eff()[v] || ''; } catch (e) { return ''; } };
-  function eff() { const u = currentUser; if (!u || u.role === 'admin') return {}; const P = rdPol().users, a = (P['*'] || {}).m || {}, m = (P[uname(u)] || {}).m || {}, r = Object.assign({}, a, m); ADMIN_ONLY.forEach(v => { if (!r[v]) r[v] = 'hide'; }); return r; }
+  function eff() { const u = currentUser; if (!u || isSuperAdmin(u)) return {}; const P = rdPol().users, a = (P['*'] || {}).m || {}, m = (P[uname(u)] || {}).m || {}, r = Object.assign({}, a, m); ADMIN_ONLY.forEach(v => { if (!r[v]) r[v] = 'hide'; }); return r; }
   const _lvl = acLevel;
   acLevel = function (view) { const b = _lvl.apply(this, arguments), e = eff()[view]; if (!e || SKIPV.has(view)) return b; if (e === 'hide') return 'none'; if (e === 'view') return b === 'none' ? b : 'view'; if (e === 'show') return b === 'none' && !((currentUser.viewAccess || {})[view] === false) ? 'full' : b; return b; };
   const _hp = hasPerm;
@@ -179,9 +179,10 @@
     A.extra = out; if (adminOpen()) draw(); }
   const allExtra = () => { const seen = new Set(users.list.map(uname)), o = []; const add = x => { const k = uname(x); if (k && !seen.has(k)) { seen.add(k); o.push(Object.assign({ x: 1 }, x)); } };
     A.extra.forEach(add); xManual().forEach(n => add({ username: n, displayName: n, role: 'manual' })); (A.log || []).forEach(r => { if (r.user && !/^(system|unknown|\s*)$/i.test(r.user)) add({ username: r.user, displayName: r.user, role: 'log' }); }); return o; };
-  const people = () => users.list.filter(u => u.role !== 'admin').concat(allExtra()).sort((a, b) => String(a.displayName || a.username).localeCompare(String(b.displayName || b.username)));
+  const people = () => users.list.filter(u => !isSuperAdmin(u)).concat(allExtra()).sort((a, b) => String(a.displayName || a.username).localeCompare(String(b.displayName || b.username)));
   const stateOf = (who, v) => ((A.pol.users[who] || {}).m || {})[v] || '';
   function accHtml() {
+    if (!isSuperAdmin(currentUser)) return '<div class="card" style="padding:18px"><b>🔒 Module access</b><p style="margin:8px 0 0;color:var(--gray-600)">Only a <b>Super Admin</b> can change which modules and windows the administrators and the staff can see.</p></div>';
     const P = people(), who = A.who, isAll = who === '*', e = (A.pol.users[who] || {}).m || {}, all = (A.pol.users['*'] || {}).m || {}, q = A.q.toLowerCase();
     const cnt = Object.values(e).filter(Boolean).length;
     const opts = [['', isAll ? 'Default (by role)' : 'Same as Everyone / role'], ['show', '✅ Show'], ['view', '👁 View only'], ['hide', '🚫 Hide']];

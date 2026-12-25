@@ -572,6 +572,9 @@ function hasPerm(perm) {
   return role.perms.has('*') || role.perms.has(perm);
 }
 function isAdmin() { return currentUser && currentUser.role === 'admin'; }
+/* Super Admin = an administrator flagged superAdmin (or the built-in one). Until somebody is flagged, every administrator counts as super so nobody is locked out. Only a Super Admin sees everything and decides what the other administrators and the staff may see (Admin Console → Module access). */
+function isSuperAdmin(u) { u = u || currentUser; if (!u || u.role !== 'admin') return false; if (u.superAdmin || u.builtin) return true; try { return !users.list.some(x => x && x.role === 'admin' && (x.superAdmin || x.builtin)); } catch (e) { return true; } }
+const roleLbl = u => u && u.role === 'admin' && isSuperAdmin(u) && (u.superAdmin || u.builtin) ? 'Super Admin' : (ROLES[u.role] || {}).label || u.role;
 
 /* KPI arrow vs target: ▲ above · ▼ below · ■ (black) on target (as shown, rounded). Colour by meaning: higherGood = true → ▲ green / ▼ red; false (e.g. overtime) → ▲ red / ▼ green */
 function kpiArrow(v, base, higherGood, dec) { if (v == null || !isFinite(v)) return ''; base = base == null ? 100 : base; const f = Math.pow(10, dec || 0), r = Math.round(v * f) / f, b = Math.round(base * f) / f;

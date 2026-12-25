@@ -120,7 +120,7 @@ $('logoutBtn').addEventListener('click', () => {
 
 function onLoginComplete() {
   $('userName').textContent = currentUser.displayName;
-  $('userRole').textContent = ROLES[currentUser.role].label;
+  $('userRole').textContent = roleLbl(currentUser);
   $('userRole').className = 'user-role ' + currentUser.role;
   $('userAvatar').textContent = (currentUser.displayName || '?').charAt(0).toUpperCase();
   addActivity('auth', `Signed in as ${currentUser.username}`);
@@ -437,7 +437,7 @@ function userForm_open({ mode, user }) {
       <div class="form-grid">
         <div class="form-group" data-uf="username"><label>Username <span class="hint">— no spaces</span></label><input type="text" id="ufUsername" autocomplete="off" /></div>
         <div class="form-group" data-uf="display"><label>Display name</label><input type="text" id="ufDisplay" /></div>
-        <div class="form-group" data-uf="role"><label>Role</label><select id="ufRole"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option></select></div>
+        <div class="form-group" data-uf="role"><label>Role</label><select id="ufRole"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option><option value="super">Super Admin</option></select></div>
         <div class="form-group"><label>User email <span class="hint">— added in CC by default when sharing by email</span></label><input type="email" id="ufEmail" placeholder="name@company.com" /></div>
         <div class="form-group"><label>Line manager email <span class="hint">— used in TO by default when sharing by email</span></label><input type="email" id="ufMgr" placeholder="manager@company.com" /></div>
         <div class="form-group" data-uf="loc"><label>Location ID <span class="hint">— the warehouse this user works in. It limits what he sees and is saved with his uploads. Several: 4,5 · <b>0</b> (or ALL) = every location, for admin staff who are not administrators · empty = a non-admin sees no location data (admins always see all)</span></label><input type="text" id="ufLoc" placeholder="e.g. 4 — or 0 for all" /></div>
@@ -452,7 +452,7 @@ function userForm_open({ mode, user }) {
   const q = id => document.querySelector('#' + id), show = (k, on) => { const el = m.querySelector(`[data-uf="${k}"]`); if (el) el.style.display = on ? '' : 'none'; };
   show('username', mode === 'add'); show('display', mode !== 'me'); show('role', mode !== 'me'); show('loc', mode !== 'me'); show('prof', mode !== 'me'); try { tpFillSelect(q('ufProf'), user); } catch (e) {} show('password', mode === 'add');
   q('ufTitle').textContent = mode === 'add' ? '➕ Add User' : mode === 'edit' ? `✏ Edit ${user.username}` : '✉ My email & line manager';
-  q('ufUsername').value = ''; q('ufDisplay').value = user ? user.displayName || '' : ''; q('ufRole').value = user ? user.role : 'viewer';
+  q('ufUsername').value = ''; q('ufDisplay').value = user ? user.displayName || '' : ''; q('ufRole').value = user ? (user.role === 'admin' && user.superAdmin ? 'super' : user.role) : 'viewer'; { const o = q('ufRole').querySelector('option[value=super]'); if (o) o.hidden = o.disabled = !isSuperAdmin(currentUser); }
   q('ufEmail').value = user ? user.email || '' : ''; q('ufMgr').value = user ? user.managerEmail || '' : ''; q('ufLoc').value = user ? user.locationId || '' : ''; q('ufPassword').value = '';
   const st = (t, c) => { const el = q('ufStatus'); el.className = 'status-msg ' + (c || 'info'); el.textContent = t; };
   st('');
@@ -468,12 +468,12 @@ function userForm_open({ mode, user }) {
         saveUsers(); try { renderUsersView(); } catch (x) {}
         addActivity('auth', 'Updated own email settings');
       } else if (mode === 'edit') {
-        const role = q('ufRole').value;
+        const roleSel = q('ufRole').value, role = roleSel === 'super' ? 'admin' : roleSel, sup = roleSel === 'super';
         if (user.id === currentUser.id && role !== 'admin' && !confirm('You are demoting yourself. You will lose admin access. Continue?')) { fresh.disabled = false; return; }
-        user.displayName = q('ufDisplay').value.trim() || user.username; user.role = role; user.email = email; user.managerEmail = mgr; const oldLoc = user.locationId || ''; user.locationId = q('ufLoc').value.trim(); user.locUser = 1; user.profileId = q('ufProf').value; try { tpSetUserProfile(user); } catch (x) {} try { navApply(true); } catch (x) {}
+        user.displayName = q('ufDisplay').value.trim() || user.username; user.role = role; if (isSuperAdmin(currentUser)) { if (sup) user.superAdmin = true; else delete user.superAdmin; } user.email = email; user.managerEmail = mgr; const oldLoc = user.locationId || ''; user.locationId = q('ufLoc').value.trim(); user.locUser = 1; user.profileId = q('ufProf').value; try { tpSetUserProfile(user); } catch (x) {} try { navApply(true); } catch (x) {}
         try { tpSaveUserToSP(user, oldLoc !== user.locationId); } catch (x) {}
         saveUsers();
-        if (user.id === currentUser.id) { currentUser = user; applyPermissions(); $('userRole').textContent = ROLES[currentUser.role].label; $('userRole').className = 'user-role ' + currentUser.role; }
+        if (user.id === currentUser.id) { currentUser = user; applyPermissions(); $('userRole').textContent = roleLbl(currentUser); $('userRole').className = 'user-role ' + currentUser.role; }
         renderUsersView();
         addActivity('auth', `Updated user "${user.username}" (role: ${role})`);
       } else {
@@ -486,7 +486,7 @@ function userForm_open({ mode, user }) {
         const assign = await promptListAssignment({ username, allowedLists: [], editableLists: [] });
         if (assign === null) { m.style.display = 'flex'; fresh.disabled = false; return; }
         const salt = randomSalt(), hash = await hashPassword(password, salt);
-        users.list.push({ id: uid(), username, displayName: q('ufDisplay').value.trim() || username, role: q('ufRole').value, salt, hash, email, managerEmail: mgr, locationId: q('ufLoc').value.trim(), profileId: q('ufProf').value, mustChangePassword: false, allowedLists: assign.allowedLists, editableLists: assign.editableLists, createdAt: Date.now(), lastLogin: null });
+        users.list.push({ id: uid(), username, displayName: q('ufDisplay').value.trim() || username, role: q('ufRole').value === 'super' ? 'admin' : q('ufRole').value, superAdmin: q('ufRole').value === 'super' && isSuperAdmin(currentUser) ? true : undefined, salt, hash, email, managerEmail: mgr, locationId: q('ufLoc').value.trim(), profileId: q('ufProf').value, mustChangePassword: false, allowedLists: assign.allowedLists, editableLists: assign.editableLists, createdAt: Date.now(), lastLogin: null });
         saveUsers(); renderUsersView(); addActivity('auth', `Created user "${username}"`);
       }
       m.style.display = 'none';
@@ -508,7 +508,7 @@ function renderUsersView() {
     return `<tr>
       <td><code>${escapeHtml(u.username)}</code>${u.mustChangePassword ? ' <span class="badge required">CHANGE PW</span>' : ''}${u.spOff ? ' <span class="badge required" title="Switched off in the SharePoint login list">⛔ OFF in SharePoint</span>' : ''}</td>
       <td>${escapeHtml(u.displayName)}</td>
-      <td><span class="badge role-${u.role}">${ROLES[u.role].label}</span></td>
+      <td><span class="badge role-${u.role}">${roleLbl(u)}</span></td>
       <td style="font-size:12px;">${String(u.locationId || '').trim() === '0' ? '📍 0 — all locations' : u.locationId ? '📍 ' + escapeHtml(u.locationId) : '<em>' + (u.role === 'admin' ? 'all' : 'none') + '</em>'}${u.bu ? '<br><span style="color:var(--gray-500);">' + escapeHtml(u.bu) + '</span>' : ''}${typeof locWhName === 'function' && locWhName(u) ? '<br><span style="color:var(--gray-500);">' + escapeHtml(locWhName(u)) + '</span>' : ''}</td>
       <td style="font-size:12px;">${typeof tpLabel === 'function' && tpLabel(u) ? '🧭 ' + escapeHtml(tpLabel(u)) : '<em>' + (u.role === 'admin' ? 'all (admin)' : 'all') + '</em>'}${u.spProfile ? '<br><span style="color:var(--gray-500);">SharePoint: ' + escapeHtml(u.spProfile) + '</span>' : ''}</td>
       <td style="font-size:12px;">${u.email ? escapeHtml(u.email) : '<em>— no email —</em>'}<br><span style="color:var(--gray-500);">Mgr: ${u.managerEmail ? escapeHtml(u.managerEmail) : '—'}</span></td>
@@ -677,7 +677,7 @@ async function importUsersFromFile(file) {
   } else {
     currentUser = users.list.find(u => u.id === currentUser.id);
     applyPermissions();
-    $('userRole').textContent = ROLES[currentUser.role].label;
+    $('userRole').textContent = roleLbl(currentUser);
     $('userRole').className = 'user-role ' + currentUser.role;
     let msg = `Import complete!\n\nAdded: ${added}\nUpdated: ${updated}\nSkipped: ${skipped}`;
     if (!hasPasswords) msg += `\n\n⚠ Imported users must set a new password on first sign-in (default: changeme123).`;
