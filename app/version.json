@@ -1,6 +1,6 @@
 {
- "versionCode": 23,
- "versionName": "26.12.26.17",
+ "versionCode": 24,
+ "versionName": "26.12.26.18",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Daily WHs input in the Power App layout: date beside the category title, compact 3-column categories, quantities in one row, Add and Post & send in the bottom bar"
+ "notes": "Trips: loaded material list from the Trls_Task_Type choices, destinations and locations from WHs_Logistics_tbl regions. Daily WHs input: smaller date field, taller category buttons with bigger text"
 }
