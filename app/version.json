@@ -1,6 +1,6 @@
 {
- "versionCode": 22,
- "versionName": "26.12.26.16",
+ "versionCode": 23,
+ "versionName": "26.12.26.17",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Daily WHs input: smaller category tiles (4 per row) and the + Add button in the bottom bar, so entries are added without scrolling"
+ "notes": "Daily WHs input in the Power App layout: date beside the category title, compact 3-column categories, quantities in one row, Add and Post & send in the bottom bar"
 }
