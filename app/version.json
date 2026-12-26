@@ -1,6 +1,6 @@
 {
- "versionCode": 25,
- "versionName": "26.12.26.19",
+ "versionCode": 26,
+ "versionName": "26.12.26.20",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "App usage log: installs and updates per device, logins and logouts, screens opened and data changes; new admin screen App users & activity (Settings & Vehicle)"
+ "notes": "Expired SKU receive in a compact view: details, item and quantity fit on one screen"
 }
