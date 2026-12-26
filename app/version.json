@@ -1,6 +1,6 @@
 {
- "versionCode": 13,
- "versionName": "26.12.26.7",
+ "versionCode": 14,
+ "versionName": "26.12.26.8",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "5g Trucks Floor Load and Trls WHs IN/OUT in Power App design"
+ "notes": "Employees in Power App design: list, add / edit, status actions (RRF, resign, promotion, leave …), RRF history, summary and details"
 }
