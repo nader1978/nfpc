@@ -7,6 +7,10 @@
      otherwise the stock shown on the phone is wrong — the page warns.
    • SharePoint filters big lists (5 000+ items) only on INDEXED columns — the page shows the index status
      (the app still works without an index: it then reads the list and filters on the phone).
+   • USER GROUPS (Warehouse, Logistics, Engineering, Technicians …): each list can be limited to some groups, so a
+     user's phone downloads only the lists of the group(s) they are in. A user joins a group by name, or automatically
+     by a column of LoginUserList (e.g. BU_Desc = Logistics). Lists with no group ticked are for everyone.
+     Lists a user does not download still open from SharePoint when one of their screens needs them.
    ============================================================ */
 (function () {
   'use strict';
@@ -28,8 +32,11 @@
   const BAL = new Set(['SKUs_Received_Batch_tbl', 'SKUs_Movements_Batch_tbl', 'RMPM_Movements_tbl', 'RMPM_Receipts_tbl', 'Store_Inspections_RowDtls_tbl', 'Store_Racks_Setup_tbl']);
   /* small set-up lists: keep whole */
   const MASTER = new Set(['LoginUserList', 'AppConfig_tbl', 'WHs_tbl', 'Regions_tbl', 'Stores_Locations_tbl', 'Inventory_Item_List', 'UOM_tbl', 'Items_UOM_tbl', 'RMPM_Items_tbl', 'Task_Templates_tbl', 'Forklift_Units_tbl', 'Trls_Units_tbl', 'Truck_List_tbl', 'Route_Details_tbl']);
-  const rule0 = (n, i) => ({ n, on: true, mode: 'all', rows: 5000, dcol: '', days: 90, wh: false, whcol: '', ord: (i + 1) * 10 });
-  const S = { rules: [], refreshMin: 30, at: '', by: '', siteLists: [], cols: {}, q: '', show: 'all', msg: '', busy: false, loaded: false, dirty: false };
+  const rule0 = (n, i) => ({ n, g: [], on: true, mode: 'all', rows: 5000, dcol: '', days: 90, wh: false, whcol: '', ord: (i + 1) * 10 });
+  const GCOL = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#65a30d', '#dc2626'];
+  const SUG = ['Warehouse', 'Logistics', 'Engineering', 'Technicians'];
+  const nrm = v => String(v == null ? '' : v).trim().toLowerCase().replace(/\.0+$/, '');
+  const S = { groups: [], others: 'all', allLvl: 0, users: [], ucols: [], gOpen: true, prev: '', rules: [], refreshMin: 30, at: '', by: '', siteLists: [], cols: {}, q: '', show: 'all', msg: '', busy: false, loaded: false, dirty: false };
 
   async function ctx() { const c = await tpCtx(); if (!c) throw new Error('sign in / Site URL is not ready'); return c; }
   async function cfgItem(c) { const its = await fetchAllItems(c.siteId, c.listId, c.token); return its.find(x => String((x.fields || {}).Title || '').trim() === ITEM); }
@@ -41,6 +48,16 @@
       let j = null; if (it) { try { j = JSON.parse(String((it.fields || {}).Config_Value || '{}')); } catch (e) { } }
       if (j && Array.isArray(j.lists) && j.lists.length) { S.rules = j.lists.map((r, i) => Object.assign(rule0(r.n, i), r)); S.refreshMin = +j.refreshMin || 0; S.at = j.at || ''; S.by = j.by || ''; }
       else { S.rules = DEF.map(rule0); S.refreshMin = 30; S.at = ''; S.by = ''; }
+      S.groups = (j && Array.isArray(j.groups)) ? j.groups.map((g, i) => ({ id: g.id || 'g' + i, name: g.name || 'Group ' + (i + 1), users: (g.users || []).map(nrm), col: g.col || '', vals: g.vals || [] })) : [];
+      S.others = (j && j.others) || 'all'; S.allLvl = (j && +j.allLvl) || 0;
+      S.rules.forEach(r => { r.g = Array.isArray(r.g) ? r.g.filter(id => S.groups.some(g => g.id === id)) : []; });
+      // the app users (LoginUserList) for the groups
+      try {
+        const u = await resolveIds(getGlobalSiteUrl(), 'LoginUserList', c.token), its = await fetchAllItems(u.siteId, u.listId, c.token);
+        S.users = its.map(x => x.fields || {}).filter(f => String(f.User_Name || '').trim());
+        const ks = new Set(); S.users.forEach(f => Object.keys(f).forEach(k => ks.add(k)));
+        S.ucols = [...ks].filter(k => !/^(@|_|id$|ContentType|Attachments|Edit|LinkTitle|DocIcon|ItemChildCount|FolderChildCount|AppAuthor|AppEditor|Author|Editor|Created|Modified|Password|Pwd|User_Name$)/i.test(k) && !/pass/i.test(k)).sort();
+      } catch (e) { S.users = []; S.ucols = []; }
       // all lists of the site, for "Add list"
       try {
         let url = `https://graph.microsoft.com/v1.0/sites/${c.siteId}/lists?$select=id,displayName,list&$top=999`, out = [];
@@ -77,11 +94,14 @@
     if (bad.length) { S.msg = '⚠ Choose the date column for: ' + bad.map(r => r.n).join(', '); render(); return; }
     const badW = S.rules.filter(r => r.wh && !r.whcol);
     if (badW.length) { S.msg = '⚠ Choose the warehouse column for: ' + badW.map(r => r.n).join(', '); render(); return; }
+    const gBad = S.groups.filter(g => !String(g.name || '').trim());
+    if (gBad.length) { S.msg = '⚠ Give every user group a name.'; render(); return; }
     S.busy = true; S.msg = 'Saving…'; render();
     try {
       const by = (typeof getCurrentUserValue === 'function' ? getCurrentUserValue() : '') || (window.currentUser && currentUser.username) || '';
-      const P = { v: 1, at: new Date().toISOString(), by, refreshMin: +S.refreshMin || 0,
-        lists: S.rules.map(r => ({ n: r.n, on: !!r.on, mode: r.mode, rows: +r.rows || 0, dcol: r.dcol || '', days: +r.days || 0, wh: !!r.wh, whcol: r.whcol || '', ord: +r.ord || 0 })) };
+      const P = { v: 2, at: new Date().toISOString(), by, refreshMin: +S.refreshMin || 0, others: S.others, allLvl: +S.allLvl || 0,
+        groups: S.groups.map(g => ({ id: g.id, name: String(g.name).trim(), users: g.users || [], col: g.col || '', vals: (g.vals || []).map(v => String(v).trim()).filter(Boolean) })),
+        lists: S.rules.map(r => ({ n: r.n, g: r.g || [], on: !!r.on, mode: r.mode, rows: +r.rows || 0, dcol: r.dcol || '', days: +r.days || 0, wh: !!r.wh, whcol: r.whcol || '', ord: +r.ord || 0 })) };
       const val = JSON.stringify(P), c = await ctx(), ex = await cfgItem(c);
       if (ex) await updateItem(c.siteId, c.listId, ex.id, spCoerceFields(c.listId, { Config_Value: val }), c.token); else await createItem(c.siteId, c.listId, { Title: ITEM, Config_Value: val }, c.token);
       try { localStorage.setItem(LSK, val); } catch (e) { }
@@ -89,6 +109,43 @@
       S.msg = '✔ Saved — phones use the new settings at their next start-up or background refresh. Users can also tap Profile ▸ Download all data again.';
     } catch (e) { S.msg = '⚠ Could not save: ' + e.message; }
     S.busy = false; render();
+  }
+
+  /* the same group / list choice the Android app makes for a user */
+  const gOf = u => S.groups.filter(g => (g.users || []).includes(nrm(u.User_Name)) || (g.col && (g.vals || []).some(v => nrm(v) === nrm(u[g.col])))).map(g => g.id);
+  const listsOf = u => { const st = S.rules.filter(r => r.on); if (S.allLvl > 0 && +u.Access_Level >= S.allLvl) return st; const my = gOf(u);
+    if (!my.length) return S.others === 'all' ? st : st.filter(r => !(r.g || []).length); return st.filter(r => !(r.g || []).length || r.g.some(x => my.includes(x))); };
+  const gCol = id => GCOL[Math.max(0, S.groups.findIndex(g => g.id === id)) % GCOL.length];
+  const members = g => S.users.filter(u => gOf(u).includes(g.id));
+  const uName = u => String(u.User_Name || '').trim();
+
+  function groupsPanel() {
+    const noGrp = S.users.filter(u => !gOf(u).length), pu = S.users.find(u => nrm(u.User_Name) === S.prev), pl = pu ? listsOf(pu) : null;
+    const card = (g, i) => { const c = GCOL[i % GCOL.length], m = members(g), nl = S.rules.filter(r => r.on && (r.g || []).includes(g.id)).length;
+      const vals = g.col ? [...new Set(S.users.map(u => String(u[g.col] == null ? '' : u[g.col]).trim()).filter(Boolean))].sort().slice(0, 200) : [];
+      return `<div style="border:1px solid ${c}55;border-left:5px solid ${c};border-radius:12px;padding:10px 12px;background:#fff;min-width:300px;flex:1 1 320px">
+        <div style="display:flex;gap:8px;align-items:center"><input data-as="gname" data-g="${g.id}" value="${esc(g.name)}" placeholder="Group name" style="font-weight:700;font-size:14px;flex:1;padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px">
+          <span style="font-size:12px;color:#475569;white-space:nowrap">👤 ${m.length} · 📋 ${nl} lists</span><button type="button" class="secondary" data-as="gdel" data-g="${g.id}" title="Delete group">🗑</button></div>
+        <div style="margin-top:8px;font-size:12px;color:#475569">Auto-join users whose <select data-as="gcol" data-g="${g.id}"><option value="">— column of LoginUserList —</option>${S.ucols.map(k => `<option value="${esc(k)}" ${k === g.col ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+          ${g.col ? ` is <input data-as="gvals" data-g="${g.id}" list="asv_${g.id}" value="${esc((g.vals || []).join(', '))}" placeholder="value, value…" style="min-width:150px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:8px"><datalist id="asv_${g.id}">${vals.map(v => `<option value="${esc(v)}">`).join('')}</datalist>` : ''}</div>
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center">${(g.users || []).map(n => { const u = S.users.find(x => nrm(x.User_Name) === n); return `<span style="background:${c}18;color:${c};border-radius:14px;padding:2px 4px 2px 10px;font-size:12px;font-weight:600">${esc(u ? uName(u) : n)} <button type="button" data-as="gurm" data-g="${g.id}" data-u="${esc(n)}" style="border:0;background:none;color:${c};cursor:pointer">✕</button></span>`; }).join('')}
+          <select data-as="guadd" data-g="${g.id}" style="font-size:12px"><option value="">＋ add user…</option>${S.users.filter(u => !(g.users || []).includes(nrm(u.User_Name))).map(u => `<option value="${esc(nrm(u.User_Name))}">${esc(uName(u))}${u.BU_Desc ? ' · ' + esc(u.BU_Desc) : ''}</option>`).join('')}</select></div>
+        ${m.length ? `<div style="margin-top:6px;font-size:11px;color:#64748b">Members: ${m.slice(0, 12).map(u => esc(uName(u))).join(', ')}${m.length > 12 ? ' … +' + (m.length - 12) : ''}</div>` : '<div style="margin-top:6px;font-size:11px;color:#b45309">No member yet – add users or an auto-join column.</div>'}</div>`; };
+    return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;margin-bottom:12px;background:#f8fafc">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:14px">👥 User groups</b><span style="font-size:12px;color:#64748b">— each phone downloads only the lists of its user's group(s)</span>
+        <span style="flex:1"></span><button type="button" class="secondary" data-as="gpanel">${S.gOpen ? '▴ Hide' : '▾ Show'}</button></div>
+      ${!S.gOpen ? '' : `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button type="button" class="success" data-as="gadd">＋ Add group</button>
+        ${S.groups.length ? '' : `<button type="button" class="secondary" data-as="gsug">✨ Add suggested groups (${SUG.join(', ')})</button>`}
+        <label style="font-size:13px">Users in no group get <select data-as="others"><option value="all" ${S.others === 'all' ? 'selected' : ''}>all start-up lists</option><option value="shared" ${S.others === 'shared' ? 'selected' : ''}>only the lists for everyone</option></select></label>
+        <label style="font-size:13px">Access level ≥ <input type="number" min="0" data-as="alllvl" value="${esc(S.allLvl)}" style="width:56px"> gets all lists <span style="color:#94a3b8">(0 = off)</span></label></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${S.groups.map(card).join('') || '<div style="font-size:13px;color:#64748b">No groups yet – every user downloads all start-up lists.</div>'}</div>
+      ${S.users.length ? `<div style="margin-top:10px;font-size:12px;color:${noGrp.length ? '#b45309' : '#047857'}">${noGrp.length ? `⚠ ${noGrp.length} user(s) in no group (${S.others === 'all' ? 'they download all start-up lists' : 'they download only the lists for everyone'}): ${noGrp.slice(0, 15).map(u => esc(uName(u))).join(', ')}${noGrp.length > 15 ? ' …' : ''}` : '✓ every user is in a group'}</div>` : '<div style="margin-top:10px;font-size:12px;color:#b45309">LoginUserList could not be read – users cannot be picked.</div>'}
+      <div style="margin-top:10px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🔍 Preview a user's phone <select data-as="prev"><option value="">— choose user —</option>${S.users.map(u => `<option value="${esc(nrm(u.User_Name))}" ${nrm(u.User_Name) === S.prev ? 'selected' : ''}>${esc(uName(u))}</option>`).join('')}</select>
+        ${pl ? `<span><b>${pl.length}</b> of ${S.rules.filter(r => r.on).length} start-up lists · groups: ${gOf(pu).map(id => `<b style="color:${gCol(id)}">${esc((S.groups.find(g => g.id === id) || {}).name)}</b>`).join(', ') || (S.allLvl > 0 && +pu.Access_Level >= S.allLvl ? 'access level – all lists' : 'none')}</span>` : ''}</div>
+      ${pl ? `<div style="margin-top:4px;font-size:11px;color:#475569">${pl.map(r => esc(r.n)).join(' · ')}</div>` : ''}`}
+    </div>`;
   }
 
   const ixTag = (n, col) => { const C = S.cols[n]; if (!col || !C || C.loading) return ''; const x = (C.all || []).find(c => c.n === col); if (!x) return '<span class="as-w">column not found</span>';
@@ -102,6 +159,8 @@
     return `<tr class="${r.on ? '' : 'as-off'}">
       <td><input type="number" data-as="set" data-n="${esc(r.n)}" data-k="ord" value="${esc(r.ord)}" style="width:56px"></td>
       <td><label class="as-sw"><input type="checkbox" data-as="chk" data-n="${esc(r.n)}" data-k="on" ${r.on ? 'checked' : ''}> start-up</label></td>
+      <td>${!S.groups.length ? '<span class="as-mut">👥 everyone</span>' : `<div style="display:flex;flex-wrap:wrap;gap:4px;max-width:260px">${S.groups.map(g => { const on = (r.g || []).includes(g.id), c = gCol(g.id);
+        return `<button type="button" data-as="gtog" data-n="${esc(r.n)}" data-g="${g.id}" style="border:1px solid ${on ? c : '#cbd5e1'};background:${on ? c : '#fff'};color:${on ? '#fff' : '#64748b'};border-radius:14px;padding:2px 9px;font-size:11px;font-weight:600;cursor:pointer">${esc(g.name)}</button>`; }).join('')}</div>${(r.g || []).length ? '' : '<div class="as-mut" style="font-size:11px">no group ticked = everyone</div>'}${r.n === 'LoginUserList' || r.n === 'AppConfig_tbl' ? '<div class="as-tag">always downloaded</div>' : ''}`}</td>
       <td><b>${esc(r.n)}</b>${bal ? '<div class="as-tag as-bal">⚖ balance list – keep whole history</div>' : mas ? '<div class="as-tag">set-up list – keep whole</div>' : ''}${risky ? '<div class="as-w">⚠ stock on the phone will be wrong with this setting</div>' : ''}</td>
       <td><select data-as="set" data-n="${esc(r.n)}" data-k="mode"><option value="all" ${r.mode === 'all' ? 'selected' : ''}>Whole list</option><option value="rows" ${r.mode === 'rows' ? 'selected' : ''}>Newest N rows</option><option value="days" ${r.mode === 'days' ? 'selected' : ''}>Last N days</option></select></td>
       <td>${r.mode === 'rows' ? `<input type="number" min="1" data-as="set" data-n="${esc(r.n)}" data-k="rows" value="${esc(r.rows)}" style="width:86px"> rows`
@@ -116,12 +175,12 @@
     if (!S.loaded) { b.innerHTML = `<div style="padding:14px">${S.busy ? 'Reading…' : '<button type="button" class="success" data-as="load">Load the app sync settings</button>'}</div>`; return; }
     const rs = S.rules.slice().sort((a, z) => (+a.ord || 0) - (+z.ord || 0));
     const q = S.q.trim().toLowerCase();
-    const vis = rs.filter(r => (!q || r.n.toLowerCase().includes(q)) && (S.show === 'all' || (S.show === 'on' && r.on) || (S.show === 'off' && !r.on) || (S.show === 'flt' && (r.mode !== 'all' || r.wh)) || (S.show === 'warn' && BAL.has(r.n) && r.mode !== 'all')));
+    const vis = rs.filter(r => (!q || r.n.toLowerCase().includes(q)) && (S.show === 'all' || (S.show === 'on' && r.on) || (S.show === 'off' && !r.on) || (S.show === 'flt' && (r.mode !== 'all' || r.wh)) || (S.show === 'warn' && BAL.has(r.n) && r.mode !== 'all') || (S.show === 'grp' && (r.g || []).length)));
     const tile = (n, l, c, f) => `<button type="button" data-as="show" data-f="${f}" style="border:1px solid ${S.show === f ? c : '#e2e8f0'};background:${S.show === f ? c + '18' : '#fff'};border-radius:12px;padding:10px 16px;min-width:130px;text-align:left;cursor:pointer"><div style="font-size:22px;font-weight:700;color:${c}">${n}</div><div style="font-size:12px;color:#475569">${l}</div></button>`;
     const nWarn = rs.filter(r => BAL.has(r.n) && r.mode !== 'all').length;
     const free = S.siteLists.filter(l => !S.rules.some(r => r.n === l.n));
     b.innerHTML = `
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${tile(rs.length, 'lists in the settings', '#334155', 'all')}${tile(rs.filter(r => r.on).length, '📲 downloaded at start-up', '#047857', 'on')}${tile(rs.filter(r => !r.on).length, 'only when a screen opens it', '#64748b', 'off')}${tile(rs.filter(r => r.mode !== 'all' || r.wh).length, '🔎 filtered (rows / days / warehouse)', '#4f46e5', 'flt')}${tile(nWarn, '⚠ balance lists not whole', nWarn ? '#b91c1c' : '#64748b', 'warn')}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${tile(rs.length, 'lists in the settings', '#334155', 'all')}${tile(rs.filter(r => r.on).length, '📲 downloaded at start-up', '#047857', 'on')}${tile(rs.filter(r => !r.on).length, 'only when a screen opens it', '#64748b', 'off')}${tile(rs.filter(r => r.mode !== 'all' || r.wh).length, '🔎 filtered (rows / days / warehouse)', '#4f46e5', 'flt')}${tile(S.groups.length, '👥 user groups · ' + rs.filter(r => (r.g || []).length).length + ' lists limited', '#0891b2', 'grp')}${tile(nWarn, '⚠ balance lists not whole', nWarn ? '#b91c1c' : '#64748b', 'warn')}</div>
       <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:13px;color:#334155">
         The NFPC Warehouse Android app reads these settings at every start-up. <b>Start-up</b> lists are downloaded with the progress bar at the first login and refreshed in the background; the others only when a screen opens them. The rows rule applies in both cases.
         <div style="margin-top:6px;color:#64748b">⚖ Balance lists add up all records (stock, batches, rack positions) – keep them <b>Whole list</b>, use <b>my warehouse</b> to make them smaller. A date range is safe for history lists (trips, OT, daily data, inspections, tasks). SharePoint filters lists over 5 000 items only on <b>indexed</b> columns (List settings ▸ Indexed columns); without an index the phone reads the list and filters it itself.</div>
@@ -135,7 +194,8 @@
         <input type="search" data-as="q" placeholder="Search list…" value="${esc(S.q)}" style="min-width:180px">
         <span style="font-size:12px;color:#64748b">Last saved: ${esc(S.at ? new Date(S.at).toLocaleString() : '— (built-in list in use)')}${S.by ? ' by ' + esc(S.by) : ''}</span>
       </div>
-      <div class="whk-w" style="overflow:auto"><table class="whk-t" id="appsyncTbl"><thead><tr><th>Order</th><th>Download</th><th>List</th><th>Rows</th><th>Range</th><th>Warehouse</th><th></th></tr></thead><tbody>${vis.map(row).join('') || '<tr><td colspan="7" style="color:#64748b">No list matches.</td></tr>'}</tbody></table></div>`;
+      ${groupsPanel()}
+      <div class="whk-w" style="overflow:auto"><table class="whk-t" id="appsyncTbl"><thead><tr><th>Order</th><th>Download</th><th>Who downloads it</th><th>List</th><th>Rows</th><th>Range</th><th>Warehouse</th><th></th></tr></thead><tbody>${vis.map(row).join('') || '<tr><td colspan="8" style="color:#64748b">No list matches.</td></tr>'}</tbody></table></div>`;
     const st = Q('#appsyncStatus'); if (st) st.textContent = S.msg || '';
     const qi = Q('#view-appsync input[data-as="q"]'); if (qi && S._qf) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
   }
@@ -143,6 +203,13 @@
   const R = n => S.rules.find(r => r.n === n);
   document.addEventListener('click', e => {
     const v = Q('#view-appsync'); if (!v || !v.contains(e.target)) return; const t = e.target.closest('[data-as]'); if (!t || t.tagName === 'SELECT' || t.tagName === 'INPUT') return; const a = t.dataset.as;
+    const G = id => S.groups.find(g => g.id === id);
+    if (a === 'gpanel') { S.gOpen = !S.gOpen; render(); return; }
+    if (a === 'gadd') { S.groups.push({ id: 'g' + Date.now().toString(36), name: 'New group', users: [], col: '', vals: [] }); S.dirty = true; render(); return; }
+    if (a === 'gsug') { SUG.forEach((n, i) => S.groups.push({ id: 'g' + Date.now().toString(36) + i, name: n, users: [], col: '', vals: [] })); S.dirty = true; render(); return; }
+    if (a === 'gdel') { const g = G(t.dataset.g); if (!g || !confirm('Delete the group "' + g.name + '"? Its lists become lists for everyone (unless ticked for another group).')) return; S.groups = S.groups.filter(x => x !== g); S.rules.forEach(r => r.g = (r.g || []).filter(id => id !== g.id)); S.dirty = true; render(); return; }
+    if (a === 'gurm') { const g = G(t.dataset.g); if (g) g.users = g.users.filter(u => u !== t.dataset.u); S.dirty = true; render(); return; }
+    if (a === 'gtog') { const r = R(t.dataset.n); if (!r) return; r.g = r.g || []; r.g = r.g.includes(t.dataset.g) ? r.g.filter(x => x !== t.dataset.g) : r.g.concat(t.dataset.g); S.dirty = true; render(); return; }
     if (a === 'load') load(); else if (a === 'save') save();
     else if (a === 'show') { S.show = S.show === t.dataset.f ? 'all' : t.dataset.f; render(); }
     else if (a === 'defaults') { if (confirm('Replace the settings with the built-in list (all lists whole, at start-up)? Save afterwards to apply.')) { S.rules = DEF.map(rule0); S.refreshMin = 30; S.dirty = true; render(); } }
@@ -152,6 +219,14 @@
   document.addEventListener('change', e => {
     const v = Q('#view-appsync'); if (!v || !v.contains(e.target)) return; const t = e.target.closest('[data-as]'); if (!t) return; const a = t.dataset.as;
     if (a === 'refresh') { S.refreshMin = +t.value; S.dirty = true; render(); return; }
+    const G = S.groups.find(g => g.id === t.dataset.g);
+    if (a === 'gname' && G) { G.name = t.value; S.dirty = true; render(); return; }
+    if (a === 'gcol' && G) { G.col = t.value; if (!G.col) G.vals = []; S.dirty = true; render(); return; }
+    if (a === 'gvals' && G) { G.vals = t.value.split(',').map(x => x.trim()).filter(Boolean); S.dirty = true; render(); return; }
+    if (a === 'guadd' && G) { if (t.value && !G.users.includes(t.value)) G.users.push(t.value); S.dirty = true; render(); return; }
+    if (a === 'others') { S.others = t.value; S.dirty = true; render(); return; }
+    if (a === 'alllvl') { S.allLvl = +t.value || 0; S.dirty = true; render(); return; }
+    if (a === 'prev') { S.prev = t.value; render(); return; }
     if (a === 'add') { const n = t.value; if (!n || R(n)) return; S.rules.push(Object.assign(rule0(n, S.rules.length), { ord: Math.max(0, ...S.rules.map(r => +r.ord || 0)) + 10 })); S.dirty = true; render(); return; }
     const r = R(t.dataset.n); if (!r) return; const k = t.dataset.k;
     if (a === 'chk') { r[k] = t.checked; if (k === 'wh' && r.wh) cols(r.n); }
