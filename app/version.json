@@ -1,6 +1,6 @@
 {
- "versionCode": 20,
- "versionName": "26.12.26.14",
+ "versionCode": 21,
+ "versionName": "26.12.26.15",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "ODO adjust (forklift and trailer units) is now limited to access level 12 and above; other users see the screens read-only"
+ "notes": "Planned Trips fixed: shows the uploaded plan trips (yesterday, today, tomorrow); supervisors level 7+ see all drivers, drivers see the trips on their file number"
 }
