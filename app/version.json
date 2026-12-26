@@ -1,6 +1,6 @@
 {
- "versionCode": 21,
- "versionName": "26.12.26.15",
+ "versionCode": 22,
+ "versionName": "26.12.26.16",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Planned Trips fixed: shows the uploaded plan trips (yesterday, today, tomorrow); supervisors level 7+ see all drivers, drivers see the trips on their file number"
+ "notes": "Daily WHs input: smaller category tiles (4 per row) and the + Add button in the bottom bar, so entries are added without scrolling"
 }
