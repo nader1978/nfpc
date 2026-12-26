@@ -148,6 +148,10 @@ async function fetchWithRetry(url, options = {}, context = '') {
       await new Promise(r => setTimeout(r, wait));
       continue;
     }
+    /* 401 (expired / invalid token lifetime): get a fresh token silently and repeat the request once */
+    if (response.status === 401 && !options._r401 && /graph\.microsoft\.com/.test(String(url)) && options.headers && /^Bearer /i.test(String(options.headers.Authorization || options.headers.authorization || ''))) {
+      try { window.__tokRef = window.__tokRef || ms_acquire(false).finally(() => { setTimeout(() => { window.__tokRef = null; }, 2000); }); await window.__tokRef; const nt = getGlobalAccessToken(); if (nt) { const h = Object.assign({}, options.headers); delete h.authorization; h.Authorization = 'Bearer ' + nt; response = await fetch(url, Object.assign({}, options, { headers: h, _r401: true })); } } catch (e) { }
+    }
     if (response.status !== 429 && response.status !== 503 && response.status !== 504) return response;
     attempt++;
     if (attempt > MAX_RETRIES) { setThrottleState(false); throw new Error(`HTTP ${response.status} — gave up after ${MAX_RETRIES} retries`); }
