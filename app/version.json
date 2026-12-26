@@ -1,6 +1,6 @@
 {
- "versionCode": 15,
- "versionName": "26.12.26.9",
+ "versionCode": 16,
+ "versionName": "26.12.26.10",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "WHs Daily Data in Power App design: daily input with alerts, entered data edit, operation data share, management data with verification, management dashboard, 5 gallon daily entry"
+ "notes": "Cooler Service and Projects in Power App design: field tickets with van parts, photos and customer sign-off; workshop assessment, repair and used parts; my van and custody; Team Leader approvals; project phase progress with site photos; cost / requirement requests e-mailed to the project manager"
 }
