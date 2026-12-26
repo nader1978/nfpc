@@ -1,6 +1,6 @@
 {
- "versionCode": 16,
- "versionName": "26.12.26.10",
+ "versionCode": 17,
+ "versionName": "26.12.26.11",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Cooler Service and Projects in Power App design: field tickets with van parts, photos and customer sign-off; workshop assessment, repair and used parts; my van and custody; Team Leader approvals; project phase progress with site photos; cost / requirement requests e-mailed to the project manager"
+ "notes": "WH's Activity in Power App design: stores list with daily capacity, WHs utilisation with e-mail, checker receive/release, SKU batches stock on hand, expired SKUs records and line-manager approval, expired SKU receive with scanning and expiry policy check"
 }
