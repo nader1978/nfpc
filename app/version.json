@@ -1,6 +1,6 @@
 {
- "versionCode": 26,
- "versionName": "26.12.26.20",
+ "versionCode": 29,
+ "versionName": "26.12.26.23",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Expired SKU receive in a compact view: details, item and quantity fit on one screen"
+ "notes": "Offload empties & returns: Empty Bottles with Good / Leaking / OCB; Racks, Bases and WS as removable qty lines; good returns by SKU, production date and qty"
 }
