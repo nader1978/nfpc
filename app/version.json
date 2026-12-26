@@ -1,6 +1,6 @@
 {
- "versionCode": 11,
- "versionName": "26.12.26.5",
+ "versionCode": 12,
+ "versionName": "26.12.26.6",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "WHs Inspection in Power App design: register inspection with points and photos, open points by WHs / dept, update, send back and close; e-mails wait on the phone when offline"
+ "notes": "OT in Power App design: OT request with staff lines, approve / reject, actual figures, re-submit, OT replacement, audit and balance summary"
 }
