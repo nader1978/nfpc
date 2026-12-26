@@ -1,6 +1,6 @@
 {
- "versionCode": 14,
- "versionName": "26.12.26.8",
+ "versionCode": 15,
+ "versionName": "26.12.26.9",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Employees in Power App design: list, add / edit, status actions (RRF, resign, promotion, leave …), RRF history, summary and details"
+ "notes": "WHs Daily Data in Power App design: daily input with alerts, entered data edit, operation data share, management data with verification, management dashboard, 5 gallon daily entry"
 }
