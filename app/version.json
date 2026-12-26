@@ -1,6 +1,6 @@
 {
- "versionCode": 17,
- "versionName": "26.12.26.11",
+ "versionCode": 19,
+ "versionName": "26.12.26.13",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "WH's Activity in Power App design: stores list with daily capacity, WHs utilisation with e-mail, checker receive/release, SKU batches stock on hand, expired SKUs records and line-manager approval, expired SKU receive with scanning and expiry policy check"
+ "notes": "Settings & Vehicle in Power App design: item UOM setting, drivers and forklift operators activity, forklift and trailer unit ODO adjust with e-mail"
 }
