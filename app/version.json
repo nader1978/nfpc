@@ -1,6 +1,6 @@
 {
- "versionCode": 9,
- "versionName": "26.12.26.3",
+ "versionCode": 11,
+ "versionName": "26.12.26.5",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Trailers & Forklift in Power App design: receive/park, fuel, LPG/charge, trips, approvals with photos"
+ "notes": "WHs Inspection in Power App design: register inspection with points and photos, open points by WHs / dept, update, send back and close; e-mails wait on the phone when offline"
 }
