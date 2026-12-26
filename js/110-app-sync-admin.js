@@ -72,7 +72,7 @@
   /* columns of a list (with the INDEXED flag) — read on demand */
   async function cols(n) {
     if (S.cols[n]) return S.cols[n];
-    S.cols[n] = { loading: true, date: [], all: [] }; render();
+    S.cols[n] = { loading: true, date: [], all: [] }; render({ rows: [n] });
     try {
       const c = await ctx(), sl = S.siteLists.find(l => l.n === n); let listId = sl && sl.id, siteId = c.siteId;
       if (!listId) { const r = await resolveIds(getGlobalSiteUrl(), n, c.token); listId = r.listId; siteId = r.siteId; }
@@ -85,7 +85,7 @@
     if (r) { const C = S.cols[n];
       if (r.mode === 'days' && !r.dcol && C.date.length) r.dcol = (C.date.find(x => /trans_?date/i.test(x.n)) || C.date.find(x => x.n === 'Created') || C.date[0]).n;
       if (r.wh && !r.whcol) { const w = C.all.find(x => /^\s*location_id\s*$/i.test(x.d) || /^location_id$/i.test(x.n)); if (w) r.whcol = w.n; } }
-    render(); return S.cols[n];
+    render({ rows: [n] }); return S.cols[n];
   }
 
   async function save() {
@@ -156,7 +156,7 @@
     const C = S.cols[r.n] || {}, bal = BAL.has(r.n), mas = MASTER.has(r.n), risky = bal && (r.mode !== 'all');
     const need = r.mode === 'days' || r.wh;
     if (need && !S.cols[r.n]) setTimeout(() => cols(r.n), 0);
-    return `<tr class="${r.on ? '' : 'as-off'}">
+    return `<tr class="${r.on ? '' : 'as-off'}" data-asrow="${esc(r.n)}">
       <td><input type="number" data-as="set" data-n="${esc(r.n)}" data-k="ord" value="${esc(r.ord)}" style="width:56px"></td>
       <td><label class="as-sw"><input type="checkbox" data-as="chk" data-n="${esc(r.n)}" data-k="on" ${r.on ? 'checked' : ''}> start-up</label></td>
       <td>${!S.groups.length ? '<span class="as-mut">👥 everyone</span>' : `<div style="display:flex;flex-wrap:wrap;gap:4px;max-width:260px">${S.groups.map(g => { const on = (r.g || []).includes(g.id), c = gCol(g.id);
@@ -169,7 +169,9 @@
       <td><button type="button" class="secondary" data-as="up" data-n="${esc(r.n)}" title="Move up">▲</button> <button type="button" class="secondary" data-as="dn" data-n="${esc(r.n)}" title="Move down">▼</button> <button type="button" class="secondary" data-as="del" data-n="${esc(r.n)}" title="Remove from the settings (the app then reads it whole, only when a screen opens it)">✕</button></td></tr>`;
   }
 
-  function render() {
+  /* the element that scrolls the page (kept at the same place when the page is redrawn) */
+  function scroller() { let e = Q('#view-appsync'); while (e && e !== document.body) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return e; e = e.parentElement; } return document.scrollingElement; }
+  function render(part) {
     const b = Q('#appsyncBody'); if (!b) return;
     if (!isSA()) { b.innerHTML = '<div style="padding:14px;color:#b91c1c">Only the super administrator can open this page.</div>'; return; }
     if (!S.loaded) { b.innerHTML = `<div style="padding:14px">${S.busy ? 'Reading…' : '<button type="button" class="success" data-as="load">Load the app sync settings</button>'}</div>`; return; }
@@ -179,7 +181,7 @@
     const tile = (n, l, c, f) => `<button type="button" data-as="show" data-f="${f}" style="border:1px solid ${S.show === f ? c : '#e2e8f0'};background:${S.show === f ? c + '18' : '#fff'};border-radius:12px;padding:10px 16px;min-width:130px;text-align:left;cursor:pointer"><div style="font-size:22px;font-weight:700;color:${c}">${n}</div><div style="font-size:12px;color:#475569">${l}</div></button>`;
     const nWarn = rs.filter(r => BAL.has(r.n) && r.mode !== 'all').length;
     const free = S.siteLists.filter(l => !S.rules.some(r => r.n === l.n));
-    b.innerHTML = `
+    const top = `
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${tile(rs.length, 'lists in the settings', '#334155', 'all')}${tile(rs.filter(r => r.on).length, '📲 downloaded at start-up', '#047857', 'on')}${tile(rs.filter(r => !r.on).length, 'only when a screen opens it', '#64748b', 'off')}${tile(rs.filter(r => r.mode !== 'all' || r.wh).length, '🔎 filtered (rows / days / warehouse)', '#4f46e5', 'flt')}${tile(S.groups.length, '👥 user groups · ' + rs.filter(r => (r.g || []).length).length + ' lists limited', '#0891b2', 'grp')}${tile(nWarn, '⚠ balance lists not whole', nWarn ? '#b91c1c' : '#64748b', 'warn')}</div>
       <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:13px;color:#334155">
         The NFPC Warehouse Android app reads these settings at every start-up. <b>Start-up</b> lists are downloaded with the progress bar at the first login and refreshed in the background; the others only when a screen opens them. The rows rule applies in both cases.
@@ -193,10 +195,22 @@
         <select data-as="add" style="min-width:240px"><option value="">＋ Add a list of the site…</option>${free.map(l => `<option value="${esc(l.n)}">${esc(l.n)}</option>`).join('')}</select>
         <input type="search" data-as="q" placeholder="Search list…" value="${esc(S.q)}" style="min-width:180px">
         <span style="font-size:12px;color:#64748b">Last saved: ${esc(S.at ? new Date(S.at).toLocaleString() : '— (built-in list in use)')}${S.by ? ' by ' + esc(S.by) : ''}</span>
-      </div>
-      ${groupsPanel()}
+      </div>`;
+    /* small changes only redraw the top part, the groups panel and the changed row — the table stays still */
+    if (part && Q('#asTop') && Q('#asGroups') && Q('#appsyncTbl')) {
+      Q('#asTop').innerHTML = top; Q('#asGroups').innerHTML = groupsPanel();
+      (part.rows || []).forEach(n => { const tr = Q('#appsyncTbl tr[data-asrow="' + (window.CSS && CSS.escape ? CSS.escape(n) : n) + '"]'), r = S.rules.find(x => x.n === n); if (!tr || !r) return;
+        const keep = tr.firstElementChild && tr.firstElementChild.dataset && tr.firstElementChild.dataset.asn ? null : tr.querySelector('td.orb-rn, td[data-rn]');
+        const tmp = document.createElement('tbody'); tmp.innerHTML = row(r); const nt = tmp.firstElementChild;
+        if (keep) nt.insertBefore(keep, nt.firstChild);   // keep the row number the site adds
+        nt.style.display = tr.style.display; tr.replaceWith(nt); });
+      const st = Q('#appsyncStatus'); if (st) st.textContent = S.msg || ''; return;
+    }
+    const sc = scroller(), y = sc ? sc.scrollTop : 0;
+    b.innerHTML = `<div id="asTop">${top}</div><div id="asGroups">${groupsPanel()}</div>
       <div class="whk-w" style="overflow:auto"><table class="whk-t" id="appsyncTbl"><thead><tr><th>Order</th><th>Download</th><th>Who downloads it</th><th>List</th><th>Rows</th><th>Range</th><th>Warehouse</th><th></th></tr></thead><tbody>${vis.map(row).join('') || '<tr><td colspan="8" style="color:#64748b">No list matches.</td></tr>'}</tbody></table></div>`;
     const st = Q('#appsyncStatus'); if (st) st.textContent = S.msg || '';
+    if (sc) { sc.scrollTop = y; requestAnimationFrame(() => { sc.scrollTop = y; }); setTimeout(() => { if (Math.abs(sc.scrollTop - y) > 2) sc.scrollTop = y; }, 500); }
     const qi = Q('#view-appsync input[data-as="q"]'); if (qi && S._qf) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
   }
 
@@ -208,8 +222,9 @@
     if (a === 'gadd') { S.groups.push({ id: 'g' + Date.now().toString(36), name: 'New group', users: [], col: '', vals: [] }); S.dirty = true; render(); return; }
     if (a === 'gsug') { SUG.forEach((n, i) => S.groups.push({ id: 'g' + Date.now().toString(36) + i, name: n, users: [], col: '', vals: [] })); S.dirty = true; render(); return; }
     if (a === 'gdel') { const g = G(t.dataset.g); if (!g || !confirm('Delete the group "' + g.name + '"? Its lists become lists for everyone (unless ticked for another group).')) return; S.groups = S.groups.filter(x => x !== g); S.rules.forEach(r => r.g = (r.g || []).filter(id => id !== g.id)); S.dirty = true; render(); return; }
-    if (a === 'gurm') { const g = G(t.dataset.g); if (g) g.users = g.users.filter(u => u !== t.dataset.u); S.dirty = true; render(); return; }
-    if (a === 'gtog') { const r = R(t.dataset.n); if (!r) return; r.g = r.g || []; r.g = r.g.includes(t.dataset.g) ? r.g.filter(x => x !== t.dataset.g) : r.g.concat(t.dataset.g); S.dirty = true; render(); return; }
+    if (a === 'gurm') { const g = G(t.dataset.g); if (g) g.users = g.users.filter(u => u !== t.dataset.u); S.dirty = true; render({}); return; }
+    if (a === 'gtog') { const r = R(t.dataset.n); if (!r) return; r.g = r.g || []; r.g = r.g.includes(t.dataset.g) ? r.g.filter(x => x !== t.dataset.g) : r.g.concat(t.dataset.g); S.dirty = true; render({ rows: [r.n] }); return; }
+    if (a === 'gpanel') { S.gOpen = !S.gOpen; render({}); return; }
     if (a === 'load') load(); else if (a === 'save') save();
     else if (a === 'show') { S.show = S.show === t.dataset.f ? 'all' : t.dataset.f; render(); }
     else if (a === 'defaults') { if (confirm('Replace the settings with the built-in list (all lists whole, at start-up)? Save afterwards to apply.')) { S.rules = DEF.map(rule0); S.refreshMin = 30; S.dirty = true; render(); } }
@@ -218,22 +233,22 @@
   });
   document.addEventListener('change', e => {
     const v = Q('#view-appsync'); if (!v || !v.contains(e.target)) return; const t = e.target.closest('[data-as]'); if (!t) return; const a = t.dataset.as;
-    if (a === 'refresh') { S.refreshMin = +t.value; S.dirty = true; render(); return; }
+    if (a === 'refresh') { S.refreshMin = +t.value; S.dirty = true; render({}); return; }
     const G = S.groups.find(g => g.id === t.dataset.g);
     if (a === 'gname' && G) { G.name = t.value; S.dirty = true; render(); return; }
-    if (a === 'gcol' && G) { G.col = t.value; if (!G.col) G.vals = []; S.dirty = true; render(); return; }
-    if (a === 'gvals' && G) { G.vals = t.value.split(',').map(x => x.trim()).filter(Boolean); S.dirty = true; render(); return; }
-    if (a === 'guadd' && G) { if (t.value && !G.users.includes(t.value)) G.users.push(t.value); S.dirty = true; render(); return; }
-    if (a === 'others') { S.others = t.value; S.dirty = true; render(); return; }
-    if (a === 'alllvl') { S.allLvl = +t.value || 0; S.dirty = true; render(); return; }
-    if (a === 'prev') { S.prev = t.value; render(); return; }
+    if (a === 'gcol' && G) { G.col = t.value; if (!G.col) G.vals = []; S.dirty = true; render({}); return; }
+    if (a === 'gvals' && G) { G.vals = t.value.split(',').map(x => x.trim()).filter(Boolean); S.dirty = true; render({}); return; }
+    if (a === 'guadd' && G) { if (t.value && !G.users.includes(t.value)) G.users.push(t.value); S.dirty = true; render({}); return; }
+    if (a === 'others') { S.others = t.value; S.dirty = true; render({}); return; }
+    if (a === 'alllvl') { S.allLvl = +t.value || 0; S.dirty = true; render({}); return; }
+    if (a === 'prev') { S.prev = t.value; render({}); return; }
     if (a === 'add') { const n = t.value; if (!n || R(n)) return; S.rules.push(Object.assign(rule0(n, S.rules.length), { ord: Math.max(0, ...S.rules.map(r => +r.ord || 0)) + 10 })); S.dirty = true; render(); return; }
     const r = R(t.dataset.n); if (!r) return; const k = t.dataset.k;
     if (a === 'chk') { r[k] = t.checked; if (k === 'wh' && r.wh) cols(r.n); }
     else if (a === 'set') { r[k] = (k === 'rows' || k === 'days' || k === 'ord') ? +t.value : t.value;
       if (k === 'mode' && BAL.has(r.n) && r.mode !== 'all') S.msg = '⚠ ' + r.n + ' is a balance list – with "' + (r.mode === 'rows' ? 'Newest N rows' : 'Last N days') + '" the stock shown on the phone will be wrong. Keep "Whole list" (my warehouse is fine).';
       if (k === 'mode' && r.mode === 'days') cols(r.n); }
-    S.dirty = true; render();
+    S.dirty = true; if (k === 'ord') render(); else render({ rows: [r.n] });
   });
   document.addEventListener('input', e => { const t = e.target; if (!t || t.dataset.as !== 'q' || !Q('#view-appsync') || !Q('#view-appsync').contains(t)) return; S.q = t.value; S._qf = true; render(); S._qf = false; });
 
