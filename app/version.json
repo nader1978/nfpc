@@ -1,6 +1,6 @@
 {
- "versionCode": 8,
- "versionName": "26.12.26.9",
+ "versionCode": 9,
+ "versionName": "26.12.26.3",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Download settings from the NFPC site: which lists, newest rows, date range or my warehouse"
+ "notes": "Trailers & Forklift in Power App design: receive/park, fuel, LPG/charge, trips, approvals with photos"
 }
