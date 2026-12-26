@@ -96,7 +96,7 @@
   }
   /* ---------- screen ---------- */
   const tbl = (h, rs, o = {}) => `<div style="overflow:auto;max-height:${o.mh || 520}px;border:1px solid var(--border);border-radius:10px"><table class="g5t-t"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rs.join('') || `<tr><td colspan="${h.length}" style="text-align:center;color:#64748b;padding:18px">Nothing in this period</td></tr>`}</tbody></table></div>`;
-  const kp = (l, v, s, c) => `<div class="g5t-k"><div class="g5t-kl">${l}</div><div class="g5t-kv">${v}</div>${s ? `<div class="g5t-kl">${s}</div>` : ''}</div>`;
+  const kp = (l, v, s, c) => `<div class="pl-kpi" style="border-left:4px solid ${c}"><div class="lbl">${l}</div><div class="val">${v}</div><div class="sub">${s || ''}</div></div>`;
   const cl = (v, neg) => v ? `<td class="c" style="${neg && v < 0 ? 'color:#dc2626' : ''}">${nf(v)}</td>` : '<td class="c" style="color:#cbd5e1">0</td>';
   let LASTA = null;
   function render() {
@@ -105,7 +105,7 @@
     const A = analyse(), t = A.tot; LASTA = A;
     const routes = [...new Set(S.L.concat(S.R).map(r => r.route).filter(Boolean))].sort(), dv = cfg.dep > 0 ? ` · ${nf(t.dep * cfg.dep)} AED` : '';
     const tabs = [['rt', '📊 Routes'], ['it', '📦 FG items'], ['em', '🫙 Empties returned'], ['ln', '🧾 Lines'], ['px', '🔁 PRISM compare'], ['st', '⚙ Setup']];
-    let h = `<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${kp('FG loaded', nf(t.load), 'Manual Load Truck', '#2563eb')}${kp('FG good returned', nf(t.gret), nf(t.pct) + '% of loaded', '#0891b2')}${kp('FG sales', nf(t.sales), 'loaded − returned', '#059669')}${kp('Empties usable', nf(t.usable), '', '#64748b')}${kp('Leaking', nf(t.leak), 'leakers', '#dc2626')}${kp('OCS (OCB)', nf(t.ocs), '', '#d97706')}${kp('Deposit bottles', nf(t.dep), 'sales − all empties' + dv, '#7c3aed')}${kp('Extra empties', nf(t.extra), 'more empties than sales', '#475569')}</div>
+    let h = `<div class="pl-kpis" id="g5tKpis">${kp('FG loaded', nf(t.load), 'Manual Load Truck', '#2563eb')}${kp('FG good returned', nf(t.gret), nf(t.pct) + '% of loaded', '#0891b2')}${kp('FG sales', nf(t.sales), 'loaded − returned', '#059669')}${kp('Empties usable', nf(t.usable), '', '#64748b')}${kp('Leaking', nf(t.leak), 'leakers', '#dc2626')}${kp('OCS (OCB)', nf(t.ocs), '', '#d97706')}${kp('Deposit bottles', nf(t.dep), 'sales − all empties' + dv, '#7c3aed')}${kp('Extra empties', nf(t.extra), 'more empties than sales', '#475569')}</div>
     <div class="g5t-bar"><select data-g5t="pre">${[['', 'Period…'], ['t', 'Today'], ['y', 'Yesterday'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['m', 'This month'], ['pm', 'Last month'], ['a', 'All time']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
     <input type="date" data-g5t="from" value="${S.from}"> <span>→</span> <input type="date" data-g5t="to" value="${S.to}">
     <select data-g5t="grp"><option value="route"${S.grp === 'route' ? ' selected' : ''}>Group: route</option><option value="rd"${S.grp === 'rd' ? ' selected' : ''}>Group: route &amp; day</option><option value="date"${S.grp === 'date' ? ' selected' : ''}>Group: day (all routes)</option></select>
