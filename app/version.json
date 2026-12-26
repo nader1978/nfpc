@@ -1,6 +1,6 @@
 {
- "versionCode": 24,
- "versionName": "26.12.26.18",
+ "versionCode": 25,
+ "versionName": "26.12.26.19",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Trips: loaded material list from the Trls_Task_Type choices, destinations and locations from WHs_Logistics_tbl regions. Daily WHs input: smaller date field, taller category buttons with bigger text"
+ "notes": "App usage log: installs and updates per device, logins and logouts, screens opened and data changes; new admin screen App users & activity (Settings & Vehicle)"
 }
