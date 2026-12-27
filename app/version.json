@@ -1,6 +1,6 @@
 {
- "versionCode": 47,
- "versionName": "26.12.27.17",
+ "versionCode": 48,
+ "versionName": "26.12.28.1",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Reads temperature / humidity from the thermometer photo and the ODO from the dashboard photo; below level 12 staff see only their own and their team's entries"
+ "notes": "Camera beside every ODO box (start trip, arrived, trailer & forklift receive, fuel refill, LPG / charge) reads the dashboard ODO"
 }
