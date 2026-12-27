@@ -1,6 +1,6 @@
 {
- "versionCode": 41,
- "versionName": "26.12.27.11",
+ "versionCode": 44,
+ "versionName": "26.12.27.14",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Manual load posts 5G total to the route; offload compares empties with the last load (variance alert), Dirty and Sold added"
+ "notes": "Fresh shelf life on the Sales Truck screen; history flags and corrects wrong expiry dates"
 }
