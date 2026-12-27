@@ -1,6 +1,6 @@
 {
- "versionCode": 36,
- "versionName": "26.12.27.6",
+ "versionCode": 40,
+ "versionName": "26.12.27.10",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Manual load: editable Trip Nr field next to the route (filled with today's next trip)"
+ "notes": "5G custody add / decrease written to 5g_Custdy_Add / 5g_Custdy_Decrease"
 }
