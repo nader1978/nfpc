@@ -1,6 +1,6 @@
 {
- "versionCode": 40,
- "versionName": "26.12.27.10",
+ "versionCode": 41,
+ "versionName": "26.12.27.11",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "5G custody add / decrease written to 5g_Custdy_Add / 5g_Custdy_Decrease"
+ "notes": "Manual load posts 5G total to the route; offload compares empties with the last load (variance alert), Dirty and Sold added"
 }
