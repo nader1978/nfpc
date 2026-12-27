@@ -1,6 +1,6 @@
 {
- "versionCode": 44,
- "versionName": "26.12.27.14",
+ "versionCode": 47,
+ "versionName": "26.12.27.17",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Fresh shelf life on the Sales Truck screen; history flags and corrects wrong expiry dates"
+ "notes": "Reads temperature / humidity from the thermometer photo and the ODO from the dashboard photo; below level 12 staff see only their own and their team's entries"
 }
