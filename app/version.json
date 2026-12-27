@@ -1,6 +1,6 @@
 {
- "versionCode": 33,
- "versionName": "26.12.27.3",
+ "versionCode": 36,
+ "versionName": "26.12.27.6",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Sales Truck header colour follows the tab: blue picking check, dark red manual load, dark green offload"
+ "notes": "Manual load: editable Trip Nr field next to the route (filled with today's next trip)"
 }
