@@ -17,7 +17,7 @@
   const day = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const todayS = () => day(Date.now());
   const addD = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return day(d); };
-  let cfg = { loadList: 'Oasis_Receive_Trucks_Data_tbl', retList: 'Oasis_Truck_Returns_tbl', useVer: false, dep: 0, tol: 0, acc: 'Bases, Racks, Rack bases, WS' };
+  let cfg = { loadList: 'Oasis_Receive_Trucks_Data_tbl', retList: 'Oasis_Truck_Returns_tbl', useVer: false, dep: 0, tol: 0, acc: 'Bases, Racks, Rack bases, WS', inv: 'Inventory_Item_List', g5on: true, g5in: '5\\s*-?\\s*(g|gal)|19\\s*l|18\\.9', g5out: '\\b4\\s*-?\\s*(g|gal)|\\bpet\\b', g5codes: '' };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFGK) || '{}')); } catch (e) { }
   const S = { tab: 'rt', grp: 'route', from: addD(todayS(), -29), to: todayS(), route: '', q: '', loadRaw: null, retRaw: null, L: [], R: [], lc: [], rc: [], lm: {}, rm: {}, busy: false, loaded: false, msg: '', err: '', at: '', px: null, pm: {}, pcmp: 'route', pf: '', pst: '' };
   const saveCfg = () => { try { localStorage.setItem(CFGK, JSON.stringify(cfg)); } catch (e) { } };
@@ -34,6 +34,7 @@
       let e1 = '';
       try { S.loadRaw = await readList(cfg.loadList, c); } catch (e) { S.loadRaw = []; e1 = 'Manual Load Truck list "' + cfg.loadList + '": ' + (e.message || e); }
       S.retRaw = await readList(cfg.retList, c);
+      try { S.invRaw = await readList(cfg.inv, c); } catch (e) { S.invRaw = []; }
       S.err = e1; build(); S.loaded = true; S.at = new Date().toLocaleTimeString('en-GB'); S.msg = '';
     } catch (e) { S.err = e.message || String(e); S.msg = ''; }
     S.busy = false; render();
@@ -46,25 +47,34 @@
   const dv = v => { const t = v ? Date.parse(v) : NaN; return isNaN(t) ? '' : day(t); };
   const dOf = (f, col, it) => { let t = col ? Date.parse(f[col]) : NaN; if (isNaN(t)) t = Date.parse((it && it.createdDateTime) || f.Created || ''); return isNaN(t) ? '' : day(t); };
   const accSet = () => cfg.acc.split(/[,;]/).map(x => nrm(x)).filter(Boolean), isAcc = (c, d) => { const a = accSet(); return a.includes(nrm(c)) || (d && a.includes(nrm(d))); };
+  const rx = t => { try { return t ? new RegExp(t, 'i') : null; } catch (e) { return null; } };
+  function is5(code, desc) {
+    if (!cfg.g5on) return true; const c = nrm(code); if (!c) return true;
+    const lst = cfg.g5codes.split(/[,;\s]+/).map(nrm).filter(Boolean); if (lst.length) return lst.includes(c);
+    let d = desc || (S.inv && S.inv.get(c)); if (d == null) return true;
+    const a = rx(cfg.g5in), o = rx(cfg.g5out); return (!a || a.test(d)) && !(o && o.test(d));
+  }
   function build() {
+    S.inv = new Map(); { const ic = colsOf(S.invRaw), ci = find(ic, [/^item_?code$/i, /item.*code|sku|^title$/i]), cd = find(ic, [/^item_?desc/i, /desc|name/i]), cg = find(ic, [/categ|class|group|type/i]);
+      (S.invRaw || []).forEach(it => { const f = it.fields || {}, k = nrm(T(f[ci])); if (k) S.inv.set(k, (T(f[cd]) + ' ' + T(f[cg])).trim()); }); S.invN = S.inv.size; }
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (e) { }
     S.lc = colsOf(S.loadRaw); S.rc = colsOf(S.retRaw);
     const mix = (d, cols, sv) => Object.assign({}, d, Object.fromEntries(Object.entries(sv || {}).filter(([k, v]) => v === '' || cols.includes(v))));
     S.lm = mix(detectL(S.lc), S.lc, saved.l); S.rm = mix(detectR(S.rc), S.rc, saved.r);
     const lm = S.lm, rm = S.rm;
     S.L = (S.loadRaw || []).map(it => { const f = it.fields || {}, tp = T(f[lm.type]); let q = lm.qty ? N(f[lm.qty]) : 0; if (!q && (lm.good || lm.bad || lm.oth)) q = N(f[lm.good]) + N(f[lm.bad]) + N(f[lm.oth]); if (!q && lm.good) q = N(f[lm.good]);
-      return { id: it.id, date: dOf(f, lm.date, it), route: T(f[lm.route]), item: T(f[lm.item]), desc: T(f[lm.desc]), type: tp, off: /off/i.test(tp), acc: isAcc(T(f[lm.item]), T(f[lm.desc])), qty: q, ref: T(f[lm.ref]), truck: T(f[lm.truck]) }; });
+      return { id: it.id, date: dOf(f, lm.date, it), route: T(f[lm.route]), item: T(f[lm.item]), desc: T(f[lm.desc]), type: tp, off: /off/i.test(tp), acc: isAcc(T(f[lm.item]), T(f[lm.desc])), skip: !isAcc(T(f[lm.item]), T(f[lm.desc])) && !is5(T(f[lm.item]), T(f[lm.desc])), qty: q, ref: T(f[lm.ref]), truck: T(f[lm.truck]) }; });
     S.R = (S.retRaw || []).map(it => { const f = it.fields || {}, tp = T(f[rm.type]), kind = /manual|load/i.test(tp) && !/off/i.test(tp) ? 'load' : /good/i.test(tp) ? 'gret' : 'empty', good = kind === 'gret'; let u = N(f[rm.good]), lk = N(f[rm.leak]), oc = N(f[rm.ocs]); const rq = N(f[rm.ret]), vq = N(f[rm.ver]);
       if (!u && !lk && !oc && rq) u = rq;
       let fg = u; if (good && cfg.useVer && vq > 0) fg = vq; const ldq = N(f[rm.ld]), lq = kind === 'load' ? (ldq > 0 ? ldq : u || rq) : 0; if (kind === 'load') { u = 0; lk = 0; oc = 0; }
-      return { id: it.id, date: dOf(f, rm.date, it), route: T(f[rm.route]), item: T(f[rm.item]), type: tp, kind, lq, acc: isAcc(T(f[rm.item]), ''), good, fg: good ? fg : 0, usable: good ? 0 : u, leak: good ? 0 : lk, ocs: good ? 0 : oc, glk: good ? lk : 0, goc: good ? oc : 0, rq, vq, prod: dv(f[rm.prod]), exp: dv(f[rm.exp]), trip: T(f[rm.trip]), pl: T(f[rm.pl]), tk: T(f[rm.tk]), drv: T(f[rm.drv]), by: T(f[rm.by]), rawGood: u }; });
+      return { id: it.id, date: dOf(f, rm.date, it), route: T(f[rm.route]), item: T(f[rm.item]), type: tp, kind, lq, acc: isAcc(T(f[rm.item]), ''), skip: !isAcc(T(f[rm.item]), '') && !is5(T(f[rm.item]), ''), good, fg: good ? fg : 0, usable: good ? 0 : u, leak: good ? 0 : lk, ocs: good ? 0 : oc, glk: good ? lk : 0, goc: good ? oc : 0, rq, vq, prod: dv(f[rm.prod]), exp: dv(f[rm.exp]), trip: T(f[rm.trip]), pl: T(f[rm.pl]), tk: T(f[rm.tk]), drv: T(f[rm.drv]), by: T(f[rm.by]), rawGood: u }; });
   }
   /* ---------- analysis ---------- */
   const inRange = r => (!S.from || !r.date || r.date >= S.from) && (!S.to || !r.date || r.date <= S.to);
   const gkey = r => S.grp === 'date' ? r.date : S.grp === 'rd' ? r.route + '|' + r.date : S.grp === 'trip' ? r.route + '|' + (r.trip || '—') : r.route;
   const mk = (route, date) => ({ route, date, load: 0, gret: 0, usable: 0, leak: 0, ocs: 0, off: 0, n: 0, days: new Set(), items: new Set() });
   function analyse() {
-    const Ls = S.L.filter(inRange), Rs = S.R.filter(inRange), G = new Map(), IT = new Map(), EM = new Map();
+    const Ls = S.L.filter(r => inRange(r) && !r.skip), Rs = S.R.filter(r => inRange(r) && !r.skip), SK = new Map(), skipped = [...S.L, ...S.R].filter(r => inRange(r) && r.skip).forEach(r => SK.set(r.item, (SK.get(r.item) || 0) + 1)), G = new Map(), IT = new Map(), EM = new Map();
     const g = r => { const k = gkey(r); let o = G.get(k); if (!o) { o = mk(S.grp === 'date' ? '(all routes)' : r.route, S.grp === 'route' ? '' : S.grp === 'trip' ? (r.trip || '—') : r.date); G.set(k, o); } o.days.add(r.date); return o; };
     const it = (r, set) => { const k = r.route + '|' + r.item; let o = IT.get(k); if (!o) { o = { route: r.route, item: r.item, desc: '', load: 0, gret: 0, off: 0 }; IT.set(k, o); } if (r.desc && !o.desc) o.desc = r.desc; return o; };
     Ls.forEach(r => { if (r.acc) { it(r).acc = 1; if (r.off) it(r).off += r.qty; else it(r).load += r.qty; return; } const o = g(r); if (r.off) { o.off += r.qty; it(r).off += r.qty; } else { o.load += r.qty; it(r).load += r.qty; } o.n++; o.items.add(r.item); });
@@ -72,7 +82,7 @@
     const fin = o => { o.sales = o.load - o.gret; o.emp = o.usable + o.leak + o.ocs; o.bal = o.sales - o.emp; o.dep = Math.max(0, o.bal); o.extra = Math.max(0, -o.bal); o.pct = o.load ? o.gret / o.load * 100 : 0; return o; };
     let rows = [...G.values()].map(fin); const q = nrm(S.q); if (q) rows = rows.filter(o => nrm(o.route + ' ' + o.date).includes(q)); rows.sort((a, b) => (a.route > b.route ? 1 : a.route < b.route ? -1 : (a.date > b.date ? 1 : -1)));
     const tot = fin(rows.reduce((a, o) => { ['load', 'gret', 'usable', 'leak', 'ocs', 'off', 'n'].forEach(k => a[k] += o[k]); return a; }, mk('TOTAL', ''))); tot.dep = rows.reduce((a, o) => a + o.dep, 0); tot.extra = rows.reduce((a, o) => a + o.extra, 0);
-    return { Ls, Rs, rows, tot, items: [...IT.values()].map(o => { o.sales = o.load - o.gret; return o; }).sort((a, b) => a.route > b.route ? 1 : a.route < b.route ? -1 : a.item > b.item ? 1 : -1), emp: [...EM.values()].sort((a, b) => a.route > b.route ? 1 : a.route < b.route ? -1 : a.item > b.item ? 1 : -1) };
+    return { Ls, Rs, SK, rows, tot, items: [...IT.values()].map(o => { o.sales = o.load - o.gret; return o; }).sort((a, b) => a.route > b.route ? 1 : a.route < b.route ? -1 : a.item > b.item ? 1 : -1), emp: [...EM.values()].sort((a, b) => a.route > b.route ? 1 : a.route < b.route ? -1 : a.item > b.item ? 1 : -1) };
   }
   /* ---------- PRISM ---------- */
   const PF = [['route', 'Route'], ['item', 'Item code'], ['date', 'Date (optional)'], ['load', 'Loaded qty'], ['ret', 'Returned qty (good return)'], ['sales', 'Sales qty (optional)']];
@@ -113,7 +123,7 @@
     <select data-g5t="grp"><option value="route"${S.grp === 'route' ? ' selected' : ''}>Group: route</option><option value="rd"${S.grp === 'rd' ? ' selected' : ''}>Group: route &amp; day</option><option value="trip"${S.grp === 'trip' ? ' selected' : ''}>Group: route &amp; trip</option><option value="date"${S.grp === 'date' ? ' selected' : ''}>Group: day (all routes)</option></select>
     <input data-g5t="q" placeholder="Search route / date" value="${esc(S.q)}">
     <select data-g5t="route"><option value="">All routes</option>${routes.map(r => `<option${S.route === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>
-    <button type="button" class="ghost small" data-g5t="load">↻ Reload</button><button type="button" class="ghost small" data-g5t="xl">⬇ Excel</button><span class="text-sm" style="color:#64748b">${S.busy ? esc(S.msg) : 'read ' + esc(S.at) + ' · ' + nf(A.Ls.length) + ' load lines · ' + nf(A.Rs.length) + ' return lines'}</span></div>
+    <button type="button" class="ghost small" data-g5t="load">↻ Reload</button><button type="button" class="ghost small" data-g5t="xl">⬇ Excel</button><span class="text-sm" style="color:#64748b">${S.busy ? esc(S.msg) : 'read ' + esc(S.at) + ' · ' + nf(A.Ls.length) + ' load lines · ' + nf(A.Rs.length) + ' return lines' + (A.SK && A.SK.size ? ' · 5G only: ' + nf([...A.SK.values()].reduce((a, b) => a + b, 0)) + ' other-size lines left out' : '')}</span></div>
     ${S.err ? `<div style="color:#b91c1c;margin-bottom:8px">⚠ ${esc(S.err)}</div>` : ''}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${tabs.map(([k, l]) => `<button type="button" class="${S.tab === k ? 'primary' : 'ghost'} small" data-g5t="tab" data-k="${k}">${l}</button>`).join('')}</div>`;
     const sr = S.route, rt = a => !sr || a.route === sr;
@@ -149,6 +159,7 @@
       const opt = (cols, m, k) => `<option value="">— none —</option>${cols.map(c => `<option${m[k] === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}`;
       const LF = [['route', 'Route'], ['item', 'Item code'], ['desc', 'Item description'], ['qty', 'Qty (total)'], ['good', 'Good qty (used when Qty is empty)'], ['type', 'Action type (Load / Offload / Final Load)'], ['date', 'Date'], ['ref', 'Prism ref'], ['truck', 'Truck']], RF = [['route', 'Route'], ['item', 'Item code'], ['type', 'Action type (Manual load / Good return / Empty)'], ['ld', 'Loaded qty (Manual load)'], ['prod', 'Production date'], ['exp', 'Expiry date'], ['trip', 'Trip no.'], ['good', 'Good qty (usable)'], ['leak', 'Leaking qty'], ['ocs', 'OCB / OCS qty'], ['ret', 'Returned qty'], ['ver', 'Verified qty'], ['date', 'Date'], ['pl', 'Picking list'], ['tk', 'Ticket'], ['by', 'Uploaded by']];
       h += `<div class="text-sm g5t-set" style="margin-bottom:8px">Lists: <b>Manual Load Truck</b> <input data-g5t="cfg" data-k="loadList" value="${esc(cfg.loadList)}"> · <b>Truck returns</b> <input data-g5t="cfg" data-k="retList" value="${esc(cfg.retList)}"> <button type="button" class="ghost small" data-g5t="load">↻ Read again</button></div>
+      <div class="g5t-set" style="margin-bottom:8px"><label class="text-sm"><input type="checkbox" data-g5t="g5on"${cfg.g5on ? ' checked' : ''}> <b>5G bottles only</b> (leave out 4G, PET and other sizes)</label> &nbsp; <span class="text-sm">Item list</span> <input data-g5t="cfg" data-k="inv" value="${esc(cfg.inv)}"> <span class="text-sm">(${nf(S.invN || 0)} items read)</span><br><span class="text-sm">Description must match</span> <input data-g5t="cfg" data-k="g5in" value="${esc(cfg.g5in)}" style="width:260px!important"> <span class="text-sm">and must not match</span> <input data-g5t="cfg" data-k="g5out" value="${esc(cfg.g5out)}" style="width:260px!important"><br><span class="text-sm">Or list the 5G item codes yourself (overrides the text match)</span> <input data-g5t="cfg" data-k="g5codes" value="${esc(cfg.g5codes)}" style="width:360px!important"> <button type="button" class="ghost small" data-g5t="g5apply">Apply</button><div class="text-sm" style="margin-top:4px;opacity:.8">Left out in this period: ${A && A.SK && A.SK.size ? [...A.SK.entries()].slice(0, 40).map(([k, n]) => esc(k) + ' (' + n + ')').join(', ') : 'none'}</div></div>
       <div class="g5t-set" style="margin-bottom:8px"><span class="text-sm">Accessory items (not FG, not empties — item codes or descriptions, comma separated)</span> <input data-g5t="acc" value="${esc(cfg.acc)}" style="width:320px!important;max-width:420px"></div><div class="g5t-set" style="margin-bottom:8px"><label class="text-sm"><input type="checkbox" data-g5t="useVer"${cfg.useVer ? ' checked' : ''}> For “Good return from market” lines use <b>Verified_Qty</b> when it is filled</label> &nbsp; <span class="text-sm">Deposit per bottle (AED, 0 = hide)</span> <input type="number" min="0" step="0.5" data-g5t="dep" value="${cfg.dep}"></div>
       <div class="text-sm" style="margin-bottom:6px"><b>Manual Load Truck columns</b> (${esc(cfg.loadList)}) — Offload lines in this list are shown but not counted</div><div class="g5t-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;max-width:1000px;margin-bottom:12px">${LF.map(([k, l]) => `<div><label class="text-sm">${l}</label><select data-g5t="map" data-s="l" data-k="${k}" style="width:100%">${opt(S.lc, S.lm, k)}</select></div>`).join('')}</div>
       <div class="text-sm" style="margin-bottom:6px"><b>Truck returns columns</b> (${esc(cfg.retList)}) — a Return_Type containing “good” = FG good return; anything else = empties</div><div class="g5t-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;max-width:1000px">${RF.map(([k, l]) => `<div><label class="text-sm">${l}</label><select data-g5t="map" data-s="r" data-k="${k}" style="width:100%">${opt(S.rc, S.rm, k)}</select></div>`).join('')}</div>`;
@@ -171,6 +182,7 @@
     if (a === 'pre') { preset(v); return render(); } if (a === 'from') { S.from = v; return render(); } if (a === 'to') { S.to = v; return render(); } if (a === 'grp') { S.grp = v; return render(); } if (a === 'route') { S.route = v; return render(); }
     if (a === 'pcmp') { S.pcmp = v; return render(); } if (a === 'pst') { S.pst = v; return render(); } if (a === 'tol') { cfg.tol = N(v); saveCfg(); return render(); } if (a === 'pmap') { S.pm[t.dataset.k] = v; return render(); }
     if (a === 'dep') { cfg.dep = N(v); saveCfg(); return render(); } if (a === 'useVer') { cfg.useVer = t.checked; saveCfg(); build(); return render(); }
+    if (a === 'g5on') { cfg.g5on = t.checked; saveCfg(); build(); return render(); } if (a === 'g5apply') { build(); return render(); }
     if (a === 'cfg') { cfg[t.dataset.k] = v.trim(); saveCfg(); return; } if (a === 'acc') { cfg.acc = v; saveCfg(); build(); return render(); }
     if (a === 'map') { let m = {}; try { m = JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (x) { } const s = t.dataset.s; m[s] = m[s] || {}; m[s][t.dataset.k] = v; try { localStorage.setItem(MAPK, JSON.stringify(m)); } catch (x) { } build(); render(); } });
   let qt; document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || t.dataset.g5t !== 'q' || !inV(e)) return; S.q = t.value; clearTimeout(qt); qt = setTimeout(() => { render(); const i = Q('#view-g5t [data-g5t=q]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); });
