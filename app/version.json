@@ -1,6 +1,6 @@
 {
- "versionCode": 48,
- "versionName": "26.12.28.1",
+ "versionCode": 49,
+ "versionName": "26.12.28.2",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Camera beside every ODO box (start trip, arrived, trailer & forklift receive, fuel refill, LPG / charge) reads the dashboard ODO"
+ "notes": "Store pallets: expiry from shelf life; offload: Oasis / Aqua empty bottles by route type; record creation & upload time stamps; FL approvals for line managers"
 }
