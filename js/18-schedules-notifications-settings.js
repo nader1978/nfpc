@@ -679,7 +679,7 @@ $('expEmailColsAttachNoneBtn').addEventListener('click', () => {
 });
 
 /* .eml builder */
-function expEmail_buildEml(html, subject, to, cc, attachment) {
+function expEmail_buildEml(html, subject, to, cc, attachment, inline) {   // inline: [{cid, fileName, dataB64, contentType}] — pictures shown inside the mail body (cid:…)
   const boundary = '----=_NextPart_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
   const encSubject = '=?UTF-8?B?' + btoa(unescape(encodeURIComponent(subject))) + '?=';
   const crlf = '\r\n';
@@ -689,17 +689,23 @@ function expEmail_buildEml(html, subject, to, cc, attachment) {
   ];
   if (cc) headers.push(`Cc: ${cc}`);
   headers.push(`Subject: ${encSubject}`, `Date: ${new Date().toUTCString()}`, `MIME-Version: 1.0`);
-
-  if (!attachment) {
-    headers.push(`Content-Type: text/html; charset=UTF-8`, `Content-Transfer-Encoding: base64`, '');
-    return headers.join(crlf) + crlf + base64Wrap(btoa(unescape(encodeURIComponent(html))));
+  const inl = (inline || []).filter(x => x && x.dataB64 && x.cid), htmlB64 = base64Wrap(btoa(unescape(encodeURIComponent(html))));
+  let bodyHdr, bodyData;
+  if (!inl.length) { bodyHdr = [`Content-Type: text/html; charset=UTF-8`, `Content-Transfer-Encoding: base64`, '']; bodyData = htmlB64; }
+  else {
+    const rb = '----=_Related_' + Math.random().toString(36).slice(2) + Date.now().toString(36), ln = [];
+    ln.push(`--${rb}`, `Content-Type: text/html; charset=UTF-8`, `Content-Transfer-Encoding: base64`, '', htmlB64);
+    inl.forEach(x => { ln.push(`--${rb}`, `Content-Type: ${x.contentType || 'image/png'}; name="${x.fileName || x.cid + '.png'}"`, `Content-Transfer-Encoding: base64`, `Content-ID: <${x.cid}>`, `Content-Disposition: inline; filename="${x.fileName || x.cid + '.png'}"`, '', base64Wrap(x.dataB64)); });
+    ln.push(`--${rb}--`);
+    bodyHdr = [`Content-Type: multipart/related; type="text/html"; boundary="${rb}"`, '']; bodyData = ln.join(crlf);
   }
+  if (!attachment) { headers.push(...bodyHdr); return headers.join(crlf) + crlf + bodyData; }
 
   headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`, '');
   const parts = [];
   parts.push(`--${boundary}`);
-  parts.push(`Content-Type: text/html; charset=UTF-8`, `Content-Transfer-Encoding: base64`, '');
-  parts.push(base64Wrap(btoa(unescape(encodeURIComponent(html)))));
+  parts.push(...bodyHdr);
+  parts.push(bodyData);
 
   const mime = attachment.format === 'csv'
     ? `text/csv; name="${attachment.fileName}"`

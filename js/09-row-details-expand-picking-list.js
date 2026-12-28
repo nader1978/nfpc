@@ -501,7 +501,7 @@ function wMail_data() {
   }
   if (wMail.src === 'ext') {
     const t = window.extMailData && window.extMailData(); if (!t || !t.rows.length) throw new Error('Nothing to email.');
-    return { title: t.title, sheet: t.sheet || 'List', headers: t.headers, rows: t.rows, totalRow: false, note: t.note, html: t.html, raw: t.raw, xl: t.xl };
+    return { title: t.title, sheet: t.sheet || 'List', headers: t.headers, rows: t.rows, totalRow: false, note: t.note, html: t.html, raw: t.raw, xl: t.xl, images: t.images || null };
   }
   if (wMail.src === 'te') {
     const t = window.tableExpandData && window.tableExpandData(); if (!t || !t.rows.length) throw new Error('No rows are displayed in the expanded list.');
@@ -584,7 +584,7 @@ function wMail_open(src) {
         const { d, html } = bundle(); const subject = $('wMailSubject').value.trim() || d.title; let attachment = null;
         const stamp = new Date().toISOString().slice(0, 10), base = d.title.replace(/\W+/g, '_');
         if ($('wMailAttach').checked) { if (d.xl) { wMail_set('Building the Excel file…', 'info'); attachment = { format: 'xlsx', fileName: `${base}_${stamp}.xlsx`, dataB64: await d.xl() }; } else { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([d.headers, ...d.rows]), d.sheet); attachment = { format: 'xlsx', fileName: `${base}_${stamp}.xlsx`, dataB64: await roXlB64(wb, `${base}_${stamp}.xlsx`) }; } }
-        const eml = expEmail_buildEml(html, subject, to, $('wMailCc').value.trim(), attachment);
+        const eml = expEmail_buildEml(html, subject, to, $('wMailCc').value.trim(), attachment, d.images);
         const url = URL.createObjectURL(new Blob([eml], { type: 'message/rfc822' })), name = `${base}_${stamp}.eml`;
         const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 5000);
         wMail_set(`✅ Draft ${name} downloaded${attachment ? ' with ' + attachment.fileName + ' attached' : ''}. Double-click it to open in Outlook, review and Send.`, 'success');
@@ -599,14 +599,14 @@ function wMail_open(src) {
         const stamp = new Date().toISOString().slice(0, 10), base = d.title.replace(/\W+/g, '_');
         if ($('wMailAttach').checked) { if (d.xl) { wMail_set('Building the Excel file…', 'info'); attachment = { fileName: `${base}_${stamp}.xlsx`, dataB64: await d.xl() }; } else { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([d.headers, ...d.rows]), d.sheet); attachment = { fileName: `${base}_${stamp}.xlsx`, dataB64: await roXlB64(wb, `${base}_${stamp}.xlsx`) }; } }
         btn.disabled = true; wMail_set('Sending…', 'info');
-        const how = await mailSend_send({ to, cc: $('wMailCc').value.trim(), subject, html, attachment });
+        const how = await mailSend_send({ to, cc: $('wMailCc').value.trim(), subject, html, attachment, attachments: d.images || [] });
         wMail_set(`✅ ${d.title}: ${how}.`, 'success'); addActivity('email', `${d.title} e-mail sent to ${to} (${d.rows.length} rows)`);
         try { localStorage.setItem(LS_BASE + '_wmail_to', to); localStorage.setItem(LS_BASE + '_wmail_cc', $('wMailCc').value.trim()); } catch (e) {}
       } catch (e) { wMail_set('✘ ' + e.message, 'error'); } finally { btn.disabled = false; }
     });
     $('wMailCopy').addEventListener('click', async () => {
       try {
-        const { html } = bundle(), plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const { d, html: html0 } = bundle(), html = (d.images || []).reduce((h, x) => h.split('cid:' + x.cid).join('data:' + (x.contentType || 'image/png') + ';base64,' + x.dataB64), html0), plain = html.replace(/<img[^>]*>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         if (navigator.clipboard && window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]); else await navigator.clipboard.writeText(plain);
         wMail_set('✅ Copied. In Outlook choose New Email and paste (Ctrl+V).', 'success');
       } catch (e) { wMail_set('✘ ' + e.message, 'error'); }
