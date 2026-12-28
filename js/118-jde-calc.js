@@ -254,13 +254,13 @@
   const rowArr = l => [l.bp, l.item, l.iso, l.ex, l.pq, l.pu, l.n || 1], unrow = (r, d) => ({ bp: r[0], item: r[1], desc: (d || {})[r[1]] || '', iso: r[2], ex: r[3], pq: r[4], pu: r[5], n: r[6] || 1 });
   const shardRows = m => J.all.filter(l => mOf(l.iso) === m).map(rowArr);
   /* save the months in `months` (+ the index); other users' months in the index are kept */
-  async function persist(months) {
+  async function persist(months, drop) {
     J.saved = new Date().toISOString(); const ms = months && months.length ? months : [...new Set(J.all.map(l => mOf(l.iso)))]; let idx = { v: 2, saved: J.saved, files: J.files, desc: desc0(), months: Object.assign({}, J.mIdx) }, err = '';
     for (const m of ms) { const rows = shardRows(m); idx.months[m] = { saved: J.saved, n: rows.length }; if (!rows.length) delete idx.months[m]; await idbSet('m:' + m, { saved: J.saved, rows }); if (!rows.length) await idbDel('m:' + m); }
     J.mIdx = idx.months; await idbSet('idx', idx);
     try {
       for (const m of ms) { const rows = shardRows(m); if (rows.length) await spPut(SPD + m + '.json.gz', await gz(JSON.stringify({ v: 2, m, saved: J.saved, rows }))); else await spDel(SPD + m + '.json.gz'); }
-      try { const cur = JSON.parse(await spGet(SPD + 'index.json') || 'null'); if (cur && cur.months) { Object.keys(cur.months).forEach(k => { if (!ms.includes(k) && (!idx.months[k] || String(cur.months[k].saved) > String(idx.months[k].saved))) idx.months[k] = cur.months[k]; }); const seen = new Set(idx.files.map(f => f.name + f.at)); (cur.files || []).forEach(f => { if (!seen.has(f.name + f.at)) idx.files.push(f); }); idx.desc = Object.assign({}, cur.desc || {}, idx.desc); } } catch (e) { }
+      try { const cur = JSON.parse(await spGet(SPD + 'index.json') || 'null'); if (cur && cur.months) { Object.keys(cur.months).forEach(k => { if (!ms.includes(k) && (!idx.months[k] || String(cur.months[k].saved) > String(idx.months[k].saved))) idx.months[k] = cur.months[k]; }); const seen = new Set(idx.files.map(f => f.name + f.at)); (cur.files || []).forEach(f => { if (!seen.has(f.name + f.at) && !(drop || []).includes(f.name + f.at)) idx.files.push(f); }); idx.desc = Object.assign({}, cur.desc || {}, idx.desc); } } catch (e) { }
       await spPut(SPD + 'index.json', new Blob([JSON.stringify(idx)])); J.mIdx = idx.months; J.files = idx.files;
     } catch (e) { err = e.message || String(e); }
     J.msg = J.msg.replace(/ · saved.*$/, '') + (err ? ' · saved on this device; ⚠ not saved to SharePoint (' + err + ')' : ' · saved to SharePoint for every user'); draw();
@@ -296,12 +296,12 @@
   /* delete ONE stored file: removes the rows of its Branch/Plants and dates, except the dates a later file has replaced */
   function delFile(i) {
     const f = J.files[i]; if (!f) return; const iso = x => String(x || '').split('/').reverse().join('-'), bl = g => String(g.bps || '').split(',').map(x => x.trim()).filter(Boolean), within = (g, l) => bl(g).includes(l.bp) && l.iso >= iso(g.from) && l.iso <= iso(g.to);
-    const mine = J.all.filter(l => within(f, l) && !J.files.slice(i + 1).some(g => within(g, l)));
+    const mine = J.all.filter(l => within(f, l) && !J.files.filter(g => g !== f && String(g.at) > String(f.at)).some(g => within(g, l)));
     spAsk('Delete the file “' + f.name + '” (' + f.from + ' – ' + f.to + ')?\n' + fmt(mine.length, 0) + ' stored rows of it will be removed (dates that a later file replaced are not touched). The other files stay.', 'Delete file').then(ok => {
       if (!ok) return; const set = new Set(mine), hit = new Set(mine.map(l => mOf(l.iso)));
       J.all = J.all.filter(l => !set.has(l)); J.files.splice(i, 1); J.sel = null;
       if (J.all.length) { setAll(); wholeRange(); calc(); } else { J.lines = []; J.fl = []; J.meta = null; J.file = '0 file(s)'; }
-      J.msg = '🗑 “' + f.name + '” deleted · ' + fmt(mine.length, 0) + ' rows removed · ' + fmt(J.all.length, 0) + ' rows stored'; draw(); persist([...hit]); }); }
+      J.msg = '🗑 “' + f.name + '” deleted · ' + fmt(mine.length, 0) + ' rows removed · ' + fmt(J.all.length, 0) + ' rows stored'; draw(); persist([...hit], [f.name + f.at]); }); }
   /* a file replaces what is stored for the same Branch/Plant and dates, so the same month can be loaded again safely */
   async function open(file) {
     file = file || await pick(); if (!file) return; J.msg = '⏳ Reading ' + file.name + '…'; draw(); await new Promise(r => setTimeout(r, 30));
