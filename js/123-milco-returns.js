@@ -91,7 +91,7 @@
     if (typeof att_render === 'function' && S.lid) att_render(host, S.lid, [{ id: String(r.id), f }]).catch(e => { host.innerHTML = '<div class="text-sm" style="color:#b45309">Could not read the attachments: ' + esc(e.message || e) + '</div>'; });
     else host.innerHTML = '<div class="text-sm" style="opacity:.7">Press Reload once so the page knows the list, then open the line again to see its attachments.</div>';
   }
-  document.addEventListener('dblclick', e => { const tr = e.target.closest && e.target.closest('#view-xrt tr[data-xid]'); if (!tr) return; try { getSelection().removeAllRanges(); } catch (x) { } showInfo(tr.dataset.xid); });
+  window.addEventListener('dblclick', e => { const tr = e.target.closest && e.target.closest('#view-xrt tr[data-xid]'); if (!tr) return; e.stopPropagation(); e.stopImmediatePropagation(); try { getSelection().removeAllRanges(); } catch (x) { } showInfo(tr.dataset.xid); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const w = Q('#xrtInfo'); if (w) w.remove(); } });
   function render() {
     const b = Q('#xrtBody'); if (!b) return;

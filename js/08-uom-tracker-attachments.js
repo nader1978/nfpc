@@ -363,8 +363,11 @@ async function att_list(listId, itemId) {
 }
 async function att_blobUrl(a) {
   if (a.blobUrl) return a.blobUrl;
-  const url = a.abs || (att_origin() + a.rel);
-  const r = await fetch(url, { headers: { Authorization: `Bearer ${sp_token() || getGlobalAccessToken()}` } });
+  const url = a.abs || (att_origin() + a.rel), tok = sp_token() || getGlobalAccessToken(); let r = null;
+  if (a.rel && !a.abs) {   // SharePoint REST returns the file with CORS headers; the plain file URL is blocked by the browser ("Failed to fetch")
+    try { const site = getGlobalSiteUrl().replace(/\/+$/, ''); r = await fetch(`${site}/_api/web/GetFileByServerRelativeUrl('${encodeURI(a.rel).replace(/'/g, "''")}')/$value`, { headers: { Authorization: `Bearer ${tok}` } }); } catch (e) { r = null; }
+  }
+  if (!r || !r.ok) r = await fetch(url, { headers: { Authorization: `Bearer ${tok}` } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const b = await r.blob(); a.blobUrl = URL.createObjectURL(b); a.type = b.type; return a.blobUrl;
 }
