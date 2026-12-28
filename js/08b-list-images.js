@@ -85,15 +85,62 @@
   const start = () => { mo.observe(document.body, { childList: true, subtree: true }); scan(document.body); attScan(document.body); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-  /* ---------- viewer ---------- */
-  function view(el) { const tbl = el.closest('.lim-att') || el.closest('table') || el.closest('.view') || document.body, all = [...tbl.querySelectorAll('.lim-th')]; let i = Math.max(0, all.indexOf(el));
-    const old = document.querySelector('#limView'); if (old) old.remove(); const v = document.createElement('div'); v.id = 'limView'; v.dataset.nohc = '1';
-    const draw = () => { const t = all[i], a = t._img; v.innerHTML = `<img alt="" src="${t._src || ''}"><div class="lv-bar"><b>${esc(a.name)}</b>${all.length > 1 ? ` · ${i + 1} / ${all.length}` : ''}${t._src ? `<a class="lv-b" href="${t._src}" download="${esc(a.name)}">⬇ Download</a>` : ''}<a class="lv-b" href="${esc(linkOf(a))}" target="_blank" rel="noopener">↗ Open in SharePoint</a><button type="button" data-lv="x">✕ Close</button></div>${all.length > 1 ? '<button type="button" class="lv-nav lv-p" data-lv="p">‹</button><button type="button" class="lv-nav lv-n" data-lv="n">›</button>' : ''}`;
-      if (!t._src) srcOf(a).then(u => { t._src = u; if (all[i] === t) draw(); }).catch(e => { const im = v.querySelector('img'); if (im) im.replaceWith(Object.assign(document.createElement('div'), { textContent: '⚠ ' + e.message + ' — use “Open in SharePoint”', style: 'color:#fff;padding:30px' })); }); };
-    const close = () => { v.remove(); document.removeEventListener('keydown', key, true); };
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowRight' && all.length > 1) { i = (i + 1) % all.length; draw(); } else if (e.key === 'ArrowLeft' && all.length > 1) { i = (i - 1 + all.length) % all.length; draw(); } };
-    v.addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (e.target === v || (b && b.dataset.lv === 'x')) return close(); if (b && b.dataset.lv === 'n') { i = (i + 1) % all.length; draw(); } if (b && b.dataset.lv === 'p') { i = (i - 1 + all.length) % all.length; draw(); } });
-    document.addEventListener('keydown', key, true); document.body.appendChild(v); draw(); }
+  /* ---------- viewer (one viewer for every photo / attachment in ORBIT: window.orbImgView(items, index)) ----------
+     items: [{name, src | get:()=>Promise<url>, link, dl}] — toolbar: ‹ › · zoom − + · Fit · 100% · rotate · maximize (full screen) · download · open · close.
+     Wheel = zoom, drag = move, double-click = zoom in/out, keys: Esc close, ← → next, + − zoom, 0 fit. */
+  const vcss = document.createElement('style'); vcss.textContent = `
+#orbIV{position:fixed;inset:0;z-index:2147483647;background:rgba(8,12,24,.94);display:flex;flex-direction:column;color:#e2e8f0;font:13px/1.3 system-ui,Segoe UI,sans-serif;user-select:none}
+#orbIV .iv-bar{flex:none;display:flex;gap:6px;align-items:center;padding:8px 12px;background:#0f172a;border-bottom:1px solid rgba(255,255,255,.12);flex-wrap:wrap}
+#orbIV .iv-name{flex:1 1 160px;min-width:120px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#orbIV .iv-b{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:13px;text-decoration:none;line-height:1.1;white-space:nowrap}
+#orbIV .iv-b:hover{background:rgba(255,255,255,.22)}#orbIV .iv-x{background:#dc2626;border-color:#dc2626}#orbIV .iv-x:hover{background:#ef4444}
+#orbIV .iv-z{min-width:52px;text-align:center;color:#94a3b8}#orbIV .iv-sep{width:1px;height:22px;background:rgba(255,255,255,.18);margin:0 2px}
+#orbIV .iv-st{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+#orbIV .iv-st.mv{cursor:grabbing}#orbIV .iv-st img{max-width:96%;max-height:96%;background:#fff;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.55);transform-origin:center center;will-change:transform;-webkit-user-drag:none}
+#orbIV .iv-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;font-size:26px;padding:10px 16px;border-radius:999px}#orbIV .iv-p{left:12px}#orbIV .iv-n{right:12px}
+#orbIV .iv-msg{color:#fff;padding:30px;text-align:center}`;
+  document.head.appendChild(vcss);
+  function orbImgView(items, start) {
+    items = (items || []).filter(Boolean); if (!items.length) return; let i = Math.min(Math.max(0, start | 0), items.length - 1);
+    const old = document.querySelector('#orbIV'); if (old) old.remove(); const old2 = document.querySelector('#limView'); if (old2) old2.remove();
+    const o = document.createElement('div'); o.id = 'orbIV'; o.dataset.nohc = '1';
+    o.innerHTML = `<div class="iv-bar"><span class="iv-name"></span><span class="iv-cnt iv-z"></span><span class="iv-sep"></span>
+<button type="button" class="iv-b" data-iv="zo" title="Zoom out (−)">➖</button><span class="iv-z iv-pc">100%</span><button type="button" class="iv-b" data-iv="zi" title="Zoom in (+)">➕</button>
+<button type="button" class="iv-b" data-iv="fit" title="Fit to window (0)">Fit</button><button type="button" class="iv-b" data-iv="one" title="Actual size">100%</button><button type="button" class="iv-b" data-iv="rot" title="Rotate">⟳</button><span class="iv-sep"></span>
+<button type="button" class="iv-b" data-iv="max" title="Maximize / full screen">⛶ Maximize</button><a class="iv-b iv-dl" data-iv="dl" href="#" download>⬇ Download</a><a class="iv-b iv-op" data-iv="op" href="#" target="_blank" rel="noopener">↗ Open</a><button type="button" class="iv-b iv-x" data-iv="x" title="Close (Esc)">✕ Close</button></div>
+<div class="iv-st"></div>`;
+    const st = o.querySelector('.iv-st'), $ = q => o.querySelector(q); let sc = 1, rot = 0, tx = 0, ty = 0, img = null;
+    const apply = () => { if (img) img.style.transform = `translate(${tx}px,${ty}px) rotate(${rot}deg) scale(${sc})`; $('.iv-pc').textContent = Math.round(sc * 100) + '%'; };
+    const reset = () => { sc = 1; rot = 0; tx = 0; ty = 0; apply(); };
+    const zoom = (f, cx, cy) => { const n = Math.min(12, Math.max(.2, sc * f)); if (cx != null && img) { const r = st.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2); tx = dx - (dx - tx) * (n / sc); ty = dy - (dy - ty) * (n / sc); } sc = n; apply(); };
+    const draw = () => { const it = items[i]; $('.iv-name').textContent = it.name || 'photo'; $('.iv-name').title = it.name || ''; $('.iv-cnt').textContent = items.length > 1 ? (i + 1) + ' / ' + items.length : '';
+      st.querySelectorAll('.iv-nav').forEach(x => x.remove()); if (items.length > 1) st.insertAdjacentHTML('beforeend', '<button type="button" class="iv-b iv-nav iv-p" data-iv="p">‹</button><button type="button" class="iv-b iv-nav iv-n" data-iv="n">›</button>');
+      const dl = $('.iv-dl'), op = $('.iv-op'); dl.style.display = 'none'; op.style.display = it.link ? '' : 'none'; if (it.link) op.href = it.link;
+      img = null; const mine = i, show = u => { if (mine !== i) return; st.querySelectorAll('img,.iv-msg').forEach(x => x.remove()); img = document.createElement('img'); img.alt = ''; img.draggable = false; img.src = u; st.insertBefore(img, st.firstChild); dl.href = u; dl.download = it.name || 'photo'; dl.style.display = ''; reset(); };
+      st.querySelectorAll('img,.iv-msg').forEach(x => x.remove()); st.insertAdjacentHTML('afterbegin', '<div class="iv-msg">⏳ Loading…</div>');
+      Promise.resolve(it.src || (it.get && it.get())).then(u => { if (!u) throw new Error('no image'); show(u); }).catch(e => { if (mine !== i) return; st.querySelectorAll('.iv-msg').forEach(x => x.remove()); st.insertAdjacentHTML('afterbegin', '<div class="iv-msg">⚠ ' + esc(e.message || e) + (it.link ? ' — use “Open”' : '') + '</div>'); }); };
+    const go = d => { if (items.length < 2) return; i = (i + d + items.length) % items.length; draw(); };
+    const fs = () => document.fullscreenElement === o, setMax = () => { const b = $('[data-iv=max]'); if (b) b.textContent = fs() ? '🗗 Restore' : '⛶ Maximize'; };
+    const close = () => { try { if (fs()) document.exitFullscreen(); } catch (e) { } o.remove(); window.removeEventListener('keydown', key, true); document.removeEventListener('fullscreenchange', setMax); };
+    const key = e => { if (!document.body.contains(o)) return; const k = e.key;
+      if (k === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } else if (k === 'ArrowRight') { e.stopImmediatePropagation(); go(1); } else if (k === 'ArrowLeft') { e.stopImmediatePropagation(); go(-1); }
+      else if (k === '+' || k === '=') { e.stopImmediatePropagation(); zoom(1.25); } else if (k === '-') { e.stopImmediatePropagation(); zoom(.8); } else if (k === '0') { e.stopImmediatePropagation(); reset(); } };
+    o.addEventListener('click', e => { const b = e.target.closest('[data-iv]'); if (!b) return; const k = b.dataset.iv;
+      if (k === 'x') return close(); if (k === 'dl' || k === 'op') return;
+      e.preventDefault(); e.stopPropagation();
+      if (k === 'p') go(-1); else if (k === 'n') go(1); else if (k === 'zi') zoom(1.25); else if (k === 'zo') zoom(.8); else if (k === 'fit') reset();
+      else if (k === 'one') { if (img && img.clientWidth) { const q = rot % 180 ? img.clientHeight : img.clientWidth; sc = Math.max(.2, Math.min(12, img.naturalWidth / (rot % 180 ? img.clientWidth : q))); tx = 0; ty = 0; apply(); } }
+      else if (k === 'rot') { rot = (rot + 90) % 360; apply(); }
+      else if (k === 'max') { try { if (fs()) document.exitFullscreen(); else if (o.requestFullscreen) o.requestFullscreen(); } catch (x) { } } });
+    st.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+    let dr = null; st.addEventListener('pointerdown', e => { if (e.target.closest('[data-iv]') || !img) return; dr = { x: e.clientX - tx, y: e.clientY - ty }; st.classList.add('mv'); try { st.setPointerCapture(e.pointerId); } catch (x) { } });
+    st.addEventListener('pointermove', e => { if (!dr) return; tx = e.clientX - dr.x; ty = e.clientY - dr.y; apply(); });
+    const up = () => { dr = null; st.classList.remove('mv'); }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('dblclick', e => { if (e.target.closest('[data-iv]')) return; if (sc > 1.05) reset(); else zoom(2.5, e.clientX, e.clientY); });
+    window.addEventListener('keydown', key, true); document.addEventListener('fullscreenchange', setMax); document.body.appendChild(o); draw(); }
+  window.orbImgView = orbImgView;
+  function view(el) { const tbl = el.closest('.lim-att') || el.closest('table') || el.closest('.view') || document.body, all = [...tbl.querySelectorAll('.lim-th')], i = Math.max(0, all.indexOf(el));
+    orbImgView(all.map(t => ({ name: t._img.name, link: linkOf(t._img), get: () => t._src ? Promise.resolve(t._src) : srcOf(t._img).then(u => (t._src = u)) })), i); }
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('.lim-th'); if (!t) return; e.preventDefault(); e.stopPropagation(); view(t); }, true);
   /* the photos of list items as e-mail attachments (resized to max 1600 px JPEG so a mail stays under the ~3 MB Graph limit) */
   async function shrink(blob) { try { const bm = await createImageBitmap(blob), k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); return await new Promise(r => c.toBlob(b => r(b || blob), 'image/jpeg', .82)); } catch (e) { return blob; } }

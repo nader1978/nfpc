@@ -191,6 +191,7 @@ function fcEvAdd(files) {
 function fcEvBlob(e) { const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(e.data || ''); if (!m) return new Blob([]); const bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: e.type || m[1] || 'application/octet-stream' }); }
 function fcEvOpen(e, dl) {
   const b = fcEvBlob(e), url = URL.createObjectURL(b), viewable = /^(application\/pdf|image\/(png|jpe?g|gif|webp|bmp))/i.test(b.type);
+  if (viewable && !dl && /^image\//i.test(b.type) && typeof orbImgView === 'function') { const imgs = ((fc.cur && fc.cur.evid) || []).filter(x => /^data:image\//i.test(x.data || '')); const L = imgs.map(x => ({ name: x.name, src: URL.createObjectURL(fcEvBlob(x)) })); orbImgView(L.length ? L : [{ name: e.name, src: url }], Math.max(0, imgs.indexOf(e))); return; }
   if (viewable && !dl) { window.open(url, '_blank'); } else { const a = document.createElement('a'); a.href = url; a.download = e.name; document.body.appendChild(a); a.click(); a.remove(); }
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

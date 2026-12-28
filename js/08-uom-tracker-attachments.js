@@ -371,15 +371,10 @@ async function att_blobUrl(a) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const b = await r.blob(); a.blobUrl = URL.createObjectURL(b); a.type = b.type; return a.blobUrl;
 }
-function att_lightbox(u, name) {   // in-page viewer: a blob address opened with window.open gets downloaded / opens another tab
-  const old = document.querySelector('#attLb'); if (old) old.remove();
-  const o = document.createElement('div'); o.id = 'attLb';
-  o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:10px;';
-  o.innerHTML = `<div style="color:#fff;font-size:13px;display:flex;gap:12px;align-items:center;"><span>${escapeHtml(name || '')}</span><a href="${u}" download="${escapeHtml(name || 'attachment')}" style="color:#fff;border:1px solid #fff8;border-radius:6px;padding:3px 10px;text-decoration:none;">⬇ Download</a><button type="button" id="attLbX" style="color:#fff;background:#dc2626;border:0;border-radius:6px;padding:4px 12px;cursor:pointer;">✕ Close</button></div><img src="${u}" alt="" style="max-width:96vw;max-height:86vh;object-fit:contain;background:#fff;border-radius:6px;">`;
-  const close = () => { o.remove(); window.removeEventListener('keydown', kd, true); };
-  const kd = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } };
-  o.addEventListener('click', e => { if (e.target === o || e.target.id === 'attLbX') close(); });
-  window.addEventListener('keydown', kd, true); document.body.appendChild(o);
+function att_lightbox(u, name, list, idx) {   // one shared viewer (js/08b-list-images.js): zoom, maximize, rotate, download, ‹ ›
+  const L = list && list.length ? list : [{ name, src: u }];
+  if (typeof orbImgView === 'function') return orbImgView(L, idx || 0);
+  const x = document.createElement('a'); x.href = u; x.download = name || 'attachment'; document.body.appendChild(x); x.click(); x.remove();
 }
 async function att_render(host, listId, recs) {
   host.innerHTML = '<div class="text-sm" style="color:var(--gray-500);">⏳ Looking for attachments…</div>';
@@ -402,7 +397,7 @@ async function att_render(host, listId, recs) {
       const u = await att_blobUrl(a);
       if (/^image\//.test(a.type || '') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(a.name)) {
         box.innerHTML = `<img src="${u}" alt="" style="max-width:100%;max-height:100%;cursor:zoom-in;">`;
-        box.firstChild.addEventListener('click', ev => { ev.stopPropagation(); att_lightbox(u, a.name); });
+        box.firstChild._nm = a.name; box.firstChild.addEventListener('click', ev => { ev.stopPropagation(); const imgs = [...host.querySelectorAll('.att-box img')]; att_lightbox(u, a.name, imgs.map(m => ({ name: m._nm || 'photo', src: m.src })), Math.max(0, imgs.indexOf(box.firstChild))); });
       } else { box.innerHTML = `<a href="${u}" download="${escapeHtml(a.name)}">📄 Download</a>`; }
     } catch (e) { box.innerHTML = `<span title="${escapeHtml(e.message)}">⚠ cannot load (${escapeHtml(e.message)})</span>`; }
   });
