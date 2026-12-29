@@ -1,6 +1,6 @@
 {
- "versionCode": 54,
- "versionName": "26.12.28.7",
+ "versionCode": 59,
+ "versionName": "26.12.29.5",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Truck load check: other SKUs shown and counted in PLT / CT / PC"
+ "notes": "RMPM: Power App style header with Pick | Receive and ↻; new RMPM Receive menu item"
 }
