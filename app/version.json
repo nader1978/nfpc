@@ -1,6 +1,6 @@
 {
- "versionCode": 59,
- "versionName": "26.12.29.5",
+ "versionCode": 61,
+ "versionName": "26.12.29.7",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "RMPM: Power App style header with Pick | Receive and ↻; new RMPM Receive menu item"
+ "notes": "Scan button on Manual load and Good return from market fills the SKU from the product barcode"
 }
