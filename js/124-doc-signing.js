@@ -10,7 +10,7 @@
   'use strict';
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CDN = { pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js', pdflib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js', h2c: 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js' };
-  const D = { name: '', kind: '', bytes: null, pages: [], items: [], sel: null, zoom: 1, busy: false, msg: '', pend: null, signed: [], sigs: [], sigLoaded: false };
+  const D = { tab: 'sign', hist: null, hq: '', herr: '', name: '', kind: '', bytes: null, pages: [], items: [], sel: null, zoom: 1, busy: false, msg: '', pend: null, signed: [], sigs: [], sigLoaded: false };
   const uname = () => { try { return String(currentUser.username || currentUser.email || currentUser.name || 'user').toLowerCase().replace(/[^a-z0-9._-]+/g, '_'); } catch (e) { return 'user'; } };
   const dname = () => { try { return currentUser.name || currentUser.username || ''; } catch (e) { return ''; } };
   const pad = n => String(n).padStart(2, '0'), uid = () => Math.random().toString(36).slice(2, 9);
@@ -122,13 +122,15 @@
   }
   function draw() {
     const v = Q('#dsBody'); if (!v) return; const has = D.pages.length > 0;
-    v.innerHTML = `<div class="ds-bar"><button type="button" class="success" data-ds="open">📂 Open document</button><span class="text-sm" style="opacity:.7">PDF · JPG · PNG · Word (.docx) · Excel</span>
+    const tabs = `<div class="ds-bar" style="margin-bottom:10px"><button type="button" class="${D.tab === 'sign' ? 'success' : 'ghost'}" data-ds="tab" data-t="sign">✍ Sign a document</button><button type="button" class="${D.tab === 'hist' ? 'success' : 'ghost'}" data-ds="tab" data-t="hist">🕘 History</button></div>`;
+    if (D.tab === 'hist') { v.innerHTML = tabs + histHtml(); return; }
+    v.innerHTML = tabs + `<div class="ds-bar"><button type="button" class="success" data-ds="open">📂 Open document</button><span class="text-sm" style="opacity:.7">PDF · JPG · PNG · Word (.docx) · Excel</span>
       <span style="flex:1"></span>${has ? `<button type="button" class="ghost small" data-ds="zo">−</button><span class="text-sm">${Math.round(D.zoom * 100)}%</span><button type="button" class="ghost small" data-ds="zi">＋</button><button type="button" class="success" data-ds="dl">⬇ Download signed PDF</button><button type="button" class="secondary" data-ds="sp">☁ Save to SharePoint</button>` : ''}</div>
       ${has ? `<div class="ds-bar"><b class="text-sm">Share the signed PDF:</b><button type="button" class="secondary small" data-ds="mail">✉ E-mail</button><button type="button" class="secondary small" data-ds="print">🖨 Print</button><button type="button" class="secondary small" data-ds="wa" style="color:#15803d">🟢 WhatsApp</button></div>` : ''}
       <div class="ds-bar"><button type="button" class="secondary small" data-ds="sig"${has ? '' : ' disabled'}>✍ Signature…</button><button type="button" class="secondary small" data-ds="txt"${has ? '' : ' disabled'}>＋ Text</button><button type="button" class="secondary small" data-ds="date"${has ? '' : ' disabled'}>📅 Date</button><button type="button" class="secondary small" data-ds="ts"${has ? '' : ' disabled'}>🕒 Date &amp; time</button><button type="button" class="secondary small" data-ds="nm"${has ? '' : ' disabled'}>👤 My name</button><button type="button" class="secondary small" data-ds="stamp"${has ? '' : ' disabled'}>🔖 Signed by + time</button>
       <span id="dsMsg" class="text-sm" style="margin-left:8px;opacity:.85">${esc(D.msg)}</span></div><div id="dsProp"></div>
       <div class="ds-main"><div class="ds-side" id="dsSide"></div><div class="ds-pages" id="dsPages">${has ? '' : `<div style="padding:60px 10px;color:#64748b">${D.busy ? '⏳ Please wait…' : 'Open a document to start. You can sign PDF, JPG / PNG, Word (.docx) and Excel files.<br><br><button type="button" class="success" data-ds="open">📂 Open document</button>'}</div>`}</div></div>`;
-    const box = Q('#dsPages'); D.pages.forEach((P, i) => { const d = document.createElement('div'); d.className = 'ds-pg'; d.dataset.i = i; d.style.width = Math.round(VIEWW * D.zoom) + 'px'; d.appendChild(P.cv); const n = document.createElement('span'); n.className = 'ds-pn'; n.textContent = (i + 1) + ' / ' + D.pages.length; d.appendChild(n); const ov = document.createElement('div'); ov.className = 'ds-ov'; d.appendChild(ov); box.appendChild(d); });
+    const box = Q('#dsPages'); if (box) D.pages.forEach((P, i) => { const d = document.createElement('div'); d.className = 'ds-pg'; d.dataset.i = i; d.style.width = Math.round(VIEWW * D.zoom) + 'px'; d.appendChild(P.cv); const n = document.createElement('span'); n.className = 'ds-pn'; n.textContent = (i + 1) + ' / ' + D.pages.length; d.appendChild(n); const ov = document.createElement('div'); ov.className = 'ds-ov'; d.appendChild(ov); box.appendChild(d); });
     items(); drawSide(); drawProp();
   }
   function items() {
@@ -218,9 +220,24 @@
     return pdf.save();
   }
   const outName = () => D.name.replace(/\.[^.]+$/, '') + '_signed.pdf';
-  async function download() { try { msg('⏳ Preparing the signed PDF…'); const b = await build(); dl(new Blob([b], { type: 'application/pdf' }), outName()); msg('✔ Signed PDF downloaded (' + Math.round(b.length / 1024) + ' KB)'); } catch (e) { msg('⚠ ' + (e.message || e)); } }
+  async function download() { try { msg('⏳ Preparing the signed PDF…'); const b = await build(); dl(new Blob([b], { type: 'application/pdf' }), outName()); logEv('Downloaded', Math.round(b.length / 1024) + ' KB'); msg('✔ Signed PDF downloaded (' + Math.round(b.length / 1024) + ' KB)'); } catch (e) { msg('⚠ ' + (e.message || e)); } }
   async function toSp() {
-    try { msg('⏳ Preparing the signed PDF…'); const b = await build(), nm = outName().replace(/[\\/:*?"<>|#%]/g, '_'), it = await spPutBlob('ORBIT_Data/signed-docs/' + new Date().toISOString().slice(0, 10) + '_' + uname() + '_' + nm, new Blob([b], { type: 'application/pdf' })); msg('✔ Saved to SharePoint: ' + (it.name || nm)); signedLoad(); } catch (e) { msg('⚠ Not saved to SharePoint: ' + (e.message || e)); }
+    try { msg('⏳ Preparing the signed PDF…'); const b = await build(), nm = outName().replace(/[\\/:*?"<>|#%]/g, '_'), it = await spPutBlob('ORBIT_Data/signed-docs/' + new Date().toISOString().slice(0, 10) + '_' + uname() + '_' + nm, new Blob([b], { type: 'application/pdf' })); msg('✔ Saved to SharePoint: ' + (it.name || nm)); logEv('Saved to SharePoint', it.name || nm); signedLoad(); } catch (e) { msg('⚠ Not saved to SharePoint: ' + (e.message || e)); }
+  }
+
+  /* ---------- history ---------- */
+  const LOGK = () => 'orbit_dsign_log_' + uname();
+  const logEv = (action, detail) => { try { const l = JSON.parse(localStorage.getItem(LOGK()) || '[]'); l.unshift({ at: new Date().toISOString(), file: outName(), action, detail: detail || '' }); localStorage.setItem(LOGK(), JSON.stringify(l.slice(0, 300))); } catch (e) { } };
+  async function histLoad() { D.herr = ''; try { D.hist = (await spList('ORBIT_Data/signed-docs')).filter(x => x.file); } catch (e) { D.hist = []; D.herr = 'The signed files could not be read from SharePoint: ' + (e.message || e); } if (D.tab === 'hist') draw(); }
+  function histHtml() {
+    const q = (D.hq || '').toLowerCase(), who = f => { const m = String(f.name).match(/^(\d{4}-\d\d-\d\d)_([^_]+)_(.*)$/); return { user: (f.createdBy && f.createdBy.user && f.createdBy.user.displayName) || (m ? m[2] : ''), doc: m ? m[3] : f.name }; };
+    const rows = (D.hist || []).map(f => Object.assign({ f }, who(f))).filter(r => !q || (r.user + ' ' + r.doc).toLowerCase().includes(q));
+    let lg = []; try { lg = JSON.parse(localStorage.getItem(LOGK()) || '[]'); } catch (e) { }
+    const tm = t => t ? tstr(new Date(t)) : '';
+    return `<div class="ds-bar"><input data-dh="q" placeholder="Search user / document…" value="${esc(D.hq)}" style="width:260px"><button type="button" class="ghost small" data-ds="hrf">↻ Refresh</button><span class="text-sm" style="opacity:.7">${D.hist == null ? '⏳ Reading SharePoint…' : rows.length + ' signed document(s) in ORBIT_Data/signed-docs'}</span></div>${D.herr ? `<div class="text-sm" style="color:#b91c1c;margin-bottom:6px">⚠ ${esc(D.herr)}</div>` : ''}
+      <div style="overflow:auto;max-height:46vh;border:1px solid var(--border,#e2e8f0);border-radius:10px;margin-bottom:14px"><table class="g5t-t" style="width:100%"><thead><tr><th>#</th><th>Saved on (UAE)</th><th>Signed by</th><th>Document</th><th>Size</th><th>Open</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${esc(tm(r.f.lastModifiedDateTime))}</td><td>${esc(r.user)}</td><td>${esc(r.doc)}</td><td class="c">${Math.round((r.f.size || 0) / 1024).toLocaleString('en-US')} KB</td><td style="white-space:nowrap"><a href="${esc(r.f.webUrl || '#')}" target="_blank" rel="noopener">Open</a>${r.f['@microsoft.graph.downloadUrl'] ? ` · <a href="${esc(r.f['@microsoft.graph.downloadUrl'])}">Download</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="6" style="text-align:center;padding:16px;color:#64748b">${D.hist == null ? 'Loading…' : 'No signed documents saved to SharePoint yet.'}</td></tr>`}</tbody></table></div>
+      <div style="font-weight:700;margin-bottom:4px">My activity on this device <span class="text-sm" style="font-weight:400;opacity:.7">(downloads, e-mails, prints, WhatsApp shares)</span> <button type="button" class="ghost small" data-ds="hclr" style="color:#b91c1c">Clear</button></div>
+      <div style="overflow:auto;max-height:30vh;border:1px solid var(--border,#e2e8f0);border-radius:10px"><table class="g5t-t" style="width:100%"><thead><tr><th>When (UAE)</th><th>Document</th><th>Action</th><th>Details</th></tr></thead><tbody>${lg.filter(l => !q || (l.file + ' ' + l.action + ' ' + l.detail).toLowerCase().includes(q)).map(l => `<tr><td style="white-space:nowrap">${esc(tm(l.at))}</td><td>${esc(l.file)}</td><td>${esc(l.action)}</td><td>${esc(l.detail)}</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;padding:14px;color:#64748b">Nothing yet.</td></tr>'}</tbody></table></div>`;
   }
 
   /* ---------- share: e-mail / print / WhatsApp ---------- */
@@ -232,14 +249,14 @@
     signedLoad(); return { url, name: it.name || nm };
   }
   async function printIt() {
-    try { msg('⏳ Preparing the signed PDF…'); const url = URL.createObjectURL(await pdfBlob()), f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0'; f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); msg('🖨 Print dialog opened'); } catch (e) { window.open(url, '_blank'); } }; f.src = url; document.body.appendChild(f); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 300000); } catch (e) { msg('⚠ ' + (e.message || e)); }
+    try { msg('⏳ Preparing the signed PDF…'); const url = URL.createObjectURL(await pdfBlob()), f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0'; f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); msg('🖨 Print dialog opened'); logEv('Printed', ''); } catch (e) { window.open(url, '_blank'); } }; f.src = url; document.body.appendChild(f); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 300000); } catch (e) { msg('⚠ ' + (e.message || e)); }
   }
   async function whatsapp() {
     const wnd = window.open('about:blank', '_blank'); const wa = u => { if (wnd && !wnd.closed) wnd.location.href = u; else window.open(u, '_blank', 'noopener'); };
     try {
       msg('⏳ Preparing the signed PDF…'); const blob = await pdfBlob(), file = new File([blob], outName(), { type: 'application/pdf' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: outName(), text: 'Signed document: ' + outName() }); if (wnd) wnd.close(); msg('✔ Shared'); return; } catch (e) { if (e && e.name === 'AbortError') { if (wnd) wnd.close(); return; } } }
-      try { msg('⏳ Saving to SharePoint to create a link…'); const L = await spLink(blob); wa('https://wa.me/?text=' + encodeURIComponent('Signed document: ' + L.name + '\n' + L.url)); msg('✔ WhatsApp opened with the SharePoint link (people of your organization can open it)'); }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: outName(), text: 'Signed document: ' + outName() }); if (wnd) wnd.close(); logEv('Shared (WhatsApp / share sheet)', ''); msg('✔ Shared'); return; } catch (e) { if (e && e.name === 'AbortError') { if (wnd) wnd.close(); return; } } }
+      try { msg('⏳ Saving to SharePoint to create a link…'); const L = await spLink(blob); wa('https://wa.me/?text=' + encodeURIComponent('Signed document: ' + L.name + '\n' + L.url)); logEv('WhatsApp (SharePoint link)', L.url); msg('✔ WhatsApp opened with the SharePoint link (people of your organization can open it)'); }
       catch (e) { dl(blob, outName()); wa('https://wa.me/?text=' + encodeURIComponent('Signed document: ' + outName() + ' (attached)')); msg('PDF downloaded — attach it in the WhatsApp chat. (A link could not be created: ' + (e.message || e) + ')'); }
     } catch (e) { if (wnd) wnd.close(); msg('⚠ ' + (e.message || e)); }
   }
@@ -255,7 +272,7 @@
         const big = blob.size > 2400000; if (w.querySelector('#dsMAtt').checked && !big) atts = [{ fileName: outName(), dataB64: await b64(blob), contentType: 'application/pdf' }];
         if (w.querySelector('#dsMLnk').checked || big || !atts.length) { st('⏳ Saving to SharePoint for the link…'); link = await spLink(blob); html += `<p style="font:14px Segoe UI,Calibri,Arial,sans-serif">Signed document: <a href="${esc(link.url)}">${esc(link.name)}</a></p>`; }
         st('⏳ Sending…'); await mailSend_send({ to, cc: w.querySelector('#dsMCc').value.trim(), subject: w.querySelector('#dsMSub').value.trim() || outName(), html, attachment: null, attachments: atts });
-        msg('✔ E-mail sent to ' + to + (atts.length ? ' with the PDF attached' : ' with a SharePoint link')); w.remove();
+        logEv('E-mailed', to + (atts.length ? ' · PDF attached' : ' · SharePoint link')); msg('✔ E-mail sent to ' + to + (atts.length ? ' with the PDF attached' : ' with a SharePoint link')); w.remove();
       } catch (er) { st('<span style="color:#b91c1c">⚠ ' + esc(er.message || er) + '</span>'); b.disabled = false; }
     });
   }
@@ -269,7 +286,7 @@
       if (sx) { e.stopPropagation(); D.sigs = D.sigs.filter(g => g.id !== sx.dataset.sgx); drawSide(); sigsSave(); return; }
       if (sg) { const g = D.sigs.find(x => x.id === sg.dataset.sg); if (g && D.pages.length) placeSig(g); else msg('Open a document first.'); return; }
       const b = e.target.closest('[data-ds]'); if (!b) return; const a = b.dataset.ds;
-      if (a === 'open') pick(); else if (a === 'sig') sigWin(); else if (a === 'txt') addText('Text here'); else if (a === 'date') addText(dstr()); else if (a === 'ts') addText(tstr()); else if (a === 'nm') addText(dname() || 'Name');
+      if (a === 'tab') { D.tab = b.dataset.t; draw(); if (D.tab === 'hist') histLoad(); else signedLoad(); } else if (a === 'hrf') { D.hist = null; draw(); histLoad(); } else if (a === 'hclr') { try { localStorage.removeItem(LOGK()); } catch (x) { } draw(); } else if (a === 'open') pick(); else if (a === 'sig') sigWin(); else if (a === 'txt') addText('Text here'); else if (a === 'date') addText(dstr()); else if (a === 'ts') addText(tstr()); else if (a === 'nm') addText(dname() || 'Name');
       else if (a === 'stamp') addText('Signed by: ' + (dname() || uname()) + '\n' + tstr(), { bold: true, color: '#1d4ed8' });
       else if (a === 'zi' || a === 'zo') { D.zoom = clamp(D.zoom + (a === 'zi' ? 0.15 : -0.15), 0.4, 2); draw(); }
       else if (a === 'dl') download(); else if (a === 'mail') mailWin(); else if (a === 'print') printIt(); else if (a === 'wa') whatsapp(); else if (a === 'sp') toSp(); else if (a === 'rf') signedLoad();
@@ -277,7 +294,7 @@
       else if (a === 'dup') { const it = sel(); if (it) addItem(Object.assign({}, it, { id: uid(), x: clamp(it.x + 0.03, 0, 1 - it.w), y: it.y + 0.03 })); }
       else if (a === 'all') { const it = sel(); if (it) { D.pages.forEach((P, i) => { if (i !== it.page && !D.items.some(x => x.page === i && x.url === it.url && Math.abs(x.x - it.x) < 0.01 && Math.abs(x.y - it.y) < 0.01)) D.items.push(Object.assign({}, it, { id: uid(), page: i })); }); items(); msg('Copied to all pages.'); } }
     });
-    v.addEventListener('input', e => { const k = e.target.dataset.dp, it = sel(); if (!k || !it) return; if (k === 'text') { updText(it, e.target.value || ' ', it.color, it.bold); items(); } else if (k === 'size') { it.w = clamp(+e.target.value / 100, 0.025, 1); if (it.type === 'text') it.fs = it.w * 64 / it.cw; items(); } });
+    v.addEventListener('input', e => { if (e.target.dataset.dh === 'q') { D.hq = e.target.value; const pos = e.target.selectionStart; draw(); const i = Q('#dsBody [data-dh=q]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) { } } return; } const k = e.target.dataset.dp, it = sel(); if (!k || !it) return; if (k === 'text') { updText(it, e.target.value || ' ', it.color, it.bold); items(); } else if (k === 'size') { it.w = clamp(+e.target.value / 100, 0.025, 1); if (it.type === 'text') it.fs = it.w * 64 / it.cw; items(); } });
     v.addEventListener('change', e => { const k = e.target.dataset.dp, it = sel(); if (!k || !it) return; if (k === 'color') { updText(it, it.text, e.target.value, it.bold); items(); } else if (k === 'bold') { updText(it, it.text, it.color, e.target.checked); items(); } });
     v.addEventListener('dragover', e => { e.preventDefault(); });
     v.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) openFile(f); });
@@ -297,5 +314,5 @@
   }
   mount(); init(); draw();
   setInterval(() => { if (!Q('.nav-item[data-view="dsign"]')) mount(); }, 4000);
-  window.DSIGN = { D, openFile, addText, build };
+  window.DSIGN = { D, openFile, addText, build, draw };
 })();
