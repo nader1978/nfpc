@@ -85,7 +85,8 @@
       const tok = getGlobalAccessToken(), site = getGlobalSiteUrl(); if (!tok || !site) { J.whs = []; J.whsErr = 'Not connected to SharePoint — warehouse names cannot be read.'; return; }
       const ids = await resolveIds(site, 'WHs_tbl', tok), its = await fetchAllItems(ids.siteId, ids.listId, tok);
       J.whs = its.map(it => { const f = it.fields || {}, k = (...res) => { for (const re of res) { const n = Object.keys(f).find(x => re.test(x)); if (n && f[n] != null && String(f[n]).trim() !== '') return String(f[n]).trim(); } return ''; };
-        return { id: k(/^whs_?id$/i), name: k(/^whs_?desc/i, /^title$/i), codes: k(/^jde_?code$/i).split(/[,;\s]+/).map(x => x.replace(/^0+(?=\d)/, '')).filter(Boolean) }; });
+        const nm = v => { const n = parseFloat(String(v).replace(/[%,\s]/g, '')); return isFinite(n) ? n : null; }, otr = k(/^whs?_?ot.*(prc|pct|perc)/i, /ot.*(prc|perc|pct|%)/i), otn = nm(otr);
+        return { id: k(/^whs_?id$/i), name: k(/^whs_?desc/i, /^title$/i), pt: nm(k(/prod.*(trg|target)/i)), otT: otn == null ? null : (/%/.test(otr) || otn > 1 ? otn / 100 : otn), codes: k(/^jde_?code$/i).split(/[,;\s]+/).map(x => x.replace(/^0+(?=\d)/, '')).filter(Boolean) }; });
     } catch (e) { J.whs = J.whs || []; J.whsErr = 'WHs_tbl could not be read: ' + (e.message || e); }
   }
   function whOf(bp) { const w = (J.whs || []).find(x => x.codes.includes(bp)); return w ? { key: w.id || bp, name: w.name || w.id, id: w.id, ok: true } : { key: 'BP:' + (bp || '?'), name: 'Branch/Plant ' + (bp || '?') + ' — not in WHs_tbl JDE_Code', id: '', ok: false }; }
