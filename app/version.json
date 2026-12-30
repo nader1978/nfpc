@@ -1,6 +1,6 @@
 {
- "versionCode": 64,
- "versionName": "26.12.30.3",
+ "versionCode": 65,
+ "versionName": "26.12.30.4",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Scan button beside every item / rack / long dropdown"
+ "notes": "Asks for the camera permission before taking photos (no more crash)"
 }
