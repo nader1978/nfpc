@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NFPC Warehouse – Android app</title>
+<title>NFPC Warehouse – Android &amp; iPhone</title>
 <link rel="icon" href="../icons/orbit-192.png">
 <style>
   :root { --deep:#3B1250; --bright:#8E44AD; --brand:#702C8C; --ink:#0F172A; --sub:#475569; --line:#E3E7F0; }
@@ -24,17 +24,40 @@
   .tip { background:#FEF3C7; color:#92400E; border-radius:12px; padding:12px 14px; font-size:13px; margin-top:12px; }
   #qr { display:flex; justify-content:center; margin-top: 8px; }
   .small { color:var(--sub); font-size:12px; text-align:center; }
+  .ios { background:#111827; }
+  .sh { display:inline-block; border:1.5px solid currentColor; border-radius:6px; padding:0 5px; font-size:12px; line-height:18px; }
 </style>
 </head>
 <body>
 <header>
   <img src="../icons/orbit-192.png" alt="NFPC">
   <h1>NFPC Warehouse</h1>
-  <p>ORBIT · Warehouse · Logistics · Equipment's — Android app</p>
+  <p>ORBIT · Warehouse · Logistics · Equipment's — Android &amp; iPhone</p>
 </header>
 <main>
-  <div class="card">
-    <a class="dl" id="dl" href="NFPC-Warehouse.apk" download>⬇&nbsp; Download for Android</a>
+  <!-- iPhone: the NFPC web app, installed from Safari (shown first on iPhones) -->
+  <div class="card" id="ioscard">
+    <a class="dl ios" href="../mobile.html">📱&nbsp; Open on iPhone</a>
+    <div class="ver">iPhone &amp; iPad · Safari</div>
+    <h2 style="margin-top:16px">Install on iPhone</h2>
+    <ol>
+      <li>Open this page in <b>Safari</b> and tap <b>Open on iPhone</b>.</li>
+      <li>Tap the Share button <span class="sh">⬆</span> at the bottom (or top) of Safari.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>NFPC</b> from your home screen – it opens full screen like an app.</li>
+      <li>Sign in with Microsoft 365, then log in with your user name and password.</li>
+    </ol>
+    <div class="ar" style="margin-top:12px"><ol>
+      <li>افتح الصفحة في <b>Safari</b> واضغط <b>Open on iPhone</b>.</li>
+      <li>اضغط زر المشاركة <span class="sh">⬆</span> ثم <b>إضافة إلى الشاشة الرئيسية</b> ثم <b>إضافة</b>.</li>
+      <li>افتح <b>NFPC</b> من الشاشة الرئيسية وسجّل الدخول.</li>
+    </ol></div>
+    <div class="tip" id="iostip" hidden>You opened this page inside another app. Tap ⋯ / Share and choose <b>Open in Safari</b> – <b>Add to Home Screen</b> only works in Safari.</div>
+    <div class="tip">The full iPhone app (like the Android one) is on the way. Until then this is the same NFPC system with the same data, so there is nothing to move later.</div>
+  </div>
+
+  <div class="card" id="andcard">
+    <a class="dl" id="dl" href="https://github.com/nader1978/nfpc/releases/latest/download/NFPC-Warehouse.apk">⬇&nbsp; Download for Android</a>
     <div class="ver" id="ver">Android 8 or later</div>
     <div class="tip" id="tip" hidden>You opened this page inside another app. For the download to work, tap ⋮ and choose <b>Open in Chrome</b>.</div>
   </div>
@@ -98,10 +121,15 @@
   // version from version.json (no cache)
   fetch('version.json?t=' + Date.now()).then(r => r.json()).then(v => {
     document.getElementById('ver').textContent = 'Version ' + v.versionName + '  ·  Android 8 or later' + (v.notes ? '  ·  ' + v.notes : '');
-    document.getElementById('dl').href = 'NFPC-Warehouse.apk?v=' + v.versionCode;
+    // the APK is a GitHub Release asset (too big for the site); version.json says where it is
+    if (v.apk) document.getElementById('dl').href = v.apk;
   }).catch(() => {});
   // in-app browsers (WhatsApp, Facebook, Instagram, Teams …) often block downloads
-  if (/WhatsApp|FBAN|FBAV|Instagram|Line\/|Teams|wv\)/i.test(navigator.userAgent)) document.getElementById('tip').hidden = false;
+  var inApp = /WhatsApp|FBAN|FBAV|Instagram|Line\/|Teams|wv\)/i.test(navigator.userAgent);
+  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) { if (inApp) document.getElementById('iostip').hidden = false; }
+  else { var m = document.querySelector('main'); m.insertBefore(document.getElementById('ioscard'), m.lastElementChild);   // Android / PC: iPhone card just above "Share with staff"
+    if (inApp) document.getElementById('tip').hidden = false; }
   try { new QRCode(document.getElementById('qr'), { text: 'https://nfpc.alnajjar.in/app/', width: 180, height: 180, colorDark: '#3B1250' }); } catch (e) {}
 </script>
 </body>

@@ -1,6 +1,6 @@
 {
  "versionCode": 65,
  "versionName": "26.12.30.4",
- "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
+ "apk": "https://github.com/nader1978/nfpc/releases/latest/download/NFPC-Warehouse.apk",
  "notes": "Asks for the camera permission before taking photos (no more crash)"
 }
