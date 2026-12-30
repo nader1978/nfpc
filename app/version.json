@@ -1,6 +1,6 @@
 {
- "versionCode": 61,
- "versionName": "26.12.29.7",
+ "versionCode": 64,
+ "versionName": "26.12.30.3",
  "apk": "https://nfpc.alnajjar.in/app/NFPC-Warehouse.apk",
- "notes": "Scan button on Manual load and Good return from market fills the SKU from the product barcode"
+ "notes": "Scan button beside every item / rack / long dropdown"
 }
