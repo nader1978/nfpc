@@ -7,6 +7,10 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+  { b: 1037, v: 'whprod-weekend-ideal', area: 'Warehouse', ic: '🏖', t: 'Weekend work: trend, ideal and variance + monthly table per warehouse', d: 'The weekend volume / OT chart now shows trend lines and the ideal, with the variances, and a monthly table for the total and every warehouse.', pts: [
+    'Chart: dotted trend lines for volume and OT, and green “ideal” lines — the same weekend hours at the warehouse’s own weekday productivity (ideal volume) and the OT that volume would need (ideal OT).',
+    'Summary under the chart: trend per period, actual vs ideal volume and OT with the variance in units and %.',
+    'New monthly table — All warehouses and each warehouse: volume, ideal volume, variance, OT, ideal OT, variance, change vs previous month, volume per hour vs weekday.' ] },
   { b: 1036, v: 'utility-tabs-more', area: 'Utility', ic: '📊', t: 'Utility tabs: main four back as tabs, the rest in “More dashboards”', d: 'Dashboard, Analysis, By item and Insights are tabs again; all newer dashboards are in the “More dashboards” list.', pts: [ 'Tabs: Import files · Dashboard · Analysis · By item · Insights · More dashboards ▾ · Captured files · Capture setup · Explore a file.' ] },
   { b: 1035, v: 'utility-breakdown-loss-hide', area: 'Utility', ic: '🛠', t: 'Breakdown, production-loss (OEE) and section dashboards — and hide any part of a dashboard', d: 'The four production DPR files now have their own deep analysis, and every dashboard part can be hidden.', pts: [
     '🛠 Breakdown analysis: reads the “Breakdown Data” sheet of every DPR file — stoppage minutes by machine, planned vs unplanned, mechanical vs operational, top issues, repeat offenders, sub-categories, responsibility and section; filters by section, type and cause; trends, best / worst day and comparison with the previous period.',
