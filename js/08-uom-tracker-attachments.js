@@ -356,18 +356,21 @@ function att_fromFields(f) {   // picture-column values: JSON with serverRelativ
 async function att_list(listId, itemId) {
   const key = listId + '|' + itemId; if (attCache.has(key)) return attCache.get(key);
   const site = getGlobalSiteUrl().replace(/\/+$/, '');
-  const r = await fetch(`${site}/_api/web/lists(guid'${listId}')/items(${itemId})/AttachmentFiles`, { headers: { Authorization: `Bearer ${sp_token() || getGlobalAccessToken()}`, Accept: 'application/json;odata=nometadata' } });
+  const go = async t => fetch(`${site}/_api/web/lists(guid'${listId}')/items(${itemId})/AttachmentFiles`, { headers: { Authorization: `Bearer ${t}`, Accept: 'application/json;odata=nometadata' } });
+  let r = await go(sp_token() || await sp_ensure(false) || getGlobalAccessToken());
+  if (r.status === 401 || r.status === 403) { const t2 = await sp_ensure(false, true); if (t2) r = await go(t2); }   /* expired / missing SharePoint token: renew silently and retry once */
   if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; }
   const j = await r.json(); const v = (j.value || []).map(a => ({ name: a.FileName, rel: a.ServerRelativeUrl, col: 'Attachment' }));
   attCache.set(key, v); return v;
 }
 async function att_blobUrl(a) {
   if (a.blobUrl) return a.blobUrl;
-  const url = a.abs || (att_origin() + a.rel), tok = sp_token() || getGlobalAccessToken(); let r = null;
+  const url = a.abs || (att_origin() + a.rel); let tok = sp_token() || await sp_ensure(false) || getGlobalAccessToken(); let r = null;
   if (a.rel && !a.abs) {   // SharePoint REST returns the file with CORS headers; the plain file URL is blocked by the browser ("Failed to fetch")
     try { const site = getGlobalSiteUrl().replace(/\/+$/, ''); r = await fetch(`${site}/_api/web/GetFileByServerRelativeUrl('${encodeURI(a.rel).replace(/'/g, "''")}')/$value`, { headers: { Authorization: `Bearer ${tok}` } }); } catch (e) { r = null; }
   }
   if (!r || !r.ok) r = await fetch(url, { headers: { Authorization: `Bearer ${tok}` } });
+  if (!r.ok && (r.status === 401 || r.status === 403)) { const t2 = await sp_ensure(false, true); if (t2) { tok = t2; try { const site = getGlobalSiteUrl().replace(/\/+$/, ''); r = a.rel && !a.abs ? await fetch(`${site}/_api/web/GetFileByServerRelativeUrl('${encodeURI(a.rel).replace(/'/g, "''")}')/$value`, { headers: { Authorization: `Bearer ${tok}` } }) : await fetch(url, { headers: { Authorization: `Bearer ${tok}` } }); } catch (e) {} } }
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const b = await r.blob(); a.blobUrl = URL.createObjectURL(b); a.type = b.type; return a.blobUrl;
 }
@@ -386,7 +389,8 @@ async function att_render(host, listId, recs) {
     if (items.length) groups.push({ id: r.id, items });
   }
   if (!groups.length) {
-    host.innerHTML = restErr ? `<div class="text-sm" style="color:#b45309;">⚠ Could not read attachments (${escapeHtml(restErr.message)}). SharePoint's attachment API needs a SharePoint-scoped token (audience <code>https://&lt;tenant&gt;.sharepoint.com</code>); a Microsoft Graph token cannot list list-item attachments. Image/picture columns still show here when present.</div>` : '<div class="text-sm" style="color:var(--gray-500);">No attachments on these records.</div>';
+    host.innerHTML = restErr ? `<div class="text-sm" style="color:#b45309;">⚠ Could not read attachments (${escapeHtml(restErr.message)}). SharePoint's attachment API needs a SharePoint permission that this sign-in does not have yet. <button type="button" class="secondary small" data-att-grant style="margin-left:6px">🔑 Allow SharePoint access</button> <span data-att-msg></span><br><span style="opacity:.8">Click it once — Microsoft asks you to approve; the photos then load and stay available. If the pop-up reports “consent required” / “invalid scope”, an administrator must add <b>SharePoint → AllSites.Read</b> (delegated) to the ORBIT app registration in Azure and grant consent.</span></div>` : '<div class="text-sm" style="color:var(--gray-500);">No attachments on these records.</div>';
+    const gb = host.querySelector('[data-att-grant]'); if (gb) gb.addEventListener('click', async () => { const m = host.querySelector('[data-att-msg]'); gb.disabled = true; if (m) m.textContent = '⏳ waiting for Microsoft…'; const t = await sp_ensure(true, true); if (t) { attCache.clear(); att_render(host, listId, recs); } else { gb.disabled = false; if (m) m.textContent = '✘ ' + (window.sp_lastErr || 'not granted'); } });
     return;
   }
   host.innerHTML = '<strong style="font-size:13px;">📎 Attachments</strong>' + groups.map(g => `<div style="margin-top:8px;"><div class="text-sm" style="color:var(--gray-500);">Item ${escapeHtml(g.id)}</div><div class="att-grid" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;">${g.items.map((a, i) => `<div class="att-tile" data-g="${escapeHtml(g.id)}" data-i="${i}" style="width:150px;"><div class="att-box" style="width:150px;height:110px;border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:12px;color:var(--gray-500);">⏳</div><div class="text-sm" style="word-break:break-all;margin-top:2px;">${escapeHtml(a.name)}</div></div>`).join('')}</div></div>`).join('');

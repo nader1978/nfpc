@@ -350,6 +350,16 @@ async function ms_signOut() { try { localStorage.removeItem(MS_USER_KEY); } catc
 async function ms_switch() { try { clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} try { listsCache.clear(); } catch (e) {} } catch (e) {} return ms_signIn(true, true); }
 async function ms_showWho() { const el = document.querySelector('#msWho'); if (!el) return; try { if (!ms_configured() || location.protocol === 'file:') { el.textContent = ''; return; } const app = await ms_init(), a = app.getActiveAccount() || app.getAllAccounts()[0]; el.innerHTML = a ? '👤 Signed in as <b>' + String(a.username || '').replace(/</g, '&lt;') + '</b>' : 'Not signed in with Microsoft.'; } catch (e) { el.textContent = ''; } }
 function sp_token() { try { return localStorage.getItem(MS_SP_KEY) || ''; } catch (e) { return ''; } }
+/* SharePoint-scoped token on demand (attachments / photos). Silent first; with interactive=true Microsoft asks once for the SharePoint permission (needs a click). Returns '' when not possible. */
+async function sp_ensure(interactive, force) {
+  try {
+    const o = ms_spOrigin(); if (!o) return ''; const app = await ms_init(), acct = app.getActiveAccount() || app.getAllAccounts()[0]; if (!acct) return '';
+    const req = { scopes: [o + '/.default'], account: acct }; let r;
+    try { r = await app.acquireTokenSilent(force ? { ...req, forceRefresh: true } : req); }
+    catch (e) { if (!interactive) return ''; r = await app.acquireTokenPopup({ scopes: req.scopes, account: acct }); }
+    try { localStorage.setItem(MS_SP_KEY, r.accessToken); } catch (e) {} return r.accessToken;
+  } catch (e) { window.sp_lastErr = String(e && (e.errorCode ? e.errorCode + ' — ' : '') + (e.errorMessage || e.message || e)).slice(0, 300); return ''; }
+}
 /* ============================================================
    Direct email sending — Microsoft Graph sendMail or a Power Automate HTTP flow.
    Fill MAIL_SEND_DEFAULT once in this file to give every user the same method.
