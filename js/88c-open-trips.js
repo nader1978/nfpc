@@ -134,10 +134,11 @@
   }
   async function fresh(I, id) { const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${I.siteId}/lists/${I.listId}/items/${id}?$expand=fields`, { headers: { Authorization: 'Bearer ' + I.token } }, 'trip'); if (!r.ok) throw new Error('SharePoint ' + r.status); return (await r.json()).fields || {}; }
   async function apply(mode, rows, why, ex) {
-    M.busy = true; const I = await ids().catch(e => { toast('Could not reach SharePoint: ' + e.message, 'error'); return null; }); if (!I) return; const now = new Date(), iso = now.toISOString(), who = me(), stamp = `[${hm(now)} ${mode === 'start' ? 'started' : mode === 'close' ? 'arrived / closed' : 'cancelled'} from ORBIT by ${who}: ${why}]`; let ok = 0, skip = 0, bad = 0, err = ''; const dropped = new Set();
+    M.busy = true; const I = await ids().catch(e => { toast('Could not reach SharePoint: ' + e.message, 'error'); return null; }); if (!I) return; const now = new Date(), iso = now.toISOString(), who = me(), stamp = `[${hm(now)} ${mode === 'start' ? 'started' : mode === 'close' ? 'arrived / closed' : 'cancelled'} from ORBIT by ${who}: ${why}]`; let ok = 0, skip = 0, bad = 0, err = '', why1 = ''; const dropped = new Set();
     const doOne = async r => {
-      try { const f = await fresh(I, r.id), done = f.Trip_Closed === true || /^(true|yes|1)$/i.test(String(f.Trip_Closed || ''));
-        if (done) { skip++; return; }
+      try { const f = await fresh(I, r.id), flag = f.Trip_Closed === true || /^(true|yes|1)$/i.test(String(f.Trip_Closed || '')), stx = (String(f.Trip_Status || '') + ' ' + String(f.Task_Type || '')).toLowerCase(),
+          done = flag && (/cancel|complet|end trip/.test(stx) || mode !== 'start' && !!(f.End_TimeStamp || f.TimeStamp_End));   /* a ticked Trip_Closed box alone is not proof — the status must say Cancelled / Completed too */
+        if (done) { skip++; if (!why1) why1 = 'trip ' + r.id + ' is already ' + (/cancel/.test(stx) ? 'Cancelled' : 'Completed') + ' in SharePoint'; return; }
         if (mode === 'start') { if (/^started$/i.test(String(f.Trip_Status || '')) || f.Start_TimeStamp || f.TimeStamp_Start) { skip++; return; } const u0 = { Trip_Status: 'Started', Task_Type: 'Start Trip', Start_TimeStamp: iso, TimeStamp_Start: iso, Record_Nr: 'SRT-' + r.id, Remarks: [f.Remarks, stamp].filter(Boolean).join(',') }; if (ex.so) u0.ODO_Reading = ex.so;
           await updateItem(I.siteId, I.listId, r.id, spCoerceFields(I.listId, await fit(I, u0, dropped)), I.token); const row0 = TRX.S.map.get(r.k); if (row0) { row0.status0 = 'Started'; row0.task = 'Start Trip'; row0.st = now.getTime(); row0.rem = u0.Remarks; TRX.S.ver++; } M.sel.delete(r.k); ok++; return; }
         const rem = [f.Remarks, stamp].filter(Boolean).join(','), logBase = { Trans_Date: iso, User_Name: who, Loaction_From: f.Loaction_From, Distn_From: f.Distn_From, Location_To: f.Location_To, Distn_To: f.Distn_To, Trailer_Nr: f.Trailer_Nr, Unit_Nr: f.Unit_Nr, Nr_Of_Plts: f.Nr_Of_Plts, DN_Nr: f.DN_Nr, Trls_Task_Type: f.Trls_Task_Type || undefined, Close_Trip_ID: r.id, Remarks: why };
@@ -151,6 +152,8 @@
           log = Object.assign({ Title: 'CXL-' + r.id, Record_Nr: 'CXL-' + r.id, Task_Type: 'Cancel Trip', Trip_Status: 'Cancelled', ODO_Reading: 0, Task_Source: 'ORBIT admin cancel' }, logBase); }
         Object.keys(upd).forEach(k => upd[k] === undefined && delete upd[k]); Object.keys(log).forEach(k => (log[k] === undefined || log[k] === null) && delete log[k]);
         await updateItem(I.siteId, I.listId, r.id, spCoerceFields(I.listId, await fit(I, upd, dropped)), I.token);
+        { const v = await fresh(I, r.id), vs = (String(v.Trip_Status || '') + ' ' + String(v.Task_Type || '')).toLowerCase(), want = mode === 'cancel' ? /cancel/ : /complet|end trip/;   /* read it back: the change must really be in the list */
+          if (!want.test(vs) && !(v.Trip_Closed === true || /^(true|yes|1)$/i.test(String(v.Trip_Closed || '')))) throw new Error('trip ' + r.id + ' was sent but SharePoint still shows “' + (v.Trip_Status || v.Task_Type || 'no status') + '” — column names: ' + Object.keys(upd).filter(k => !(k in v)).join(', ')); }
         try { await createItem(I.siteId, I.listId, spCoerceFields(I.listId, await fit(I, log, dropped)), I.token); } catch (e) { err = 'The trip was updated but its log row (' + log.Title + ') could not be added: ' + e.message; }
         const row = TRX.S.map.get(r.k); if (row) { row.closed = true; row.status0 = upd.Trip_Status; row.task = upd.Task_Type; row.en = now.getTime(); row.rem = rem; TRX.S.ver++; }
         M.sel.delete(r.k); ok++; }
@@ -158,7 +161,7 @@
     /* several trips at a time (5 parallel) with a live counter on the button — one-by-one took minutes for hundreds of trips and looked frozen */
     const N = rows.length; let nx = 0, dn = 0; try { await fit(I, {}, dropped); } catch (e) {}
     await Promise.all(Array.from({ length: Math.min(5, N) }, async () => { while (nx < N) { const r = rows[nx++]; await doOne(r); dn++; if (ex && ex.prog) ex.prog(dn, N); } }));
-    M.busy = false; M.msg = `${mode === 'start' ? 'Started' : mode === 'close' ? 'Closed (arrived)' : 'Cancelled'} ${ok} trip(s)` + (skip ? ` · ${skip} already ${mode === 'start' ? 'started / closed' : 'closed'}` : '') + (bad ? ` · ${bad} failed (${err})` : err ? ' · ' + err : '') + (dropped.size ? ` · note: column ${[...dropped].join(', ')} does not exist in list “${TRX.S.list || 'Trls_Daily_Activity_tbl'}” — skipped (the trip state is kept in Task_Type / Trip_Closed)` : ''); toast(M.msg, bad ? 'warn' : 'success'); render();
+    M.busy = false; if (!ok && skip && !bad && why1) err = why1; M.msg = `${mode === 'start' ? 'Started' : mode === 'close' ? 'Closed (arrived)' : 'Cancelled'} ${ok} trip(s)` + (skip ? ` · ${skip} already ${mode === 'start' ? 'started / closed' : 'closed'}` : '') + (bad ? ` · ${bad} failed (${err})` : err ? ' · ' + err : '') + (dropped.size ? ` · note: column ${[...dropped].join(', ')} does not exist in list “${TRX.S.list || 'Trls_Daily_Activity_tbl'}” — skipped (the trip state is kept in Task_Type / Trip_Closed)` : ''); toast(M.msg, bad ? 'warn' : 'success'); render();
   }
 
   /* ---------- wiring ---------- */
