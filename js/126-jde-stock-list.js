@@ -21,7 +21,7 @@
     if (!rows.length) throw new Error('No stock lines found in the file.'); return { v: 1, date, time, rows }; }
 
   /* ---------- SharePoint (one JSON per report date) ---------- */
-  async function api(path, o, lab) { const { siteId, token } = await plSp(); return fetchWithRetry(GR + siteId + path, Object.assign({ headers: { Authorization: 'Bearer ' + token } }, o || {}), lab || 'stock list'); }
+  async function api(path, o, lab) { const { siteId, token } = await plSp(); return fetchWithRetry(GR + siteId + path, Object.assign({}, o || {}, { headers: Object.assign({ Authorization: 'Bearer ' + token }, (o || {}).headers || {}) }), lab || 'stock list'); }
   async function listFiles() { const r = await api('/drive/root:/' + enc(DIRP) + ':/children?$top=500', null, 'stock list files'); if (r.status === 404) return []; if (!r.ok) throw new Error('SharePoint HTTP ' + r.status); return ((await r.json()).value || []).filter(x => /^\d{4}-\d{2}-\d{2}\.json$/.test(x.name)).sort((a, b) => a.name < b.name ? -1 : 1); }
   async function readSnap(f) { const r = await api('/drive/root:/' + enc(DIRP + '/' + f.name) + ':/content', null, 'stock list read'); if (!r.ok) throw new Error('HTTP ' + r.status); const j = JSON.parse(await r.text()); j.fid = f.id; return j; }
   async function load(force) { if (S.loading || (S.loaded && !force)) return; S.loading = true; S.err = ''; draw();
