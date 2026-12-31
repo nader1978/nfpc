@@ -1,6 +1,6 @@
 {
- "versionCode": 65,
- "versionName": "26.12.30.4",
+ "versionCode": 76,
+ "versionName": "26.12.31.11",
  "apk": "https://github.com/nader1978/nfpc/releases/latest/download/NFPC-Warehouse.apk",
- "notes": "Asks for the camera permission before taking photos (no more crash)"
+ "notes": "FLO: full-size form again, location & rack on one line, entered lines shown in full with edit / delete, review before sending"
 }
