@@ -7,6 +7,7 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+  { b: 1038, v: 'g5-custody-components', area: 'Trucks', ic: '🧾', t: '5G custody report now splits the empties', d: 'Double-click on custody (fixed / added / decreased) or on an offload shows good, leaking, OCB, dirty and sold separately.', pts: ['The fixed custody count is compared with the offloaded empties (good + leaking + OCB + dirty + sold)', 'Short = last loaded FG − offloaded = deposit with clients; Extra shown too', 'Totals row and counted-minus-offloaded difference highlighted'] },
   { b: 1037, v: 'whprod-weekend-ideal', area: 'Warehouse', ic: '🏖', t: 'Weekend work: trend, ideal and variance + monthly table per warehouse', d: 'The weekend volume / OT chart now shows trend lines and the ideal, with the variances, and a monthly table for the total and every warehouse.', pts: [
     'Chart: dotted trend lines for volume and OT, and green “ideal” lines — the same weekend hours at the warehouse’s own weekday productivity (ideal volume) and the OT that volume would need (ideal OT).',
     'Summary under the chart: trend per period, actual vs ideal volume and OT with the variance in units and %.',
