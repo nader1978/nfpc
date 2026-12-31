@@ -182,7 +182,8 @@
   const card = (t, sub, body, cls) => `<div class="card wd-card ${cls || ''}"><div class="card-header"><div class="card-title">${t} ${sub ? `<span class="text-sm" style="font-weight:400">— ${sub}</span>` : ''}</div></div>${body}</div>`;
   const css = document.createElement('style'); css.textContent = `
 html body:has(#view-whdu.active) .content,html body:has(#view-whtmp.active) .content,html body:has(#view-whdu.active) .main,html body:has(#view-whtmp.active) .main,html body #view-whdu,html body #view-whtmp{background:#fff!important}
-html body #view-whdu .dst-bg,html body #view-whtmp .dst-bg{background:#fff!important;border-color:#e2e8f0!important}
+html body #view-whdu .dst-bg,html body #view-whtmp .dst-bg{background:#fff!important;border-color:#e2e8f0!important;box-shadow:0 14px 44px rgba(15,23,42,.20),0 3px 10px rgba(15,23,42,.10)!important}
+html body #view-whdu,html body #view-whtmp{padding:6px 10px 24px!important}
 
 .wd-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px}.wd-bar label{display:flex;flex-direction:column;font-size:11px;gap:2px;color:var(--muted,#64748b)}.wd-bar input,.wd-bar select{min-width:120px}
 .wd-q{display:flex;gap:5px;flex-wrap:wrap}.wd-q button{padding:5px 9px;font-size:12px}
@@ -249,7 +250,8 @@ html body #view-whdu .dst-bg,html body #view-whtmp .dst-bg{background:#fff!impor
     const tbHtml = TABS.map(t => `<button type="button" data-${p}-tab="${t[0]}" class="${S.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('');
     DSTAGE.stage(body, { swap: (t, f) => { const s0 = S.tab; S.tab = t; try { return f(); } finally { S.tab = s0; } }, setTab: t => { S.tab = t; }, div: id, tab: S.tab, dash: () => pages.dash || '', html: () => pages[S.tab] || '<div class="wd-none">Nothing to show.</div>', title: (TABS.find(t => t[0] === S.tab) || [, ''])[1], heroExtra: extra || '', onClose: () => { S.tab = 'dash'; (id === 'whdu' ? render1 : render2)(); } });
     /* the tab buttons sit just BELOW the coloured header banner */
-    v.querySelectorAll('.wd-tabs').forEach(x => x.remove()); const tb = document.createElement('div'); tb.className = 'pl-tabs wd-tabs'; tb.style.cssText = 'margin:2px 0 14px'; tb.innerHTML = tbHtml; const hero = body.querySelector('.dst-bg > .dst-hero') || body.querySelector('.dst-hero'); if (hero) hero.after(tb); else v.insertBefore(tb, body);
+    let ab = v.querySelector('.orb-actbar'); if (ab) ab.remove(); else { ab = document.createElement('div'); ab.className = 'orb-actbar'; ab.innerHTML = '<button type="button" class="small orb-act" title="Every option of this page — Email, Excel, Print and the page buttons">⚙ Actions ▾</button>'; } v.querySelectorAll('.wd-tabs').forEach(x => x.remove()); const tb = document.createElement('div'); tb.className = 'pl-tabs wd-tabs'; tb.style.cssText = 'margin:2px 0 14px;align-items:center'; tb.innerHTML = tbHtml; ab.style.cssText = 'margin:0 0 0 auto;display:flex'; tb.appendChild(ab);
+    const hero = body.querySelector('.dst-bg > .dst-hero') || body.querySelector('.dst-hero'); if (hero) hero.after(tb); else v.insertBefore(tb, body);
     window.scrollTo(0, keepY);
   }
   const analysis = L => `<div class="card wd-card"><div class="card-header"><div class="card-title">🧠 Analysis <span class="text-sm" style="font-weight:400">— auto</span></div></div><ul class="wd-an">${L.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
