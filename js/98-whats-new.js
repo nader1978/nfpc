@@ -7,6 +7,12 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+  { b: 1035, v: 'utility-breakdown-loss-hide', area: 'Utility', ic: '🛠', t: 'Breakdown, production-loss (OEE) and section dashboards — and hide any part of a dashboard', d: 'The four production DPR files now have their own deep analysis, and every dashboard part can be hidden.', pts: [
+    '🛠 Breakdown analysis: reads the “Breakdown Data” sheet of every DPR file — stoppage minutes by machine, planned vs unplanned, mechanical vs operational, top issues, repeat offenders, sub-categories, responsibility and section; filters by section, type and cause; trends, best / worst day and comparison with the previous period.',
+    '📉 Production loss & OEE: availability, efficiency and quality per day, where the loaded hours go (productive, speed loss, quality loss, unplanned and planned downtime) and a section scorecard.',
+    '🏭 Output by section & line: pieces per section with line efficiency, share, heat-map, biggest movers and ranking of every day.',
+    '👁 Parts button and ✕ on every part: hide any tile, takeaway, chart or table of any dashboard and bring it back from the list.',
+    'Re-import the four DPR files once so the Breakdown Data sheets are read (they are stored in separate small files per DPR).' ] },
   { b: 1034, v: 'utility-dashboards-menu', area: 'Utility', ic: '📊', t: 'Dashboards menu, locked layout and deep analysis of the Monthly Report and daily water file', d: 'One “Dashboards” list replaces four tabs, chart layout is locked by default, and the two Excel files now have their own trend / best-day dashboards.', pts: [
     'Utility → 📊 Dashboards ▾ : Dashboard, Analysis, By item, Insights and the new dashboards are all in one dropdown.',
     '🔒 Layout locked: charts can no longer be moved or resized by accident — click “Layout unlocked” to rearrange, then lock again. Maximize always works.',
