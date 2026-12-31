@@ -11,15 +11,15 @@
 #tbmBtn .tbm-dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 2px rgba(255,255,255,.35)}#tbmBtn .tbm-dot.ok{background:#22c55e}#tbmBtn .tbm-dot.throttled{background:#f59e0b}#tbmBtn .tbm-dot.bad{background:#ef4444}
 #tbmBtn .tbm-n{background:#dc2626;color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px;line-height:15px}#tbmBtn .tbm-n:empty{display:none}
 #tbmBtn .tbm-car{transition:transform .18s;display:inline-block;font-size:11px}#tbmBtn[aria-expanded="true"] .tbm-car{transform:rotate(180deg)}
-nav#tbmPanel{position:fixed;z-index:99990;display:none;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;align-content:flex-start;padding:12px 14px 14px;border-radius:14px;width:min(560px,calc(100vw - 16px));box-sizing:border-box;box-shadow:0 22px 50px -18px rgba(2,6,23,.75),0 0 0 1px rgba(255,255,255,.12);animation:tbmIn .14s ease-out}
+nav#tbmPanel{position:fixed;z-index:99990;display:none;flex-direction:column;flex-wrap:nowrap;gap:6px;align-items:stretch;justify-content:flex-start;padding:12px 12px 14px;border-radius:14px;width:min(250px,calc(100vw - 16px));max-height:calc(100vh - 80px);overflow-y:auto;box-sizing:border-box;box-shadow:0 22px 50px -18px rgba(2,6,23,.75),0 0 0 1px rgba(255,255,255,.12);animation:tbmIn .14s ease-out}
 nav#tbmPanel.on{display:flex}@keyframes tbmIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-nav#tbmPanel>*{flex:0 0 auto;white-space:nowrap}nav#tbmPanel>input[type=file],nav#tbmPanel>[hidden]{display:none!important}
+nav#tbmPanel>*{flex:0 0 auto;white-space:nowrap;width:100%!important;max-width:none!important;box-sizing:border-box;justify-content:flex-start!important;text-align:left!important}nav#tbmPanel>button,nav#tbmPanel>.token-pill,nav#tbmPanel>.loc-chip{display:flex!important;align-items:center;gap:8px;margin:0!important}nav#tbmPanel>input[type=file],nav#tbmPanel>[hidden]{display:none!important}
 nav#tbmPanel .token-pill:not(.ok):not(.throttled){background:rgba(148,163,184,.2)!important;color:inherit!important}nav#tbmPanel .token-pill:not(.ok):not(.throttled) *{color:inherit!important}
-nav#tbmPanel .tbm-h{flex:1 0 100%;font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;opacity:.7;margin:-2px 2px 2px}`;
+nav#tbmPanel .tbm-h{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;opacity:.7;margin:-2px 2px 2px}`;
   document.head.appendChild(css);
 
   let bar, btn, panel, lastBg = '';
-  const KEEP = ['orbLangBtn', 'sectionRefreshBtn', 'orbPopBtn', 'phBtn', 'dsBtn', 'themeToggle', 'activityToggle'];   /* Help · 🎨 · 🌙 · 🕘 stay on the top bar, next to Tools */
+  const KEEP = ['orbLangBtn', 'sectionRefreshBtn', 'recentWinBtn', 'phBtn', 'dsBtn', 'themeToggle', 'activityToggle'];   /* Recent · Help · 🎨 · 🌙 · 🕘 stay on the top bar; ⧉ Pop out lives inside the Tools list, next to Tools */
   const PRE = ['ttBell', 'aiOrbit'];   /* shown on the bar just BEFORE Tools (Team Tasks alert) */
   const skip = n => n === btn || n === panel || n.nodeType !== 1 || KEEP.includes(n.id) || PRE.includes(n.id);
   const ORDER = ['mobBtn', 'locChip', 'arrBtn', 'sectionRefreshBtn', 'orbPopBtn', 'phBtn', 'blayBar', 'orbColRstBtn', 'msReloginBtn', 'tokenPill', 'importTokenBtn', 'importTokenInput', 'dsBtn', 'themeToggle', 'activityToggle'];
@@ -40,6 +40,7 @@ nav#tbmPanel .tbm-h{flex:1 0 100%;font-size:11px;font-weight:700;letter-spacing:
     panel = document.createElement('nav'); panel.id = 'tbmPanel'; panel.dataset.nohc = '1'; panel.innerHTML = '<div class="tbm-h">Tools</div>';
     bar.appendChild(btn); bar.appendChild(panel); sweep();
     btn.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+    panel.addEventListener('click', e => { if (e.target.closest('#orbPopBtn')) setTimeout(() => toggle(false), 0); });
     document.addEventListener('click', e => { if (!panel.classList.contains('on')) return; if (e.target.closest('#tbmPanel,#tbmBtn')) return; toggle(false); }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('on')) toggle(false); });
     window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
