@@ -220,7 +220,8 @@
       h += `<div class="otr-wrap"><table class="otr-t"><thead><tr><th>Warehouse</th><th>Transaction Explanation</th>${HEAD}</tr></thead><tbody>${rows.map(o => rowHtml(o, J.sel === o.wh.key + '|' + o.ex ? 'cl sel' : 'cl', `<td>${esc(o.wh.name)}</td><td>${esc(o.ex)}</td>`, { w: o.wh.key, e: o.ex }).replace('<tr class="', `<tr data-jx="${esc(o.wh.key + '|' + o.ex)}" class="`)).join('')}${rowHtml(T, 'tt', '<td colspan="2">Total</td>', {})}</tbody></table></div><div class="jc-sub">Double-click any figure for the journal lines behind it · In = positive quantity (receipts, returns), Out = negative quantity (issues, transfers out). Click a row to list its items.</div>`;
       if (J.sel) { const li = [...J.items.values()].filter(o => o.wh.key + '|' + o.ex === J.sel).sort((a, b) => (b.inKg + b.outKg + b.inL + b.outL) - (a.inKg + a.outKg + a.inL + a.outL)); h += `<h4 style="margin:14px 0 6px">${esc(J.sel.split('|').slice(1).join('|'))} — items</h4>` + itemsTable(li); }
     } else if (J.tab === 'dty') {
-      const M = aggBy(l => (l.dty || '') + '\t' + l.exk), R = [...M].sort((a, b) => a[0].localeCompare(b[0])).map(([k, o]) => ({ o, d: k.split('\t')[0], e: k.split('\t')[1] }));
+      const M = aggBy(l => (l.dty || '') + '\t' + l.exk), nb = J.lines.filter(l => !l.dty).length, R = [...M].sort((a, b) => (!a[0].split('\t')[0] - !b[0].split('\t')[0]) || a[0].localeCompare(b[0])).map(([k, o]) => ({ o, d: k.split('\t')[0], e: k.split('\t')[1] }));
+      if (nb) h += `<div class="otr-hint" style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;border-radius:8px"><b>${fmt(nb, 0)} of ${fmt(J.lines.length, 0)} lines (${fmt(nb * 100 / Math.max(1, J.lines.length), 0)}%) have no document type</b> — they were stored before the document type was read (their type is not kept in the stored data). Press <b>📂 Open JDE Inventory Journal</b> and select the same R41550 files again (you can select <b>several files at once</b>): each file replaces the lines stored for its dates and adds the type. Until then those lines show “(not recorded)” and a Document type filter cannot separate them.</div>`;
       h += `<div class="otr-wrap"><table class="otr-t"><thead><tr><th>Document type</th><th>Transaction Explanation</th>${HEAD}</tr></thead><tbody>${R.map(x => rowHtml(x.o, 'cl', `<td><b>${esc(x.d || '(not recorded)')}</b></td><td>${esc(x.e)}</td>`, { d: x.d, e: x.e })).join('')}${rowHtml(T, 'tt', '<td colspan="2">Total</td>', {})}</tbody></table></div><div class="jc-sub">The document type (the entry type of the JDE journal, e.g. <b>IT</b>) is read from the report's “Document Type” line (or a Doc Type column) and stored with every line. Files stored before this version have none — open the file again to add it. Double-click any figure for the lines behind it.</div>`;
     } else if (J.tab === 'items') {
       h += itemsTable([...J.items.values()].sort((a, b) => a.wh.name.localeCompare(b.wh.name) || a.ex.localeCompare(b.ex) || a.item.localeCompare(b.item)), 1500);
@@ -240,7 +241,7 @@
   function draw() { const v = Q('#view-jdecalc'); if (!v) return; let rt = v.querySelector('#jcRoot'); if (!rt) { rt = document.createElement('div'); rt.id = 'jcRoot'; v.appendChild(rt); } rt.innerHTML = css() + view(); }
 
   /* ---------- file ---------- */
-  function pick() { return new Promise(res => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.csv,.xlsx,.xls,.xlsm'; f.style.display = 'none'; document.body.appendChild(f); f.addEventListener('change', () => { const x = f.files[0]; f.remove(); res(x || null); }); f.addEventListener('cancel', () => { f.remove(); res(null); }); f.click(); }); }
+  function pick() { return new Promise(res => { const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = '.csv,.xlsx,.xls,.xlsm'; f.style.display = 'none'; document.body.appendChild(f); f.addEventListener('change', () => { const x = [...f.files]; f.remove(); res(x.length ? x : null); }); f.addEventListener('cancel', () => { f.remove(); res(null); }); f.click(); }); }
   async function readFile(file) {
     let rows; if (/\.csv$/i.test(file.name)) rows = csv((await file.text()).replace(/^\uFEFF/, ''));
     else { const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }); }
@@ -311,8 +312,9 @@
       if (J.all.length) { setAll(); wholeRange(); calc(); } else { J.lines = []; J.fl = []; J.meta = null; J.file = '0 file(s)'; }
       J.msg = '🗑 “' + f.name + '” deleted · ' + fmt(mine.length, 0) + ' rows removed · ' + fmt(J.all.length, 0) + ' rows stored'; draw(); persist([...hit], [f.name + f.at]); }); }
   /* a file replaces what is stored for the same Branch/Plant and dates, so the same month can be loaded again safely */
-  async function open(file) {
-    file = file || await pick(); if (!file) return; J.msg = '⏳ Reading ' + file.name + '…'; draw(); await new Promise(r => setTimeout(r, 30));
+  async function open(file) { const fl = file ? (Array.isArray(file) ? file : [file]) : await pick(); if (!fl) return; for (const f of fl) await openOne(f); if (fl.length > 1) { J.msg = '✔ ' + fl.length + ' files opened and stored · ' + J.msg.replace(/^✔ /, ''); draw(); } }
+  async function openOne(file) {
+    if (!file) return; J.msg = '⏳ Reading ' + file.name + '…'; draw(); await new Promise(r => setTimeout(r, 30));
     try {
       const P = parse(await readFile(file)); if (!P.lines.length) { J.msg = 'No journal lines found in ' + file.name + ' (expected the R41550 Inventory Journal).'; draw(); return; }
       try { if (window.UOMMD && UOMMD.load) await UOMMD.load(true); } catch (e) { }
