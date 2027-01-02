@@ -8,7 +8,7 @@
    ============================================================ */
 (function () {
   const Q = s => document.querySelector(s), esc = s => escapeHtml(String(s == null ? '' : s));
-  const J = window.JDECALC = { file: '', meta: null, lines: [], whs: null, whsErr: '', f: { wh: '', q: '', ex: '', from: '', to: '', per: 'week', met: 'netKg' }, sel: null, tab: 'ov', busy: false, msg: '', all: [], files: [], saved: '', mIdx: {} };
+  const J = window.JDECALC = { allowedWh: () => allowedWh(), file: '', meta: null, lines: [], whs: null, whsErr: '', f: { wh: '', q: '', ex: '', from: '', to: '', per: 'week', met: 'netKg' }, sel: null, tab: 'ov', busy: false, msg: '', all: [], files: [], saved: '', mIdx: {} };
   const num = v => { if (typeof v === 'number') return v; const t = String(v == null ? '' : v).replace(/[, ]/g, '').replace(/^\((.*)\)$/, '-$1'); const n = parseFloat(t); return isFinite(n) ? n : 0; };
   const fmt = (n, d) => (n == null || !isFinite(n)) ? '' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d });
   const DRE = /^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})$/;
@@ -92,8 +92,19 @@
   }
   function whOf(bp) { const w = (J.whs || []).find(x => x.codes.includes(bp)); return w ? { key: w.id || bp, name: w.name || w.id, id: w.id, ok: true } : { key: 'BP:' + (bp || '?'), name: 'Branch/Plant ' + (bp || '?') + ' — not in WHs_tbl JDE_Code', id: '', ok: false }; }
 
+  /* warehouses a user may see: admins / Location ID 0 = all (null); everyone else only the WHs_tbl warehouses that match his Location ID(s) (WHs_ID or name) */
+  function allowedWh() {
+    try {
+      if (typeof locScoped !== 'function' || !locScoped()) return null;
+      const ids = new Set(); (typeof locIds === 'function' ? locIds(currentUser) : []).forEach(x => { ids.add(String(x).toLowerCase()); ids.add(String(+x || x).toLowerCase()); });
+      const nm = new Set(); [currentUser.whName, typeof locWhName === 'function' ? locWhName(currentUser) : ''].forEach(t => String(t || '').split(/\s*[\/,;]\s*/).forEach(x => { x = x.trim().toLowerCase(); if (x) nm.add(x); }));
+      const out = new Set(); (J.whs || []).forEach(w => { const a = String(w.id || '').trim().toLowerCase(), b = String(+w.id || w.id || '').toLowerCase(); if ((a && ids.has(a)) || (b && ids.has(b)) || nm.has(String(w.name || '').trim().toLowerCase())) out.add(w.name || w.id); });
+      return out;
+    } catch (e) { return null; }
+  }
   /* ---------- calculation ---------- */
   function calc() {
+    const AW = allowedWh();
     const items = new Map(); J.items = items; const rows = new Map(); J.sum = rows; const ic = new Map(), wc = new Map(), pc = new Map();
     J.lines.forEach(l => {
       let c = ic.get(l.item); if (!c) { const m = masterRow(l.item); let sz = m ? sizeOf(m.size) : null, basis = sz ? 'master' : ''; if (!sz) { const d = sizeOf(l.desc); if (d) { sz = d; basis = 'description'; } } c = { m, sz, basis, txt: sz ? (sz.kg != null ? fmt(sz.kg, 4) + ' kg' : fmt(sz.l, 4) + ' L') : '' }; ic.set(l.item, c); }
@@ -102,7 +113,7 @@
       const sz = c.sz, basis = c.basis, pcs = pp == null ? null : l.pq * pp, key = w.key + '|' + l.exk, ik = key + '|' + l.item, nn = l.n || 1;
       let kg = null, lt = null; if (sz && pcs != null) { if (sz.kg != null) kg = pcs * sz.kg; else lt = pcs * sz.l; }
       l.kg = kg; l.lt = lt; l.pcs = pcs; l.basis = basis; l.wh = w;
-      l.inF = (!J.f.from || l.iso >= J.f.from) && (!J.f.to || l.iso <= J.f.to) && (!J.f.wh || w.key === J.f.wh) && (!J.f.ex || l.exk === J.f.ex) && (!J.f.dty || (l.dty || '') === J.f.dty); if (!l.inF) return;
+      l.inF = (!AW || AW.has(w.name)) && (!J.f.from || l.iso >= J.f.from) && (!J.f.to || l.iso <= J.f.to) && (!J.f.wh || w.key === J.f.wh) && (!J.f.ex || l.exk === J.f.ex) && (!J.f.dty || (l.dty || '') === J.f.dty); if (!l.inF) return;
       const add = (mp, k, init) => { let o = mp.get(k); if (!o) { o = Object.assign({ n: 0, inKg: 0, outKg: 0, inL: 0, outL: 0, inP: 0, outP: 0, bad: 0, wh: w, ex: l.exk }, init); mp.set(k, o); } return o; };
       [add(rows, key), add(items, ik, { item: l.item, desc: l.desc, basis, size: c.txt, um: l.pu })].forEach(o => {
         o.n += nn; if (pcs != null) (pcs >= 0 ? o.inP += pcs : o.outP += -pcs);
