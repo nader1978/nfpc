@@ -1,6 +1,6 @@
 {
- "versionCode": 76,
- "versionName": "26.12.31.11",
+ "versionCode": 78,
+ "versionName": "27.01.02.2",
  "apk": "https://github.com/nader1978/nfpc/releases/latest/download/NFPC-Warehouse.apk",
- "notes": "FLO: full-size form again, location & rack on one line, entered lines shown in full with edit / delete, review before sending"
+ "notes": "Warehouse name now recorded on every entry (taken from WHs_tbl by location); Daily WHs Data duplicate check fixed; user name on top"
 }
